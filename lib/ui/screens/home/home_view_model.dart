@@ -650,7 +650,13 @@ class HomeViewModel extends ChangeNotifier {
           }
         }
         final currentConfigs = _prefs.activeHomeSectionConfigs;
-        final isStillActive = currentConfigs.any((c) => c.stableId == cfg.stableId);
+        // BunoFlix's own rows are added to this load's config list but never
+        // saved to the preferences, so they can't be found there. Treating
+        // them as inactive made this method return before the loading
+        // placeholder was replaced, which left the spinner up forever.
+        final isBunoRow = cfg.pluginSection?.startsWith('bunoflix-') ?? false;
+        final isStillActive =
+            isBunoRow || currentConfigs.any((c) => c.stableId == cfg.stableId);
         if (!isStillActive) return;
         // Cleanup runs even when the load failed, so the section's loading
         // placeholder is cleared instead of spinning forever.
