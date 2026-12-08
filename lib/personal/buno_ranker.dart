@@ -33,6 +33,12 @@ class BunoRanker {
       receiveTimeout: const Duration(seconds: 15),
     ),
   );
+  static final _traktDio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  );
   static final _memo = <String, (DateTime, List<ImdbExternalListItem>)>{};
 
   /// The default rows, added to Home when a TMDb key is present.
@@ -57,13 +63,19 @@ class BunoRanker {
         DateTime.now().difference(hit.$1) < const Duration(hours: 1)) {
       return hit.$2;
     }
+    final sw = Stopwatch()..start();
     try {
-      final items = type == similarWatched
-          ? await _similar()
-          : await _trendingIndia();
+      final items = await (type == similarWatched
+              ? _similar()
+              : _trendingIndia())
+          .timeout(const Duration(seconds: 35));
+      debugPrint(
+          '[BunoRanker] $type ok: ${items.length} items in ${sw.elapsedMilliseconds}ms');
       if (items.isNotEmpty) _memo[type] = (DateTime.now(), items);
       return items;
     } catch (e) {
+      debugPrint(
+          '[BunoRanker] $type gave up after ${sw.elapsedMilliseconds}ms');
       debugPrint('[BunoRanker] $type failed: $e');
       return hit?.$2 ?? const [];
     }
@@ -125,9 +137,9 @@ class BunoRanker {
   /// Watched titles (newest first) as (kind, tmdbId, lastWatched), from Trakt.
   static Future<List<(String, String, DateTime)>> _traktWatched() async {
     final out = <(String, String, DateTime)>[];
-    await _c.traktEnsureFresh();
+    await _c.traktEnsureFresh().timeout(const Duration(seconds: 12));
     for (final kind in const ['movies', 'shows']) {
-      final r = await Dio().get(
+      final r = await _traktDio.get(
         'https://api.trakt.tv/users/me/watched/$kind',
         options: Options(headers: _c.traktHeaders()),
       );
@@ -160,7 +172,8 @@ class BunoRanker {
     if (_c.useJellyfinHistory &&
         GetIt.instance.isRegistered<MediaServerClient>()) {
       final client = GetIt.instance<MediaServerClient>();
-      final res = await client.itemsApi.getItems(
+      final res = await client.itemsApi
+          .getItems(
         sortBy: 'DatePlayed',
         sortOrder: 'Descending',
         filters: const ['IsPlayed'],
@@ -168,7 +181,8 @@ class BunoRanker {
         recursive: true,
         limit: 60,
         fields: 'ProviderIds',
-      );
+      )
+          .timeout(const Duration(seconds: 15));
       for (final raw in (res['Items'] as List? ?? const [])) {
         final ids = raw['ProviderIds'] as Map? ?? const {};
         final tmdb = (ids['Tmdb'] ?? ids['tmdb'])?.toString();

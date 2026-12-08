@@ -424,7 +424,10 @@ class HomeViewModel extends ChangeNotifier {
         }
       }
 
-      await BunoConfig.i.load();
+      await BunoConfig.i.load().timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => debugPrint('[Home] BunoConfig.load timed out'),
+      );
       final activeConfigs = _prefs.activeHomeSectionConfigs;
       final fallbackUsed = activeConfigs.isEmpty;
       final baseConfigs = fallbackUsed
@@ -617,7 +620,8 @@ class HomeViewModel extends ChangeNotifier {
         List<HomeRow> sectionRows;
         var failed = false;
         try {
-          sectionRows = await _loadConfig(cfg, forceRefresh: forceRefresh);
+          sectionRows = await _loadConfig(cfg, forceRefresh: forceRefresh)
+              .timeout(const Duration(seconds: 60));
         } catch (e) {
           failed = true;
           debugPrint('[Home] Failed to load section $cfg: $e');

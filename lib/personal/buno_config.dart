@@ -226,6 +226,8 @@ class BunoConfig {
 
   static final _dio = Dio(BaseOptions(
     baseUrl: 'https://api.trakt.tv',
+    connectTimeout: const Duration(seconds: 10),
+    receiveTimeout: const Duration(seconds: 15),
     validateStatus: (_) => true,
     headers: {'trakt-api-version': '2', 'Content-Type': 'application/json'},
   ));
