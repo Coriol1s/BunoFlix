@@ -135,8 +135,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
 
   Future<void> _signIn() async {
     await _save();
-    if (_c.traktClientId.isEmpty || _c.traktClientSecret.isEmpty) {
-      setState(() => _status = 'Enter the Trakt client ID and secret first.');
+    if (_c.traktClientId.isEmpty) {
+      setState(() => _status = 'Enter the Trakt client ID first (the secret is optional).');
       return;
     }
     setState(() {
@@ -425,7 +425,7 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                 _field('Client ID', _traktId, secret: true),
                 _field('Client secret', _traktSecret,
                     secret: true,
-                    help: 'From your app at trakt.tv/oauth/applications'),
+                    help: 'Optional. Leave empty if your Trakt app has no secret (PKCE app).'),
                 ListTile(
                   leading: Icon(_c.traktSignedIn
                       ? Icons.check_circle

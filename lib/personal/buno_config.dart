@@ -248,7 +248,8 @@ class BunoConfig {
           data: jsonEncode({
             'code': start['device_code'],
             'client_id': traktClientId.trim(),
-            'client_secret': traktClientSecret.trim(),
+            if (traktClientSecret.trim().isNotEmpty)
+              'client_secret': traktClientSecret.trim(),
           }));
       if (r.statusCode == 200) {
         await _storeToken(Map<String, dynamic>.from(r.data as Map));
@@ -301,7 +302,8 @@ class BunoConfig {
         data: jsonEncode({
           'refresh_token': traktRefresh,
           'client_id': traktClientId.trim(),
-          'client_secret': traktClientSecret.trim(),
+          if (traktClientSecret.trim().isNotEmpty)
+            'client_secret': traktClientSecret.trim(),
           'redirect_uri': 'urn:ietf:wg:oauth:2.0:oob',
           'grant_type': 'refresh_token',
         }));
