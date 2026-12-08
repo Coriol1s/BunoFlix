@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
@@ -68,23 +70,50 @@ class BunoRanker {
   }
 
   static Future<List<ImdbExternalListItem>> _trendingIndia() async {
-    final movies = _c.showMovies ? await _discover('movie') : <ImdbExternalListItem>[];
-    final shows = _c.showShows ? await _discover('tv') : <ImdbExternalListItem>[];
-    final out = <ImdbExternalListItem>[];
-    for (var i = 0; i < 20; i++) {
-      if (i < movies.length) out.add(movies[i]);
-      if (i < shows.length) out.add(shows[i]);
+    final movies = _c.showMovies ? await _discover('movie') : <_Cand>[];
+    final shows = _c.showShows ? await _discover('tv') : <_Cand>[];
+    final all = <_Cand>[];
+    for (var i = 0; i < 40; i++) {
+      if (i < movies.length) all.add(movies[i]);
+      if (i < shows.length) all.add(shows[i]);
     }
-    return out;
+    final kept = all.where(_passes).toList();
+    for (final x in kept) {
+      x.score = _taste(x);
+    }
+    if (_c.trendingSort == 0) {
+      // Keep TMDb's popularity order, nudged by taste.
+      kept.sort((a, b) => b.score.compareTo(a.score));
+    } else if (_c.trendingSort == 1) {
+      kept.sort((a, b) => b.vote.compareTo(a.vote));
+    } else {
+      kept.sort((a, b) => b.date.compareTo(a.date));
+    }
+    return _finish(kept);
   }
 
-  static Future<List<ImdbExternalListItem>> _discover(String kind) async {
+  static Future<List<_Cand>> _discover(String kind) async {
+    final within = _c.trendingWithinYears;
+    final since = DateTime.now().subtract(Duration(days: 365 * within));
+    final dateKey = kind == 'tv' ? 'first_air_date.gte' : 'primary_release_date.gte';
+    final langs = BunoConfig.csv(_c.trendingLangs).join('|');
+    final sort = _c.trendingSort == 1
+        ? 'vote_average.desc'
+        : _c.trendingSort == 2
+            ? (kind == 'tv' ? 'first_air_date.desc' : 'primary_release_date.desc')
+            : 'popularity.desc';
     final r = await _dio.get('/discover/$kind', queryParameters: {
       'api_key': _key,
       'with_origin_country': _c.originCountry,
-      'sort_by': 'popularity.desc',
+      'sort_by': sort,
       'vote_count.gte': _c.minVotes,
       'include_adult': false,
+      if (langs.isNotEmpty) 'with_original_language': langs,
+      if (within > 0)
+        dateKey: since.toIso8601String().substring(0, 10),
+      if (_c.trendingSort == 2)
+        (kind == 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte'):
+            DateTime.now().toIso8601String().substring(0, 10),
     });
     return _parse(r.data['results'] as List? ?? const [], kind);
   }
@@ -113,12 +142,12 @@ class BunoRanker {
 
   static Future<List<ImdbExternalListItem>> _similar() async {
     final played = <String>{};
-    final seeds = <(String, String)>[];
+    var seeds = <(String, String)>[];
     if (_trakt) {
       try {
         for (final w in await _traktWatched()) {
           played.add('${w.$1}:${w.$2}');
-          if (seeds.length < _c.seeds) seeds.add((w.$1, w.$2));
+          seeds.add((w.$1, w.$2));
         }
       } catch (e) {
         debugPrint('[BunoRanker] Trakt failed: $e');
@@ -141,61 +170,142 @@ class BunoRanker {
         final tmdb = (ids['Tmdb'] ?? ids['tmdb'])?.toString();
         if (tmdb == null || tmdb.isEmpty) continue;
         final kind = raw['Type'] == 'Series' ? 'tv' : 'movie';
-        played.add('$kind:$tmdb');
-        if (!_trakt && seeds.length < _c.seeds) seeds.add((kind, tmdb));
+        if (played.add('$kind:$tmdb') && !_trakt) seeds.add((kind, tmdb));
       }
     }
+    if (!_c.showMovies) seeds = [for (final s in seeds) if (s.$1 != 'movie') s];
+    if (!_c.showShows) seeds = [for (final s in seeds) if (s.$1 != 'tv') s];
+    if (_c.seedOrder == 1) seeds.shuffle();
+    seeds = seeds.take(_c.seeds).toList();
     if (seeds.isEmpty) return const [];
+
     final scores = <String, double>{};
-    final byKey = <String, ImdbExternalListItem>{};
+    final agree = <String, int>{};
+    final byKey = <String, _Cand>{};
+    final paths = [
+      if (_c.recSource != 1) 'recommendations',
+      if (_c.recSource != 0) 'similar',
+    ];
     for (var s = 0; s < seeds.length; s++) {
       final (kind, id) = seeds[s];
-      final weight = (1.0 - s * _c.recencyDecay).clamp(0.05, 1.0); // newer watches count more
-      try {
-        final r = await _dio.get('/$kind/$id/recommendations',
-            queryParameters: {'api_key': _key});
-        final raws = (r.data['results'] as List? ?? const []);
-        final parsed = _parse(raws, kind);
-        for (var i = 0; i < parsed.length; i++) {
-          final it = parsed[i];
-          final k = '$kind:${it.tmdbId}';
-          if (played.contains(k)) continue;
-          final lang = (raws[i]['original_language'] ?? '').toString();
-          final bonus = lang == 'hi' ? _c.hindiBoost : 0.0;
-          scores[k] = (scores[k] ?? 0) +
-              weight +
-              bonus +
-              ((it.rating ?? 0) / 20.0) * _c.ratingWeight;
-          byKey[k] = it;
+      final weight = (1.0 - s * _c.recencyDecay).clamp(0.05, 1.0);
+      for (final path in paths) {
+        try {
+          final r = await _dio.get('/$kind/$id/$path',
+              queryParameters: {'api_key': _key});
+          final parsed = _parse(r.data['results'] as List? ?? const [], kind)
+              .take(_c.perSeedCap);
+          for (final it in parsed) {
+            final k = '$kind:${it.id}';
+            if (played.contains(k) || !_passes(it)) continue;
+            scores[k] = (scores[k] ?? 0) + weight;
+            agree[k] = (agree[k] ?? 0) + 1;
+            byKey[k] = it;
+          }
+        } catch (e) {
+          debugPrint('[BunoRanker] seed $kind/$id failed: $e');
         }
-      } catch (e) {
-        debugPrint('[BunoRanker] seed $kind/$id failed: $e');
       }
     }
-    final keys = scores.keys.toList()
-      ..sort((a, b) => scores[b]!.compareTo(scores[a]!));
-    return [for (final k in keys.take(40)) byKey[k]!];
+    final out = <_Cand>[];
+    for (final e in byKey.entries) {
+      if ((agree[e.key] ?? 0) < _c.minSeedsAgree) continue;
+      e.value.score = scores[e.key]! + _taste(e.value);
+      out.add(e.value);
+    }
+    out.sort((a, b) => b.score.compareTo(a.score));
+    return _finish(out);
   }
 
-  static List<ImdbExternalListItem> _parse(List raws, String kind) {
-    final out = <ImdbExternalListItem>[];
+  /// Hard filters shared by every row.
+  static bool _passes(_Cand x) {
+    final c = _c;
+    if (BunoConfig.csv(c.excludeLangs).contains(x.lang)) return false;
+    final ex = BunoConfig.csv(c.excludeGenres);
+    if (x.genreIds.any((g) => ex.contains('$g'))) return false;
+    if (c.minRating > 0 && x.votes >= 10 && x.vote < c.minRating) return false;
+    if (c.oldestYear > 1950 && x.year != null && x.year! < c.oldestYear) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Soft score from language, genre, rating and popularity levers.
+  static double _taste(_Cand x) {
+    final c = _c;
+    var t = 0.0;
+    if (BunoConfig.csv(c.boostLangs).contains(x.lang)) t += c.hindiBoost;
+    final bg = BunoConfig.csv(c.boostGenres);
+    if (bg.isNotEmpty) {
+      t += c.genreBoost * x.genreIds.where((g) => bg.contains('$g')).length;
+    }
+    t += (x.vote / 10.0) * c.ratingWeight;
+    // log-scaled popularity, roughly 0..1
+    final pop = (x.popularity <= 0 ? 0 : (math.log(x.popularity + 1) / 6.0))
+        .clamp(0.0, 1.5);
+    t += c.popularityWeight * (pop - 0.5);
+    return t;
+  }
+
+  static List<ImdbExternalListItem> _finish(List<_Cand> xs) {
+    var items = xs.take(_c.rowLimit).toList();
+    if (_c.shuffle) items.shuffle();
+    return [for (final x in items) x.item];
+  }
+
+  static List<_Cand> _parse(List raws, String kind) {
+    final out = <_Cand>[];
     for (final r in raws) {
       final id = r['id']?.toString() ?? '';
       if (id.isEmpty) continue;
       final date = (r['release_date'] ?? r['first_air_date'] ?? '').toString();
-      out.add(ImdbExternalListItem(
-        imdbId: '',
-        tmdbId: id,
-        title: (r['title'] ?? r['name'] ?? 'Unknown').toString(),
-        posterUrl: r['poster_path'] as String?,
-        backdropUrl: r['backdrop_path'] as String?,
-        year: date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null,
-        type: kind == 'tv' ? 'Series' : 'Movie',
-        popularity: (r['popularity'] as num?)?.toDouble(),
-        rating: (r['vote_average'] as num?)?.toDouble(),
-        overview: r['overview'] as String?,
+      final year = date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null;
+      final vote = (r['vote_average'] as num?)?.toDouble() ?? 0;
+      final pop = (r['popularity'] as num?)?.toDouble() ?? 0;
+      out.add(_Cand(
+        id: id,
+        lang: (r['original_language'] ?? '').toString().toLowerCase(),
+        genreIds: [for (final g in (r['genre_ids'] as List? ?? const [])) g as int],
+        vote: vote,
+        votes: (r['vote_count'] as num?)?.toInt() ?? 0,
+        popularity: pop,
+        year: year,
+        date: date,
+        item: ImdbExternalListItem(
+          imdbId: '',
+          tmdbId: id,
+          title: (r['title'] ?? r['name'] ?? 'Unknown').toString(),
+          posterUrl: r['poster_path'] as String?,
+          backdropUrl: r['backdrop_path'] as String?,
+          year: year,
+          type: kind == 'tv' ? 'Series' : 'Movie',
+          popularity: pop,
+          rating: vote,
+          overview: r['overview'] as String?,
+        ),
       ));
     }
     return out;
   }
+}
+
+class _Cand {
+  _Cand({
+    required this.id,
+    required this.lang,
+    required this.genreIds,
+    required this.vote,
+    required this.votes,
+    required this.popularity,
+    required this.year,
+    required this.date,
+    required this.item,
+  });
+  final String id, lang, date;
+  final List<int> genreIds;
+  final double vote, popularity;
+  final int votes;
+  final int? year;
+  final ImdbExternalListItem item;
+  double score = 0;
 }

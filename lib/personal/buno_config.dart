@@ -35,6 +35,24 @@ class BunoConfig {
   bool rowTrending = true;
   bool rowSimilar = true;
   bool useJellyfinHistory = true;
+  // More levers
+  String boostLangs = 'hi'; // csv of ISO 639-1 codes, boosted by hindiBoost
+  String excludeLangs = ''; // csv, removed from every row
+  String trendingLangs = ''; // csv, Trending only; blank = any language
+  String boostGenres = ''; // csv of TMDb genre ids
+  String excludeGenres = '';
+  double genreBoost = 0.4;
+  double popularityWeight = 0; // >0 favours popular, <0 favours niche
+  double minRating = 0; // TMDb vote average floor
+  int oldestYear = 1950; // 1950 = no limit
+  int rowLimit = 30;
+  int minSeedsAgree = 1; // recommended by at least this many seeds
+  int perSeedCap = 20;
+  int recSource = 0; // 0 recommendations, 1 similar, 2 both
+  int seedOrder = 0; // 0 most recent first, 1 random
+  int trendingSort = 0; // 0 popularity, 1 rating, 2 newest
+  int trendingWithinYears = 0; // 0 = any age
+  bool shuffle = false;
 
   bool get hasTmdb => tmdbKey.isNotEmpty;
   bool get traktSignedIn => traktAccess.isNotEmpty;
@@ -62,6 +80,25 @@ class BunoConfig {
     rowSimilar = sp.getBool('${_p}rowSimilar') ?? rowSimilar;
     useJellyfinHistory =
         sp.getBool('${_p}useJellyfinHistory') ?? useJellyfinHistory;
+    String? g(String k) => sp.getString('$_p$k');
+    boostLangs = g('boostLangs') ?? boostLangs;
+    excludeLangs = g('excludeLangs') ?? excludeLangs;
+    trendingLangs = g('trendingLangs') ?? trendingLangs;
+    boostGenres = g('boostGenres') ?? boostGenres;
+    excludeGenres = g('excludeGenres') ?? excludeGenres;
+    genreBoost = sp.getDouble('${_p}genreBoost') ?? genreBoost;
+    popularityWeight = sp.getDouble('${_p}popularityWeight') ?? popularityWeight;
+    minRating = sp.getDouble('${_p}minRating') ?? minRating;
+    oldestYear = sp.getInt('${_p}oldestYear') ?? oldestYear;
+    rowLimit = sp.getInt('${_p}rowLimit') ?? rowLimit;
+    minSeedsAgree = sp.getInt('${_p}minSeedsAgree') ?? minSeedsAgree;
+    perSeedCap = sp.getInt('${_p}perSeedCap') ?? perSeedCap;
+    recSource = sp.getInt('${_p}recSource') ?? recSource;
+    seedOrder = sp.getInt('${_p}seedOrder') ?? seedOrder;
+    trendingSort = sp.getInt('${_p}trendingSort') ?? trendingSort;
+    trendingWithinYears =
+        sp.getInt('${_p}trendingWithinYears') ?? trendingWithinYears;
+    shuffle = sp.getBool('${_p}shuffle') ?? shuffle;
     _loaded = true;
   }
 
@@ -88,7 +125,29 @@ class BunoConfig {
     await sp.setBool('${_p}rowTrending', rowTrending);
     await sp.setBool('${_p}rowSimilar', rowSimilar);
     await sp.setBool('${_p}useJellyfinHistory', useJellyfinHistory);
+    await sp.setString('${_p}boostLangs', boostLangs);
+    await sp.setString('${_p}excludeLangs', excludeLangs);
+    await sp.setString('${_p}trendingLangs', trendingLangs);
+    await sp.setString('${_p}boostGenres', boostGenres);
+    await sp.setString('${_p}excludeGenres', excludeGenres);
+    await sp.setDouble('${_p}genreBoost', genreBoost);
+    await sp.setDouble('${_p}popularityWeight', popularityWeight);
+    await sp.setDouble('${_p}minRating', minRating);
+    await sp.setInt('${_p}oldestYear', oldestYear);
+    await sp.setInt('${_p}rowLimit', rowLimit);
+    await sp.setInt('${_p}minSeedsAgree', minSeedsAgree);
+    await sp.setInt('${_p}perSeedCap', perSeedCap);
+    await sp.setInt('${_p}recSource', recSource);
+    await sp.setInt('${_p}seedOrder', seedOrder);
+    await sp.setInt('${_p}trendingSort', trendingSort);
+    await sp.setInt('${_p}trendingWithinYears', trendingWithinYears);
+    await sp.setBool('${_p}shuffle', shuffle);
   }
+
+  static Set<String> csv(String v) => {
+        for (final x in v.split(RegExp(r'[,\s]+')))
+          if (x.trim().isNotEmpty) x.trim().toLowerCase()
+      };
 
   // ---- Trakt private sign-in (device code flow) ----
 

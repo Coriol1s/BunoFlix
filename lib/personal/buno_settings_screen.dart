@@ -21,6 +21,9 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
   final _traktId = TextEditingController();
   final _traktSecret = TextEditingController();
   final _country = TextEditingController();
+  final _boostLangs = TextEditingController();
+  final _excludeLangs = TextEditingController();
+  final _trendLangs = TextEditingController();
   bool _ready = false;
   bool _signingIn = false;
   bool _cancelSignIn = false;
@@ -39,6 +42,9 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _traktId.text = _c.traktClientId;
     _traktSecret.text = _c.traktClientSecret;
     _country.text = _c.originCountry;
+    _boostLangs.text = _c.boostLangs;
+    _excludeLangs.text = _c.excludeLangs;
+    _trendLangs.text = _c.trendingLangs;
     if (mounted) setState(() => _ready = true);
   }
 
@@ -49,6 +55,9 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _traktId.dispose();
     _traktSecret.dispose();
     _country.dispose();
+    _boostLangs.dispose();
+    _excludeLangs.dispose();
+    _trendLangs.dispose();
     super.dispose();
   }
 
@@ -58,6 +67,9 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _c.traktClientSecret = _traktSecret.text.trim();
     final cc = _country.text.trim().toUpperCase();
     if (cc.length == 2) _c.originCountry = cc;
+    _c.boostLangs = _boostLangs.text.trim();
+    _c.excludeLangs = _excludeLangs.text.trim();
+    _c.trendingLangs = _trendLangs.text.trim();
     await _c.save();
     BunoRanker.clearCache();
     if (toast && mounted) {
@@ -176,6 +188,75 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                 ?.copyWith(fontWeight: FontWeight.w600)),
       );
 
+  static const _genres = <int, String>{
+    28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy',
+    80: 'Crime', 99: 'Documentary', 18: 'Drama', 10751: 'Family',
+    14: 'Fantasy', 36: 'History', 27: 'Horror', 10402: 'Music',
+    9648: 'Mystery', 10749: 'Romance', 878: 'Sci-Fi', 53: 'Thriller',
+    10752: 'War', 37: 'Western', 10764: 'Reality', 10766: 'Soap',
+    10767: 'Talk', 10762: 'Kids',
+  };
+
+  Widget _genreChips() {
+    final boost = BunoConfig.csv(_c.boostGenres);
+    final ex = BunoConfig.csv(_c.excludeGenres);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Wrap(spacing: 8, runSpacing: 4, children: [
+        for (final e in _genres.entries)
+          FilterChip(
+            avatar: ex.contains('${e.key}')
+                ? const Icon(Icons.block, size: 16)
+                : boost.contains('${e.key}')
+                    ? const Icon(Icons.arrow_upward, size: 16)
+                    : null,
+            label: Text(e.value),
+            selected: boost.contains('${e.key}') || ex.contains('${e.key}'),
+            onSelected: (_) {
+              final k = '${e.key}';
+              final b = {...boost}, x = {...ex};
+              // neutral -> boost -> exclude -> neutral
+              if (b.contains(k)) {
+                b.remove(k);
+                x.add(k);
+              } else if (x.contains(k)) {
+                x.remove(k);
+              } else {
+                b.add(k);
+              }
+              setState(() {
+                _c.boostGenres = b.join(',');
+                _c.excludeGenres = x.join(',');
+              });
+              _save();
+            },
+          ),
+      ]),
+    );
+  }
+
+  Widget _choice(String label, int value, List<String> names,
+          void Function(int) set) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label),
+          const SizedBox(height: 4),
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: [
+              for (var i = 0; i < names.length; i++)
+                ButtonSegment(value: i, label: Text(names[i])),
+            ],
+            selected: {value},
+            onSelectionChanged: (v) {
+              setState(() => set(v.first));
+              _save();
+            },
+          ),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -241,7 +322,7 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                 _switch('Also use Jellyfin watch history', _c.useJellyfinHistory,
                     (x) => _c.useJellyfinHistory = x,
                     sub: 'Used alongside Trakt, and to hide what you have seen.'),
-                _slider('Hindi boost', 'Higher puts more Hindi titles first.',
+                _slider('Language boost', 'How far boosted languages (above) move up.',
                     _c.hindiBoost, 0, 3, 30, (x) => _c.hindiBoost = x),
                 _slider('Rating weight', 'Higher favours well-rated titles.',
                     _c.ratingWeight, 0, 3, 30, (x) => _c.ratingWeight = x),
@@ -255,6 +336,52 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                 _slider('Minimum votes (Trending)',
                     'Higher hides obscure titles.', _c.minVotes.toDouble(), 0,
                     500, 50, (x) => _c.minVotes = x.round()),
+                _h('Languages'),
+                _field('Boost these languages (codes)', _boostLangs,
+                    help: 'e.g. hi, ta, te, ml. Boost strength is the "Hindi boost" slider.'),
+                _field('Never show these languages (codes)', _excludeLangs,
+                    help: 'e.g. ko, ja. Leave blank for none.'),
+                _field('Trending: only these languages', _trendLangs,
+                    help: 'Blank = any language.'),
+                _h('Genres (tap: boost, again: exclude, again: neutral)'),
+                _genreChips(),
+                _slider('Genre boost', 'Per matching boosted genre.',
+                    _c.genreBoost, 0, 2, 20, (x) => _c.genreBoost = x),
+                _h('Quality and age'),
+                _slider('Minimum TMDb rating', '0 = no floor.', _c.minRating,
+                    0, 9, 18, (x) => _c.minRating = x),
+                _slider('Oldest release year', '1950 = no limit.',
+                    _c.oldestYear.toDouble(), 1950, 2025, 75,
+                    (x) => _c.oldestYear = x.round()),
+                _slider('Popular vs niche',
+                    'Right favours well-known titles, left favours hidden gems.',
+                    _c.popularityWeight, -2, 2, 40,
+                    (x) => _c.popularityWeight = x),
+                _h('Trending in India'),
+                _choice('Sort by', _c.trendingSort,
+                    const ['Popular', 'Top rated', 'Newest'],
+                    (v) => _c.trendingSort = v),
+                _slider('Only released in the last N years', '0 = any age.',
+                    _c.trendingWithinYears.toDouble(), 0, 30, 30,
+                    (x) => _c.trendingWithinYears = x.round()),
+                _h('Similar to what you watched'),
+                _choice('Source', _c.recSource,
+                    const ['Recommended', 'Similar', 'Both'],
+                    (v) => _c.recSource = v),
+                _choice('Seed titles', _c.seedOrder,
+                    const ['Most recent', 'Random'], (v) => _c.seedOrder = v),
+                _slider('Max titles taken per seed', 'Lower = more variety.',
+                    _c.perSeedCap.toDouble(), 3, 20, 17,
+                    (x) => _c.perSeedCap = x.round()),
+                _slider('Must be suggested by at least N seeds',
+                    '1 = anything; higher = safer, fewer results.',
+                    _c.minSeedsAgree.toDouble(), 1, 5, 4,
+                    (x) => _c.minSeedsAgree = x.round()),
+                _h('Output'),
+                _slider('Titles per row', '', _c.rowLimit.toDouble(), 10, 60,
+                    10, (x) => _c.rowLimit = x.round()),
+                _switch('Shuffle each refresh', _c.shuffle,
+                    (x) => _c.shuffle = x),
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Wrap(spacing: 12, children: [
