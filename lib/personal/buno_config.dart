@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'buno_net.dart';
+
 /// BunoFlix's own settings: API keys (kept in secure storage) and the tuning
 /// knobs for the recommendation rows. Everything is entered in the app.
 class BunoConfig {
@@ -22,6 +24,20 @@ class BunoConfig {
   String traktRefresh = '';
   int traktExpiresAt = 0; // epoch seconds
   String traktUser = ''; // only for display
+  String seerrUrl = '';
+  String seerrApiKey = '';
+  String seerrUserId = ''; // optional: act as this Seerr user id
+  // Every service can have a Tailscale VPN address and a Funnel address.
+  // The app uses the first that answers, in this order.
+  String jellyfinVpn = '';
+  String jellyfinFunnel = '';
+  String seerrFunnel = '';
+  String radarrUrl = '';
+  String radarrFunnel = '';
+  String radarrKey = '';
+  String sonarrUrl = '';
+  String sonarrFunnel = '';
+  String sonarrKey = '';
 
   // Tuning
   double hindiBoost = 0.5;
@@ -54,6 +70,33 @@ class BunoConfig {
   int trendingWithinYears = 0; // 0 = any age
   bool shuffle = false;
 
+  /// Seerr is reached straight from the app, with no Moonbase in between.
+  bool get seerrDirect =>
+      (seerrUrl.trim().isNotEmpty || seerrFunnel.trim().isNotEmpty) &&
+      seerrApiKey.trim().isNotEmpty;
+
+  /// The Seerr address that last answered, or the first one set.
+  String get seerrBase =>
+      BunoNet.cached('seerr') ?? trimUrl(seerrUrl);
+
+  static String trimUrl(String u) => u.trim().replaceFirst(RegExp(r'/+$'), '');
+
+  List<String> get seerrCandidates =>
+      _urls([seerrUrl, seerrFunnel]);
+  List<String> get jellyfinCandidates =>
+      _urls([jellyfinVpn, jellyfinFunnel]);
+  List<String> get radarrCandidates => _urls([radarrUrl, radarrFunnel]);
+  List<String> get sonarrCandidates => _urls([sonarrUrl, sonarrFunnel]);
+
+  bool get radarrDirect => radarrUrl.trim().isNotEmpty && radarrKey.trim().isNotEmpty;
+  bool get sonarrDirect => sonarrUrl.trim().isNotEmpty && sonarrKey.trim().isNotEmpty;
+  bool get arrDirect => radarrDirect || sonarrDirect;
+
+  static List<String> _urls(List<String> raw) => [
+        for (final u in raw)
+          if (u.trim().isNotEmpty) trimUrl(u),
+      ];
+
   bool get hasTmdb => tmdbKey.isNotEmpty;
   bool get traktSignedIn => traktAccess.isNotEmpty;
 
@@ -67,6 +110,18 @@ class BunoConfig {
     traktAccess = await s('traktAccess');
     traktRefresh = await s('traktRefresh');
     traktExpiresAt = int.tryParse(await s('traktExpiresAt')) ?? 0;
+    seerrUrl = sp.getString('${_p}seerrUrl') ?? '';
+    seerrApiKey = await s('seerrApiKey');
+    seerrUserId = sp.getString('${_p}seerrUserId') ?? '';
+    jellyfinVpn = sp.getString('${_p}jellyfinVpn') ?? '';
+    jellyfinFunnel = sp.getString('${_p}jellyfinFunnel') ?? '';
+    seerrFunnel = sp.getString('${_p}seerrFunnel') ?? '';
+    radarrUrl = sp.getString('${_p}radarrUrl') ?? '';
+    radarrFunnel = sp.getString('${_p}radarrFunnel') ?? '';
+    sonarrUrl = sp.getString('${_p}sonarrUrl') ?? '';
+    sonarrFunnel = sp.getString('${_p}sonarrFunnel') ?? '';
+    radarrKey = await s('radarrKey');
+    sonarrKey = await s('sonarrKey');
     traktUser = sp.getString('${_p}traktUser') ?? '';
     hindiBoost = sp.getDouble('${_p}hindiBoost') ?? hindiBoost;
     ratingWeight = sp.getDouble('${_p}ratingWeight') ?? ratingWeight;
@@ -114,6 +169,18 @@ class BunoConfig {
     await w('traktRefresh', traktRefresh);
     await w('traktExpiresAt', traktExpiresAt == 0 ? '' : '$traktExpiresAt');
     await sp.setString('${_p}traktUser', traktUser);
+    await sp.setString('${_p}seerrUrl', seerrUrl.trim());
+    await w('seerrApiKey', seerrApiKey.trim());
+    await sp.setString('${_p}seerrUserId', seerrUserId.trim());
+    await sp.setString('${_p}jellyfinVpn', jellyfinVpn.trim());
+    await sp.setString('${_p}jellyfinFunnel', jellyfinFunnel.trim());
+    await sp.setString('${_p}seerrFunnel', seerrFunnel.trim());
+    await sp.setString('${_p}radarrUrl', radarrUrl.trim());
+    await sp.setString('${_p}radarrFunnel', radarrFunnel.trim());
+    await sp.setString('${_p}sonarrUrl', sonarrUrl.trim());
+    await sp.setString('${_p}sonarrFunnel', sonarrFunnel.trim());
+    await w('radarrKey', radarrKey.trim());
+    await w('sonarrKey', sonarrKey.trim());
     await sp.setDouble('${_p}hindiBoost', hindiBoost);
     await sp.setDouble('${_p}ratingWeight', ratingWeight);
     await sp.setDouble('${_p}recencyDecay', recencyDecay);

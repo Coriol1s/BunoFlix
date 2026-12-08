@@ -1,3 +1,4 @@
+import '../../personal/buno_net.dart';
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -277,6 +278,14 @@ class ConnectivityService extends ChangeNotifier {
     final client = GetIt.instance<MediaServerClient>();
     final serverId = _serverId;
     var reachable = false;
+    // With a VPN and a Funnel address set, use whichever answers right now.
+    try {
+      final best = await BunoNet.jellyfin();
+      if (best != null && best != client.baseUrl) {
+        ServerLog.network('Switching server address to $best');
+        client.baseUrl = best;
+      }
+    } catch (_) {}
     // A pooled connection the server already dropped fails exactly like a
     // server that went away, and sending the whole app to the downloads
     // catalog over one of those is worse than asking twice. The failure takes

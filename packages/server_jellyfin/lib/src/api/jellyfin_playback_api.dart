@@ -3,7 +3,8 @@ import 'package:server_core/server_core.dart';
 
 class JellyfinPlaybackApi implements PlaybackApi {
   final Dio _dio;
-  final String _baseUrl;
+  final String Function() _baseOf;
+  String get _baseUrl => _baseOf();
 
   /// A .strm pointing at an IPTV provider sends the server off to that provider
   /// before it can answer, which routinely outlasts the client's 30 second read
@@ -11,7 +12,7 @@ class JellyfinPlaybackApi implements PlaybackApi {
   /// play here. Three minutes is what the Emby client already reads for.
   static const _probeTimeout = Duration(minutes: 3);
 
-  JellyfinPlaybackApi(this._dio, this._baseUrl);
+  JellyfinPlaybackApi(this._dio, this._baseOf);
 
   @override
   Future<void> reportPlaybackStart(Map<String, dynamic> info) async {

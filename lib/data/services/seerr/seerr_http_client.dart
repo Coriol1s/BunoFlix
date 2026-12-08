@@ -4,6 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../../personal/buno_arr.dart';
+import '../../../personal/buno_config.dart';
+import '../../../personal/buno_net.dart';
 import '../log_service.dart';
 import 'seerr_error.dart';
 import 'seerr_models.dart';
@@ -45,6 +48,39 @@ class SeerrHttpClient {
       },
     ));
     _dio.interceptors.add(_ProxyUnwrapInterceptor());
+    // Direct mode: when the chosen address stops answering, look for the other
+    // one (VPN or Funnel) and send the call again once.
+    _dio.interceptors.add(InterceptorsWrapper(onError: (e, handler) async {
+      final isNet = e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout ||
+          e.response?.statusCode == 502 ||
+          e.response?.statusCode == 503;
+      if (!BunoConfig.i.seerrDirect ||
+          !isNet ||
+          e.requestOptions.extra['buno_retried'] == true) {
+        return handler.next(e);
+      }
+      final old = BunoConfig.i.seerrBase;
+      final next = await BunoNet.seerr(force: true);
+      if (next == null || next == old) return handler.next(e);
+      final ro = e.requestOptions;
+      final url = ro.uri.toString().replaceFirst(old, next);
+      try {
+        final r = await _dio.request(
+          url,
+          data: ro.data,
+          options: Options(
+            method: ro.method,
+            headers: ro.headers,
+            contentType: ro.contentType,
+            extra: {...ro.extra, 'buno_retried': true},
+          ),
+        );
+        handler.resolve(r);
+      } on DioException catch (e2) {
+        handler.next(e2);
+      }
+    }));
   }
 
   static LogService? get _log =>
@@ -55,7 +91,10 @@ class SeerrHttpClient {
   static String _trimSlash(String path) =>
       path.startsWith('/') ? path.substring(1) : path;
 
+  bool get _direct => BunoConfig.i.seerrDirect;
+
   String _apiUrl(String path) {
+    if (_direct) return '${BunoConfig.i.seerrBase}/api/v1/${_trimSlash(path)}';
     return '${proxyConfig.jellyfinBaseUrl}/Moonfin/Seerr/Api/${_trimSlash(path)}';
   }
 
@@ -64,6 +103,16 @@ class SeerrHttpClient {
   }
 
   Options _authOptions([Options? existing]) {
+    if (_direct) {
+      final h = <String, dynamic>{
+        'X-Api-Key': BunoConfig.i.seerrApiKey.trim(),
+        if (BunoConfig.i.seerrUserId.trim().isNotEmpty)
+          'X-Api-User': BunoConfig.i.seerrUserId.trim(),
+      };
+      return existing == null
+          ? Options(headers: h)
+          : existing.copyWith(headers: {...?existing.headers, ...h});
+    }
     final headers = <String, dynamic>{
       ...(proxyConfig.authHeaders ??
           {'Authorization': 'MediaBrowser Token="${proxyConfig.jellyfinToken}"'}),
@@ -865,6 +914,9 @@ class SeerrHttpClient {
   }
 
   Future<List<dynamic>> getRadarrCalendar({String? start, String? end}) async {
+    if (BunoArr.has('radarr')) {
+      return BunoArr.calendar('radarr', start: start, end: end);
+    }
     final response = await _dio.get(
       _moonfinUrl('Radarr/Calendar'),
       queryParameters: {
@@ -878,6 +930,9 @@ class SeerrHttpClient {
   }
 
   Future<List<dynamic>> getSonarrCalendar({String? start, String? end}) async {
+    if (BunoArr.has('sonarr')) {
+      return BunoArr.calendar('sonarr', start: start, end: end);
+    }
     final response = await _dio.get(
       _moonfinUrl('Sonarr/Calendar'),
       queryParameters: {
@@ -895,6 +950,7 @@ class SeerrHttpClient {
   /// no arr set up, or an arr that didn't answer all mean Moonbase can't see
   /// it, which is not the same as an empty queue.
   Future<Map<String, dynamic>?> getArrQueue({int? tmdbId, int? tvdbId}) async {
+    if (_direct) return null; // queue view needs the plugin
     final response = await _dio.get(
       _moonfinUrl(tmdbId != null ? 'Radarr/Queue' : 'Sonarr/Queue'),
       queryParameters: tmdbId != null ? {'tmdbId': tmdbId} : {'tvdbId': tvdbId},
@@ -931,6 +987,17 @@ class SeerrHttpClient {
   }
 
   Future<MoonfinStatusResponse> getMoonfinStatus() async {
+    if (_direct) {
+      final me = await getCurrentUser();
+      return MoonfinStatusResponse(
+        enabled: true,
+        authenticated: true,
+        url: BunoConfig.i.seerrBase,
+        seerrUserId: (me['id'] as num?)?.toInt(),
+        displayName: (me['displayName'] ?? me['username'])?.toString(),
+        permissions: (me['permissions'] as num?)?.toInt() ?? 0,
+      );
+    }
     final response = await _dio.get(
       _moonfinUrl('Status'),
       options: _authOptions(),
@@ -997,6 +1064,7 @@ class SeerrHttpClient {
   }
 
   Future<void> moonfinLogout() async {
+    if (_direct) return;
     final response = await _dio.delete(
       _moonfinUrl('Logout'),
       options: _authOptions(),
@@ -1005,6 +1073,10 @@ class SeerrHttpClient {
   }
 
   Future<MoonfinValidateResponse> moonfinValidate() async {
+    if (_direct) {
+      await getCurrentUser();
+      return MoonfinValidateResponse.fromJson(const {'valid': true});
+    }
     final response = await _dio.get(
       _moonfinUrl('Validate'),
       options: _authOptions(),

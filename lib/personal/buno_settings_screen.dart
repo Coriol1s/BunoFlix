@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'buno_config.dart';
+import 'buno_net.dart';
 import 'buno_ranker.dart';
 
 /// Keys, Trakt sign-in and recommendation tuning, all in one place.
@@ -21,6 +23,19 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
   final _traktId = TextEditingController();
   final _traktSecret = TextEditingController();
   final _country = TextEditingController();
+  final _seerrUrl = TextEditingController();
+  final _seerrKey = TextEditingController();
+  final _seerrUser = TextEditingController();
+  final _jfVpn = TextEditingController();
+  final _jfFunnel = TextEditingController();
+  final _seerrFunnel = TextEditingController();
+  final _radarrUrl = TextEditingController();
+  final _radarrFunnel = TextEditingController();
+  final _radarrKey = TextEditingController();
+  final _sonarrUrl = TextEditingController();
+  final _sonarrFunnel = TextEditingController();
+  final _sonarrKey = TextEditingController();
+
   final _boostLangs = TextEditingController();
   final _excludeLangs = TextEditingController();
   final _trendLangs = TextEditingController();
@@ -42,6 +57,19 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _traktId.text = _c.traktClientId;
     _traktSecret.text = _c.traktClientSecret;
     _country.text = _c.originCountry;
+    _seerrUrl.text = _c.seerrUrl;
+    _seerrKey.text = _c.seerrApiKey;
+    _seerrUser.text = _c.seerrUserId;
+    _jfVpn.text = _c.jellyfinVpn;
+    _jfFunnel.text = _c.jellyfinFunnel;
+    _seerrFunnel.text = _c.seerrFunnel;
+    _radarrUrl.text = _c.radarrUrl;
+    _radarrFunnel.text = _c.radarrFunnel;
+    _radarrKey.text = _c.radarrKey;
+    _sonarrUrl.text = _c.sonarrUrl;
+    _sonarrFunnel.text = _c.sonarrFunnel;
+    _sonarrKey.text = _c.sonarrKey;
+
     _boostLangs.text = _c.boostLangs;
     _excludeLangs.text = _c.excludeLangs;
     _trendLangs.text = _c.trendingLangs;
@@ -55,6 +83,19 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _traktId.dispose();
     _traktSecret.dispose();
     _country.dispose();
+    _seerrUrl.dispose();
+    _seerrKey.dispose();
+    _seerrUser.dispose();
+    _jfVpn.dispose();
+    _jfFunnel.dispose();
+    _seerrFunnel.dispose();
+    _radarrUrl.dispose();
+    _radarrFunnel.dispose();
+    _radarrKey.dispose();
+    _sonarrUrl.dispose();
+    _sonarrFunnel.dispose();
+    _sonarrKey.dispose();
+
     _boostLangs.dispose();
     _excludeLangs.dispose();
     _trendLangs.dispose();
@@ -67,6 +108,19 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _c.traktClientSecret = _traktSecret.text.trim();
     final cc = _country.text.trim().toUpperCase();
     if (cc.length == 2) _c.originCountry = cc;
+    _c.seerrUrl = _seerrUrl.text.trim();
+    _c.seerrApiKey = _seerrKey.text.trim();
+    _c.seerrUserId = _seerrUser.text.trim();
+    _c.jellyfinVpn = _jfVpn.text.trim();
+    _c.jellyfinFunnel = _jfFunnel.text.trim();
+    _c.seerrFunnel = _seerrFunnel.text.trim();
+    _c.radarrUrl = _radarrUrl.text.trim();
+    _c.radarrFunnel = _radarrFunnel.text.trim();
+    _c.radarrKey = _radarrKey.text.trim();
+    _c.sonarrUrl = _sonarrUrl.text.trim();
+    _c.sonarrFunnel = _sonarrFunnel.text.trim();
+    _c.sonarrKey = _sonarrKey.text.trim();
+
     _c.boostLangs = _boostLangs.text.trim();
     _c.excludeLangs = _excludeLangs.text.trim();
     _c.trendingLangs = _trendLangs.text.trim();
@@ -110,6 +164,64 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
           _code = null;
         });
       }
+    }
+  }
+
+  Future<void> _testAddresses() async {
+    await _save();
+    setState(() => _status = 'Testing...');
+    final c = _c;
+    final out = <String>[];
+    Future<void> t(String name, List<String> urls, String path,
+        {Map<String, String>? h}) async {
+      for (final u in urls) {
+        final ok = await BunoNet.pick([u], path, headers: h) != null &&
+            await _reach('$u$path', h);
+        out.add('$name $u: ${ok ? 'answers' : 'no answer'}');
+      }
+    }
+
+    await t('Jellyfin', c.jellyfinCandidates, '/System/Info/Public');
+    await t('Seerr', c.seerrCandidates, '/api/v1/status');
+    await t('Radarr', c.radarrCandidates, '/api/v3/system/status',
+        h: {'X-Api-Key': c.radarrKey});
+    await t('Sonarr', c.sonarrCandidates, '/api/v3/system/status',
+        h: {'X-Api-Key': c.sonarrKey});
+    if (mounted) setState(() => _status = out.isEmpty ? 'Nothing set yet.' : out.join('\n'));
+  }
+
+  Future<bool> _reach(String url, Map<String, String>? h) async {
+    try {
+      final r = await Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 4),
+        receiveTimeout: const Duration(seconds: 4),
+        validateStatus: (_) => true,
+      )).get(url, options: Options(headers: h));
+      return (r.statusCode ?? 599) < 500;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _testSeerr() async {
+    await _save();
+    setState(() => _status = 'Testing Seerr...');
+    try {
+      final r = await Dio().get(
+        '${await BunoNet.seerr(force: true) ?? _c.seerrBase}/api/v1/auth/me',
+        options: Options(headers: {
+          'X-Api-Key': _c.seerrApiKey,
+          if (_c.seerrUserId.isNotEmpty) 'X-Api-User': _c.seerrUserId,
+        }, validateStatus: (_) => true),
+      );
+      final d = r.data;
+      if (mounted) {
+        setState(() => _status = r.statusCode == 200 && d is Map
+            ? 'Seerr OK. Connected as ${d['displayName'] ?? d['username'] ?? d['email']}. Restart the app once.'
+            : 'Seerr answered ${r.statusCode}. Check the URL and API key.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _status = 'Could not reach Seerr: $e');
     }
   }
 
@@ -270,6 +382,45 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                 _field('TMDb API key (v3)', _tmdb,
                     secret: true,
                     help: 'themoviedb.org → Settings → API'),
+                _h('Server addresses'),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                      'Give each service a Tailscale VPN address and a Funnel address. The app uses whichever answers, VPN first, and switches on its own when you change networks.'),
+                ),
+                _field('Jellyfin: Tailscale VPN address', _jfVpn,
+                    help: 'e.g. http://100.x.y.z:8096 or http://bhopalka-home:8096'),
+                _field('Jellyfin: Funnel address', _jfFunnel,
+                    help: 'e.g. https://bhopalka-home.tailnet.ts.net'),
+                _h('Seerr (direct, no plugin needed)'),
+                _field('Seerr: Tailscale VPN address', _seerrUrl,
+                    help: 'e.g. http://bhopalka-home:5055'),
+                _field('Seerr: Funnel address', _seerrFunnel),
+                _field('Seerr API key', _seerrKey,
+                    secret: true, help: 'Seerr → Settings → General → API Key'),
+                _field('Request as Seerr user ID (optional)', _seerrUser,
+                    help: 'Blank = the API key owner (admin, auto-approved)'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton(
+                        onPressed: _testAddresses,
+                        child: const Text('Test all addresses')),
+                  ),
+                ),
+                _h('Radarr (calendar)'),
+                _field('Radarr: Tailscale VPN address', _radarrUrl,
+                    help: 'e.g. http://bhopalka-home:7878'),
+                _field('Radarr: Funnel address', _radarrFunnel,
+                    help: 'Optional. Think before exposing Radarr publicly.'),
+                _field('Radarr API key', _radarrKey, secret: true),
+                _h('Sonarr (calendar)'),
+                _field('Sonarr: Tailscale VPN address', _sonarrUrl,
+                    help: 'e.g. http://bhopalka-home:8989'),
+                _field('Sonarr: Funnel address', _sonarrFunnel,
+                    help: 'Optional. Think before exposing Sonarr publicly.'),
+                _field('Sonarr API key', _sonarrKey, secret: true),
                 _h('Trakt'),
                 _field('Client ID', _traktId, secret: true),
                 _field('Client secret', _traktSecret,

@@ -1,9 +1,10 @@
 import 'package:server_core/server_core.dart';
 
 class JellyfinImageApi implements ImageApi {
-  final String _baseUrl;
+  final String Function() _baseOf;
+  String get _baseUrl => _baseOf();
 
-  JellyfinImageApi(this._baseUrl);
+  JellyfinImageApi(this._baseOf);
 
   /// Left out, the server encodes artwork at quality 100, three times the
   /// bytes of 90 for no difference at the sizes the app paints.

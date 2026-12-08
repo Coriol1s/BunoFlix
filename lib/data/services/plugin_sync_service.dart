@@ -1,3 +1,4 @@
+import '../../personal/buno_config.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -93,7 +94,9 @@ class PluginSyncService extends ChangeNotifier {
   bool _seerrEnabled = false;
   bool get seerrEnabled => _seerrEnabled;
   bool get seerrAvailable =>
-      (_siloRequestsAvailable || (_pluginAvailable && _seerrEnabled)) &&
+      (BunoConfig.i.seerrDirect ||
+          _siloRequestsAvailable ||
+          (_pluginAvailable && _seerrEnabled)) &&
       _prefs.get(UserPreferences.seerrEnabled);
 
   /// Silo's own requests, which the request screens use there in place of
@@ -147,7 +150,8 @@ class PluginSyncService extends ChangeNotifier {
   /// Whether this user can open the arr calendar. Off when no Sonarr or Radarr
   /// is linked, or the admin kept the calendar to admins.
   bool _calendarAvailable = false;
-  bool get calendarAvailable => _pluginAvailable && _calendarAvailable;
+  bool get calendarAvailable =>
+      BunoConfig.i.arrDirect || (_pluginAvailable && _calendarAvailable);
 
   /// Whether the server can fill the external row [type] (IMDb, TMDB, MDBList
   /// Watching Now, seasonal and the calendars), which decides both whether the

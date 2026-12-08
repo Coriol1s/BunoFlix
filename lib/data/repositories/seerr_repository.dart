@@ -1,3 +1,5 @@
+import '../../personal/buno_config.dart';
+import '../../personal/buno_net.dart';
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
@@ -167,6 +169,24 @@ class SeerrRepository {
   }
 
   Future<void> _initMoonfinMode() async {
+    await BunoConfig.i.load();
+    if (BunoConfig.i.seerrDirect) {
+      await BunoNet.seerr(force: true);
+      _initClient(MoonfinProxyConfig(
+        jellyfinBaseUrl: BunoConfig.i.seerrBase,
+        jellyfinToken: '',
+      ));
+      _isMoonfinMode = true;
+      try {
+        final status = await _httpClient!.getMoonfinStatus();
+        _isAvailable = status.authenticated;
+        _serverReportsEnabled = true;
+      } catch (_) {
+        _isAvailable = false;
+        _serverReportsEnabled = false;
+      }
+      return;
+    }
     final proxyConfig = await _proxyConfig(
       _client.baseUrl,
       _client.accessToken,
@@ -267,6 +287,17 @@ class SeerrRepository {
     final userId = _session.activeUserId;
     if (userId == null) throw StateError('No active user');
     _lastUserId = userId;
+
+    await BunoConfig.i.load();
+    if (BunoConfig.i.seerrDirect) {
+      await _initMoonfinMode();
+      _isMoonfinMode = true;
+      return MoonfinStatusResponse(
+        enabled: true,
+        authenticated: _isAvailable,
+        url: BunoConfig.i.seerrBase,
+      );
+    }
 
     final proxyConfig = await _proxyConfig(jellyfinBaseUrl, jellyfinToken);
     if (proxyConfig == null) throw StateError('No Moonbase to reach Seerr through');

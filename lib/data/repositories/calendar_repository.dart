@@ -1,3 +1,5 @@
+import '../../personal/buno_arr.dart';
+import '../../personal/buno_config.dart';
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -133,6 +135,10 @@ class CalendarRepository {
     DateTime end,
     bool unmonitored,
   ) async {
+    await BunoConfig.i.load();
+    if (BunoConfig.i.arrDirect) {
+      return _fetchDirect(start, end, unmonitored);
+    }
     final ep = await moonbaseEndpoint(_client, _dio);
     if (ep == null) {
       return const CalendarResult([], problem: CalendarProblem.notConfigured);
@@ -165,6 +171,53 @@ class CalendarRepository {
     entries.sort(compareCalendarEntries);
     if (sonarr.$1 == null && radarr.$1 == null) {
       return CalendarResult(entries, problem: _worst(sonarr.$2, radarr.$2));
+    }
+    return CalendarResult(entries);
+  }
+
+  Future<CalendarResult> _fetchDirect(
+    DateTime start,
+    DateTime end,
+    bool unmonitored,
+  ) async {
+    final s = _date(start.subtract(const Duration(days: 1)));
+    final e = _date(end.add(const Duration(days: 1)));
+    Future<(List<dynamic>?, CalendarProblem?)> one(String svc) async {
+      if (!BunoArr.has(svc)) return (const <dynamic>[], null);
+      try {
+        return (
+          await BunoArr.calendar(svc,
+              start: s, end: e, unmonitored: unmonitored),
+          null,
+        );
+      } on BunoArrException catch (x) {
+        return (
+          null,
+          x.status == 403
+              ? CalendarProblem.adminsOnly
+              : CalendarProblem.failed,
+        );
+      } catch (_) {
+        return (null, CalendarProblem.failed);
+      }
+    }
+
+    final r = await Future.wait([one('sonarr'), one('radarr')]);
+    final entries = <CalendarEntry>[];
+    for (final raw in r[0].$1 ?? const []) {
+      if (raw is! Map<String, dynamic>) continue;
+      final entry = parseSonarrEntry(raw);
+      if (entry == null) continue;
+      if (entry.day.isBefore(start) || !entry.day.isBefore(end)) continue;
+      entries.add(entry);
+    }
+    for (final raw in r[1].$1 ?? const []) {
+      if (raw is! Map<String, dynamic>) continue;
+      entries.addAll(parseRadarrEntries(raw, start: start, end: end));
+    }
+    entries.sort(compareCalendarEntries);
+    if (r[0].$1 == null && r[1].$1 == null) {
+      return CalendarResult(entries, problem: _worst(r[0].$2, r[1].$2));
     }
     return CalendarResult(entries);
   }
