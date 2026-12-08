@@ -1,0 +1,62 @@
+name: BunoFlix iOS (unsigned IPA)
+
+# Manual only. Builds the app on a GitHub-hosted macOS runner and uploads an
+# unsigned IPA that AltStore (or another sideloader) signs on your own device.
+on:
+  workflow_dispatch:
+
+env:
+  # Same Flutter version the upstream Moonfin-Core build.yml pins.
+  FLUTTER_VERSION: '3.47.9'
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      # Use the newest Xcode the runner image has. Upstream builds with Xcode
+      # 27.x on its own runners; if this fails on the SDK version, check which
+      # Xcode versions the macos-latest image lists and pin one here.
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Resolve dependencies
+        run: |
+          flutter clean
+          flutter pub get
+
+      # pod install resolves moonfin_game_host's vendored frameworks, so the
+      # bundled cores have to exist first (same step as upstream build.yml).
+      - name: Provision the bundled libretro cores
+        run: |
+          chmod +x ios/game_host/fetch_cores.sh ios/game_host/wrap_frameworks.sh
+          ./ios/game_host/fetch_cores.sh
+          ./ios/game_host/wrap_frameworks.sh
+
+      - name: Build unsigned IPA
+        run: |
+          flutter build ipa --release --no-codesign
+          APP_PATH=$(find build/ios/archive -type d -path '*/Products/Applications/*.app' | head -1)
+          echo "App bundle: $APP_PATH"
+          TMPDIR=$(mktemp -d)
+          mkdir -p "$TMPDIR/Payload"
+          cp -R "$APP_PATH" "$TMPDIR/Payload/"
+          (cd "$TMPDIR" && zip -qry "$GITHUB_WORKSPACE/BunoFlix_iOS_unsigned.ipa" Payload)
+          rm -rf "$TMPDIR"
+          ls -lh BunoFlix_iOS_unsigned.ipa
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bunoflix-ios-ipa
+          path: BunoFlix_iOS_unsigned.ipa
+          retention-days: 14
