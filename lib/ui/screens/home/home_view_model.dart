@@ -18,6 +18,7 @@ import '../../../data/models/home_row.dart';
 import '../../../data/repositories/multi_server_repository.dart';
 import '../../../data/repositories/user_views_repository.dart';
 import '../../../data/utils/latest_media_row_normalizer.dart';
+import '../../../personal/buno_ranker.dart';
 import '../../../data/services/connectivity_service.dart';
 import '../../../data/services/home_row_cache_store.dart';
 import '../../../data/services/ios_widget_service.dart';
@@ -424,7 +425,7 @@ class HomeViewModel extends ChangeNotifier {
 
       final activeConfigs = _prefs.activeHomeSectionConfigs;
       final fallbackUsed = activeConfigs.isEmpty;
-      final configs = fallbackUsed
+      final baseConfigs = fallbackUsed
           ? const [
               HomeSectionConfig(
                 type: HomeSectionType.resume,
@@ -443,6 +444,14 @@ class HomeViewModel extends ChangeNotifier {
               ),
             ]
           : activeConfigs;
+      final configs = BunoRanker.enabled &&
+              !baseConfigs.any((c) => c.pluginSection?.startsWith('bunoflix-') == true)
+          ? [
+              ...baseConfigs.take(3),
+              ...BunoRanker.defaultRows(),
+              ...baseConfigs.skip(3),
+            ]
+          : baseConfigs;
       _otherServerRows = await _findOtherServerRows(configs);
       _otherSavedServers = otherSavedServerAddresses(_serverId);
       final showFavoritesRows = _prefs.get(
