@@ -4,6 +4,11 @@ name: BunoFlix iOS (unsigned IPA)
 # unsigned IPA that AltStore (or another sideloader) signs on your own device.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Runner label (macos-latest = Apple Silicon, macos-15-intel = Intel)'
+        default: 'macos-latest'
+        type: string
 
 permissions:
   contents: write
@@ -14,7 +19,7 @@ env:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
@@ -80,4 +85,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add altstore/source.json
           git commit -m "AltStore source: $VERSION"
+          git pull --rebase origin main
           git push origin HEAD:main
