@@ -16,6 +16,10 @@ class BunoRanker {
   static const trendingIndia = 'trending_india';
   static const similarWatched = 'similar_watched';
 
+  static const _traktId = String.fromEnvironment('TRAKT_CLIENT_ID');
+  static const _traktUser = String.fromEnvironment('TRAKT_USER');
+  static bool get _trakt => _traktId.isNotEmpty && _traktUser.isNotEmpty;
+
   static bool get enabled => _key.isNotEmpty;
 
   static final _dio = Dio(
@@ -83,28 +87,64 @@ class BunoRanker {
     return _parse(r.data['results'] as List? ?? const [], kind);
   }
 
+  /// Watched titles (newest first) as (kind, tmdbId, lastWatched), from Trakt.
+  static Future<List<(String, String, DateTime)>> _traktWatched() async {
+    final out = <(String, String, DateTime)>[];
+    for (final kind in const ['movies', 'shows']) {
+      final r = await Dio().get(
+        'https://api.trakt.tv/users/$_traktUser/watched/$kind',
+        options: Options(headers: {
+          'trakt-api-version': '2',
+          'trakt-api-key': _traktId,
+        }),
+      );
+      for (final e in (r.data as List? ?? const [])) {
+        final node = e[kind == 'movies' ? 'movie' : 'show'] as Map? ?? const {};
+        final tmdb = (node['ids'] as Map?)?['tmdb']?.toString();
+        if (tmdb == null || tmdb == 'null') continue;
+        final at = DateTime.tryParse('${e['last_watched_at']}') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        out.add((kind == 'movies' ? 'movie' : 'tv', tmdb, at));
+      }
+    }
+    out.sort((a, b) => b.$3.compareTo(a.$3));
+    return out;
+  }
+
   static Future<List<ImdbExternalListItem>> _similar() async {
-    if (!GetIt.instance.isRegistered<MediaServerClient>()) return const [];
-    final client = GetIt.instance<MediaServerClient>();
-    final res = await client.itemsApi.getItems(
-      sortBy: 'DatePlayed',
-      sortOrder: 'Descending',
-      filters: const ['IsPlayed'],
-      includeItemTypes: const ['Movie', 'Series'],
-      recursive: true,
-      limit: 60,
-      fields: 'ProviderIds',
-    );
     final played = <String>{};
     final seeds = <(String, String)>[];
-    for (final raw in (res['Items'] as List? ?? const [])) {
-      final ids = raw['ProviderIds'] as Map? ?? const {};
-      final tmdb = (ids['Tmdb'] ?? ids['tmdb'])?.toString();
-      if (tmdb == null || tmdb.isEmpty) continue;
-      final kind = raw['Type'] == 'Series' ? 'tv' : 'movie';
-      played.add('$kind:$tmdb');
-      if (seeds.length < 10) seeds.add((kind, tmdb));
+    if (_trakt) {
+      try {
+        for (final w in await _traktWatched()) {
+          played.add('${w.$1}:${w.$2}');
+          if (seeds.length < 12) seeds.add((w.$1, w.$2));
+        }
+      } catch (e) {
+        debugPrint('[BunoRanker] Trakt failed: $e');
+      }
     }
+    if (GetIt.instance.isRegistered<MediaServerClient>()) {
+      final client = GetIt.instance<MediaServerClient>();
+      final res = await client.itemsApi.getItems(
+        sortBy: 'DatePlayed',
+        sortOrder: 'Descending',
+        filters: const ['IsPlayed'],
+        includeItemTypes: const ['Movie', 'Series'],
+        recursive: true,
+        limit: 60,
+        fields: 'ProviderIds',
+      );
+      for (final raw in (res['Items'] as List? ?? const [])) {
+        final ids = raw['ProviderIds'] as Map? ?? const {};
+        final tmdb = (ids['Tmdb'] ?? ids['tmdb'])?.toString();
+        if (tmdb == null || tmdb.isEmpty) continue;
+        final kind = raw['Type'] == 'Series' ? 'tv' : 'movie';
+        played.add('$kind:$tmdb');
+        if (!_trakt && seeds.length < 12) seeds.add((kind, tmdb));
+      }
+    }
+    if (seeds.isEmpty) return const [];
     final scores = <String, double>{};
     final byKey = <String, ImdbExternalListItem>{};
     for (var s = 0; s < seeds.length; s++) {
