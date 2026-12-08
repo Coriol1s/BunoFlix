@@ -53,7 +53,7 @@ jobs:
 
       - name: Build unsigned IPA
         run: |
-          flutter build ipa --release --no-codesign
+          flutter build ipa --release --no-codesign --build-name=3.1.${{ github.run_number }}
           APP_PATH=$(find build/ios/archive -type d -path '*/Products/Applications/*.app' | head -1)
           echo "App bundle: $APP_PATH"
           TMPDIR=$(mktemp -d)
@@ -75,8 +75,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          BASE=$(grep '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
-          VERSION="$BASE.${{ github.run_number }}"
+          # Must equal the IPA's own version, or AltStore refuses the install.
+          VERSION="3.1.${{ github.run_number }}"
           TAG="v$VERSION"
           cp BunoFlix_iOS_unsigned.ipa BunoFlix.ipa
           gh release create "$TAG" BunoFlix.ipa --title "BunoFlix $VERSION" --notes "Unsigned IPA for AltStore." --target "${{ github.sha }}"
