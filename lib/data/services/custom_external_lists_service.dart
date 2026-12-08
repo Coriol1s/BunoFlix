@@ -229,7 +229,8 @@ class CustomExternalListsService {
     if (source == null || type == null) return [];
     if (source == BunoRanker.source) {
       await BunoConfig.i.load();
-      return BunoRanker.rows(type);
+      return BunoRanker.rows(type)
+          .timeout(const Duration(seconds: 40), onTimeout: () => const []);
     }
 
     final client = GetIt.instance.isRegistered<MediaServerClient>()

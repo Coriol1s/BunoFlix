@@ -2614,20 +2614,21 @@ class RowDataSource {
           } catch (_) {}
           final showUserRatings = rowConfig['show_user_ratings'] == true;
 
-          final aggregatedItems = await withLibraryCopies(
-            serverId,
-            items.map((item) {
-              return AggregatedItem(
-                id: item.imdbId.isNotEmpty ? item.imdbId : item.tmdbId,
-                serverId: 'seerr',
-                rawData: {
-                  ...item.cardData,
-                  'UserRating': item.userRating ?? '',
-                  'ShowUserRatings': showUserRatings,
-                },
-              );
-            }).toList(),
-          );
+          final cards = items.map((item) {
+            return AggregatedItem(
+              id: item.imdbId.isNotEmpty ? item.imdbId : item.tmdbId,
+              serverId: 'seerr',
+              rawData: {
+                ...item.cardData,
+                'UserRating': item.userRating ?? '',
+                'ShowUserRatings': showUserRatings,
+              },
+            );
+          }).toList();
+          // Matching against the library can be slow over a VPN; show the
+          // plain cards rather than a spinner that never ends.
+          final aggregatedItems = await withLibraryCopies(serverId, cards)
+              .timeout(const Duration(seconds: 8), onTimeout: () => cards);
           return HomeRow(
             id: rowId,
             title: title,
