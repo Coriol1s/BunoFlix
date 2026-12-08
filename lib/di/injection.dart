@@ -47,21 +47,21 @@ bool _legacyStereoAacFallbackDefaultForPlatform() {
 }
 
 String _clientName() {
-  if (PlatformDetection.isAppleTV) return 'Moonfin for tvOS';
+  if (PlatformDetection.isAppleTV) return 'BunoFlix for tvOS';
   if (PlatformDetection.isAndroid && PlatformDetection.isTV) {
-    return 'Moonfin for Android TV';
+    return 'BunoFlix for Android TV';
   }
   if (PlatformDetection.isWeb) {
     return webRuntimeConfig.pluginMode
-        ? 'Moonfin for Web'
-        : 'Moonfin on Github';
+        ? 'BunoFlix for Web'
+        : 'BunoFlix on Github';
   }
-  if (PlatformDetection.isAndroid) return 'Moonfin for Android';
-  if (PlatformDetection.isIOS) return 'Moonfin for iOS';
-  if (PlatformDetection.isMacOS) return 'Moonfin for macOS';
-  if (PlatformDetection.isWindows) return 'Moonfin for Windows';
-  if (PlatformDetection.isLinux) return 'Moonfin for Linux';
-  return 'Moonfin';
+  if (PlatformDetection.isAndroid) return 'BunoFlix for Android';
+  if (PlatformDetection.isIOS) return 'BunoFlix for iOS';
+  if (PlatformDetection.isMacOS) return 'BunoFlix for macOS';
+  if (PlatformDetection.isWindows) return 'BunoFlix for Windows';
+  if (PlatformDetection.isLinux) return 'BunoFlix for Linux';
+  return 'BunoFlix';
 }
 
 String _joinNonEmpty(List<String?> parts, String separator) {

@@ -374,7 +374,7 @@ class _MprisPlayer extends DBusObject {
       case 'HasTrackList':
         return const DBusBoolean(false);
       case 'Identity':
-        return const DBusString('Moonfin');
+        return const DBusString('BunoFlix');
       case 'DesktopEntry':
         // Flatpak names the desktop entry after the ID it was installed under,
         // and snapd names it after the snap and app.

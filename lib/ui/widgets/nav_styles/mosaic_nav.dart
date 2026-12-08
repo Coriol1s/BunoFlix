@@ -7,7 +7,7 @@ import 'nav_entry.dart';
 import 'nav_focusable.dart';
 
 const _kPanelColor = Color(0xFF0E0F12);
-const _kTileColor = Color(0xFF1A1A1A);
+const _kTileColor = Color(0xFF0A0D16);
 
 /// The button the closed Mosaic sidebar rests as.
 Widget mosaicMenuButton({
@@ -559,7 +559,7 @@ class MosaicNav extends StatelessWidget {
       onPressed: e.onSelect,
       builder: (context, focused) {
         final fg = focused
-            ? const Color(0xFF101010)
+            ? const Color(0xFF000000)
             : Colors.white.withValues(alpha: 0.8);
         return AnimatedScale(
           scale: focused ? 1.04 : 1,

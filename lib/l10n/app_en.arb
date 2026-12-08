@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Moonfin",
+  "appTitle": "BunoFlix",
   "@appTitle": {
     "description": "The application title"
   },
@@ -290,7 +290,7 @@
   "@selectServer": {
     "description": "Button to navigate back to server selection"
   },
-  "appVersionFooter": "Moonfin version {version}",
+  "appVersionFooter": "BunoFlix version {version}",
   "@appVersionFooter": {
     "description": "App version shown in footer",
     "placeholders": {
@@ -364,7 +364,7 @@
   "@secureStorageUnavailable": {
     "description": "Dialog title when system keyring is inaccessible"
   },
-  "secureStorageUnavailableMessage": "Moonfin could not access your system keyring. Login can continue, but secure token storage may be unavailable until the keyring is unlocked.",
+  "secureStorageUnavailableMessage": "BunoFlix could not access your system keyring. Login can continue, but secure token storage may be unavailable until the keyring is unlocked.",
   "@secureStorageUnavailableMessage": {
     "description": "Explanation when secure storage is not available"
   },
@@ -659,13 +659,13 @@
   "@recommendationSystem": {
     "description": "Label for the Recommendation System setting"
   },
-  "recommendationSystemSubtitle": "Use the Moonfin Recommends local-library algorithm, Server Recommends from your media server, or the online TMDb's Similarity Metrics. Note: Online recommendations require Seerr integration.",
+  "recommendationSystemSubtitle": "Use the BunoFlix Recommends local-library algorithm, Server Recommends from your media server, or the online TMDb's Similarity Metrics. Note: Online recommendations require Seerr integration.",
   "@recommendationSystemSubtitle": {
     "description": "Explanation under the recommendation system setting"
   },
-  "recommendationSystemMoonfin": "Moonfin Recommends",
+  "recommendationSystemMoonfin": "BunoFlix Recommends",
   "@recommendationSystemMoonfin": {
-    "description": "Recommendation system option: Moonfin Recommends"
+    "description": "Recommendation system option: BunoFlix Recommends"
   },
   "recommendationSystemJellyfin": "Server Recommends",
   "@recommendationSystemJellyfin": {
@@ -677,13 +677,13 @@
   },
   "recommendationSystemHybrid": "Hybrid",
   "@recommendationSystemHybrid": {
-    "description": "Recommendation system option that puts the server's picks first and fills the rest from Moonfin Recommends"
+    "description": "Recommendation system option that puts the server's picks first and fills the rest from BunoFlix Recommends"
   },
   "recommendationsApplyParentalRatingCap": "Apply Rating Limit to Recommendations",
   "@recommendationsApplyParentalRatingCap": {
     "description": "Label for the toggle that controls whether similar suggestions are capped by target media parental rating"
   },
-  "recommendationsApplyParentalRatingCapSubtitle": "Limit Moonfin Recommends suggestions by parental rating of target media",
+  "recommendationsApplyParentalRatingCapSubtitle": "Limit BunoFlix Recommends suggestions by parental rating of target media",
   "@recommendationsApplyParentalRatingCapSubtitle": {
     "description": "Explanation under the parental rating cap setting toggle"
   },
@@ -711,7 +711,7 @@
   "@interfaceLayout": {
     "description": "Setting to override which UI layout the app uses"
   },
-  "interfaceLayoutSubtitle": "Override the detected layout when this device is read wrong. Restart Moonfin for changes to take effect.",
+  "interfaceLayoutSubtitle": "Override the detected layout when this device is read wrong. Restart BunoFlix for changes to take effect.",
   "@interfaceLayoutSubtitle": {
     "description": "Subtitle for the interface layout setting"
   },
@@ -815,7 +815,7 @@
   "@customThemeTitle": {
     "description": "Title for the custom theme settings section"
   },
-  "customThemeSubtitle": "Custom themes alter visual elements across Moonfin. Choose one of these options to suit your style.",
+  "customThemeSubtitle": "Custom themes alter visual elements across BunoFlix. Choose one of these options to suit your style.",
   "@customThemeSubtitle": {
     "description": "Description under custom themes section"
   },
@@ -823,7 +823,7 @@
   "@keyboardStyle": {
     "description": "Label for the setting that picks how the on-screen keyboard looks, or whether the TV's own keyboard is used"
   },
-  "keyboardStyleDescription": "Native uses your TV's own keyboard. Classic is the original Moonfin keyboard. Glass is a frosted panel with larger keys. Docked fills the bottom of the screen and shows what you type above the keys.",
+  "keyboardStyleDescription": "Native uses your TV's own keyboard. Classic is the original BunoFlix keyboard. Glass is a frosted panel with larger keys. Docked fills the bottom of the screen and shows what you type above the keys.",
   "@keyboardStyleDescription": {
     "description": "Explanation under the keyboard style setting"
   },
@@ -867,13 +867,13 @@
   "@gamepadNavigationDescription": {
     "description": "Settings subtitle for the gamepad navigation switch"
   },
-  "themeMoonfin": "Moonfin",
+  "themeMoonfin": "BunoFlix",
   "@themeMoonfin": {
-    "description": "Display name for the Moonfin theme"
+    "description": "Display name for the BunoFlix theme"
   },
-  "themeMoonfinSubtitle": "The original clean Moonfin default.",
+  "themeMoonfinSubtitle": "The original clean BunoFlix default.",
   "@themeMoonfinSubtitle": {
-    "description": "Preview description for the Moonfin theme"
+    "description": "Preview description for the BunoFlix theme"
   },
   "themeNeonPulse": "Neon Pulse",
   "@themeNeonPulse": {
@@ -899,10 +899,6 @@
   "@theme8BitHeroSubtitle": {
     "description": "Preview description for the 8-bit Hero theme"
   },
-  "embyConnectSignInSubtitle": "Sign in with your Emby Connect account",
-  "@embyConnectSignInSubtitle": {
-    "description": "Subtitle on the Emby Connect sign-in screen"
-  },
   "emailOrUsername": "Email or Username",
   "@emailOrUsername": {
     "description": "Label for the Emby Connect username/email field"
@@ -914,26 +910,6 @@
   "tryAgain": "Try Again",
   "@tryAgain": {
     "description": "Button to retry a failed operation"
-  },
-  "noLinkedServers": "No servers linked to this Emby Connect account",
-  "@noLinkedServers": {
-    "description": "Error when Emby Connect account has no linked servers"
-  },
-  "invalidEmbyConnectCredentials": "Invalid Emby Connect credentials",
-  "@invalidEmbyConnectCredentials": {
-    "description": "Error when Emby Connect auth response is invalid"
-  },
-  "invalidEmbyConnectLogin": "Invalid Emby Connect username or password",
-  "@invalidEmbyConnectLogin": {
-    "description": "Error for wrong Emby Connect credentials"
-  },
-  "embyConnectExchangeNotSupported": "Server does not support Emby Connect exchange",
-  "@embyConnectExchangeNotSupported": {
-    "description": "Error when server lacks Emby Connect exchange endpoint"
-  },
-  "embyConnectNetworkError": "Network error while contacting Emby Connect or the selected server",
-  "@embyConnectNetworkError": {
-    "description": "Generic network error during Emby Connect flow"
   },
   "signInWithPlex": "Sign in with Plex",
   "@signInWithPlex": {
@@ -958,10 +934,6 @@
   "plexVerificationCode": "Verification code",
   "@plexVerificationCode": {
     "description": "Field for the account's two-step verification code, shown once Plex asks for it"
-  },
-  "plexNoServers": "No Plex servers found on this account",
-  "@plexNoServers": {
-    "description": "Shown when the Plex account has no servers"
   },
   "loadingLinkedServers": "Loading linked servers...",
   "@loadingLinkedServers": {
@@ -988,7 +960,7 @@
       }
     }
   },
-  "exitApp": "Exit Moonfin?",
+  "exitApp": "Exit BunoFlix?",
   "@exitApp": {
     "description": "Title of exit confirmation dialog"
   },
@@ -1283,7 +1255,7 @@
   "@scrollDirectionHorizontal": {
     "description": "Library scroll direction option: horizontal grid for ultrawide displays"
   },
-  "libraryGenresTitle": "{name} \u2014 Genres",
+  "libraryGenresTitle": "{name} — Genres",
   "@libraryGenresTitle": {
     "description": "Header title showing library name with genres suffix",
     "placeholders": {
@@ -1817,7 +1789,6 @@
     "description": "Placeholder text for an empty item list screen"
   },
   "failedToLoad": "Failed to load",
-
   "@failedToLoad": {
     "description": "Error message when item detail fails to load"
   },
@@ -1913,10 +1884,6 @@
   "noBiographyAvailable": "No biography available for this author.",
   "@noBiographyAvailable": {
     "description": "Placeholder when no biography text is available"
-  },
-  "noBooksFound": "No Books Found",
-  "@noBooksFound": {
-    "description": "Title shown when a books library has no items"
   },
   "unableToLoadAuthorDetails": "Unable to load author details right now.",
   "@unableToLoadAuthorDetails": {
@@ -2292,7 +2259,7 @@
     "description": "Subtitle for the download subtitles option"
   },
   "downloadSubtitles": "Download Subtitles",
-  "searchingSubtitles": "Searching for subtitles\u2026",
+  "searchingSubtitles": "Searching for subtitles…",
   "@searchingSubtitles": {
     "description": "Shown while a remote subtitle search is running"
   },
@@ -2300,7 +2267,7 @@
   "@fetchingSubtitles": {
     "description": "Playback status shown while the selected subtitle file is loading"
   },
-  "downloadingSubtitle": "Downloading subtitle\u2026",
+  "downloadingSubtitle": "Downloading subtitle…",
   "@downloadingSubtitle": {
     "description": "Shown while a chosen subtitle is downloaded and the server is picking it up"
   },
@@ -2671,7 +2638,7 @@
   "@shuffleAllMusic": {
     "description": "Car browse action that shuffles the whole music library"
   },
-  "carSignInPrompt": "Sign in to Moonfin on your phone",
+  "carSignInPrompt": "Sign in to BunoFlix on your phone",
   "@carSignInPrompt": {
     "description": "Shown in the car when no account is signed in"
   },
@@ -3154,7 +3121,7 @@
   "@shortcutToggleFullscreen": {
     "description": "F11 and Alt+Enter anywhere, F in the player"
   },
-  "shortcutQuit": "Quit Moonfin",
+  "shortcutQuit": "Quit BunoFlix",
   "@shortcutQuit": {
     "description": "What Ctrl+Q does on desktop"
   },
@@ -3380,7 +3347,7 @@
   "@bookReadingUnavailableTitle": {
     "description": "Title of the dialog shown on Apple TV when the user tries to open a book or comic, which tvOS has no reader for"
   },
-  "bookReadingUnavailableMessage": "Open it in Moonfin on a phone, tablet or computer to read it. Audiobooks still play here.",
+  "bookReadingUnavailableMessage": "Open it in BunoFlix on a phone, tablet or computer to read it. Audiobooks still play here.",
   "@bookReadingUnavailableMessage": {
     "description": "Body of the dialog shown on Apple TV when the user tries to open a book or comic"
   },
@@ -3598,7 +3565,6 @@
   "@readerNotReady": {
     "description": "Error when reader has not finished initializing"
   },
-
   "seriesRecordings": "Series Recordings",
   "@seriesRecordings": {
     "description": "Live TV series recordings label"
@@ -3964,7 +3930,6 @@
   "@failedToCancelSeriesRecording": {
     "description": "Error when cancelling a series recording fails"
   },
-
   "searchThisLibrary": "Search this library...",
   "@searchThisLibrary": {
     "description": "Search hint when scoped to a specific library"
@@ -4004,7 +3969,6 @@
   "@seerr": {
     "description": "Seerr brand name"
   },
-
   "seerrAccountType": "Seerr Account Type",
   "@seerrAccountType": {
     "description": "Header for selecting Seerr authentication account type"
@@ -4017,7 +3981,6 @@
   "@localAccount": {
     "description": "Auth option label for Seerr sign in using local Seerr credentials"
   },
-
   "savedMedia": "Downloads",
   "@savedMedia": {
     "description": "Header title for saved/downloaded media screen"
@@ -4374,7 +4337,6 @@
       }
     }
   },
-
   "settings": "Settings",
   "@settings": {
     "description": "Settings screen title"
@@ -4576,7 +4538,7 @@
   "@loadingAnimation": {
     "description": "Setting title for custom loading animation"
   },
-  "loadingAnimationDescription": "Customize the loading animations used throughout Moonfin",
+  "loadingAnimationDescription": "Customize the loading animations used throughout BunoFlix",
   "@loadingAnimationDescription": {
     "description": "Description for loading animation customization settings"
   },
@@ -4588,9 +4550,9 @@
   "@loadingAnimationImage": {
     "description": "Title for loading animation image selection"
   },
-  "loadingAnimationImageMoonfinLogo": "Moonfin Logo",
+  "loadingAnimationImageMoonfinLogo": "BunoFlix Logo",
   "@loadingAnimationImageMoonfinLogo": {
-    "description": "Loading animation image option: Moonfin Logo"
+    "description": "Loading animation image option: BunoFlix Logo"
   },
   "loadingAnimationImageSpinner": "Spinner",
   "@loadingAnimationImageSpinner": {
@@ -4604,9 +4566,9 @@
   "@loadingAnimationImageMoonPhases": {
     "description": "Loading animation image option: Moon Phases"
   },
-  "loadingAnimationImageMoonfinPhases": "Moonfin Phases",
+  "loadingAnimationImageMoonfinPhases": "BunoFlix Phases",
   "@loadingAnimationImageMoonfinPhases": {
-    "description": "Loading animation image option: Moonfin Phases in brand gradient"
+    "description": "Loading animation image option: BunoFlix Phases in brand gradient"
   },
   "loadingAnimationImageNeonfinPhases": "Neonfin Phases",
   "@loadingAnimationImageNeonfinPhases": {
@@ -5418,9 +5380,15 @@
   "@upcomingEpisodeNext": {
     "description": "Formatted badge text for an upcoming episode release date",
     "placeholders": {
-      "date": {"type": "String"},
-      "season": {"type": "int"},
-      "episode": {"type": "int"}
+      "date": {
+        "type": "String"
+      },
+      "season": {
+        "type": "int"
+      },
+      "episode": {
+        "type": "int"
+      }
     }
   },
   "upcomingEpisodeToday": "Today",
@@ -5459,8 +5427,12 @@
   "@calendarReleaseIn": {
     "description": "Release date under a movie in the Radarr calendar row, e.g. 'In 2 days (Oct 29)'",
     "placeholders": {
-      "days": {"type": "int"},
-      "date": {"type": "String"}
+      "days": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
     }
   },
   "calendarReleaseCinema": "Cinema",
@@ -6027,7 +5999,7 @@
   "@customMpvConfPath": {
     "description": "Setting for custom mpv.conf path"
   },
-  "notSetMpvConf": "Not set. Moonfin will try a default mpv.conf in app/data folders.",
+  "notSetMpvConf": "Not set. BunoFlix will try a default mpv.conf in app/data folders.",
   "@notSetMpvConf": {
     "description": "Description when no custom mpv.conf is set"
   },
@@ -6418,7 +6390,7 @@
   "@sdCard": {
     "description": "Download location option for a removable storage volume"
   },
-  "downloadLocationLimitedByAndroid": "Android only lets Moonfin write to the folders it owns, and this device has no removable storage. Turn on Save to Downloads folder above to keep downloads somewhere other apps can reach.",
+  "downloadLocationLimitedByAndroid": "Android only lets BunoFlix write to the folders it owns, and this device has no removable storage. Turn on Save to Downloads folder above to keep downloads somewhere other apps can reach.",
   "@downloadLocationLimitedByAndroid": {
     "description": "Note shown when the only download location Android allows is the default one"
   },
@@ -6426,7 +6398,7 @@
   "@saveToDownloadsFolder": {
     "description": "Setting for saving to downloads folder"
   },
-  "downloadsVisibleToOtherApps": "Downloads/Moonfin — visible to other apps",
+  "downloadsVisibleToOtherApps": "Downloads/BunoFlix — visible to other apps",
   "@downloadsVisibleToOtherApps": {
     "description": "Description for downloads folder visibility"
   },
@@ -6462,7 +6434,7 @@
   "@saveToDownloadsFolderQuestion": {
     "description": "Dialog title for saving to downloads folder"
   },
-  "saveToDownloadsFolderDescription": "Downloaded media will be saved to Downloads/Moonfin on your device. These files will be visible to other apps such as your gallery or music player.\n\nExisting downloads will remain in their current location.",
+  "saveToDownloadsFolderDescription": "Downloaded media will be saved to Downloads/BunoFlix on your device. These files will be visible to other apps such as your gallery or music player.\n\nExisting downloads will remain in their current location.",
   "@saveToDownloadsFolderDescription": {
     "description": "Description for saving to downloads folder"
   },
@@ -6752,21 +6724,27 @@
   "@bookSeriesCount": {
     "description": "How many series a book library holds",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "bookInProgressCount": "{count} in progress",
   "@bookInProgressCount": {
     "description": "How many books or audiobooks are started but not finished",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "bookBrowseAllTitles": "{count, plural, =1{Browse 1 title} other{Browse all {count} titles}}",
   "@bookBrowseAllTitles": {
     "description": "Link from the book library to the full title grid",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "searchBooks": "Search books",
@@ -6797,7 +6775,7 @@
   "@groupItemsIntoCollectionsDialogTitle": {
     "description": "Title of the alert dialog explaining server settings requirement"
   },
-  "groupItemsIntoCollectionsDialogMessage": "To use this setting, please ensure the \"Group movies into collections\" and/or \"Group shows into collections\" Library settings are enabled under your library's Display settings on your Jellyfin or Emby server.",
+  "groupItemsIntoCollectionsDialogMessage": "To use this setting, please ensure the \"Group movies into collections\" and/or \"Group shows into collections\" Library settings are enabled under your library's Display settings on your Jellyfin server.",
   "@groupItemsIntoCollectionsDialogMessage": {
     "description": "Message of the alert dialog explaining server settings requirement"
   },
@@ -6805,7 +6783,7 @@
   "@libraryVisibility": {
     "description": "Section title for library visibility"
   },
-  "libraryVisibilityDescription": "Toggle home page visibility per library. Restart Moonfin for changes to take effect.",
+  "libraryVisibilityDescription": "Toggle home page visibility per library. Restart BunoFlix for changes to take effect.",
   "@libraryVisibilityDescription": {
     "description": "Explanation shown on the library visibility settings screen"
   },
@@ -6894,9 +6872,9 @@
   "@peekHomeRowsDescription": {
     "description": "Description of the Peek Home Rows media bar setting"
   },
-  "mediaBarModeMoonfin": "Moonfin",
+  "mediaBarModeMoonfin": "BunoFlix",
   "@mediaBarModeMoonfin": {
-    "description": "Media bar style option: Moonfin"
+    "description": "Media bar style option: BunoFlix"
   },
   "mediaBarModeMakd": "MakD",
   "@mediaBarModeMakd": {
@@ -7243,7 +7221,9 @@
   "@daysValue": {
     "description": "A number of days",
     "placeholders": {
-      "days": {"type": "int"}
+      "days": {
+        "type": "int"
+      }
     }
   },
   "fullScreenRows": "Expanded Rows",
@@ -7419,11 +7399,11 @@
   "@sleepAfterIdle": {
     "description": "TV setting for how long without a button press before the TV's own screensaver and sleep timer take over"
   },
-  "sleepAfterIdleDescriptionAndroid": "Close Moonfin after this long without a button press so your TV's own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point.",
+  "sleepAfterIdleDescriptionAndroid": "Close BunoFlix after this long without a button press so your TV's own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point.",
   "@sleepAfterIdleDescriptionAndroid": {
     "description": "Description under the Let TV Sleep After setting on Android TV, where the app closes"
   },
-  "sleepAfterIdleDescriptionAppleTv": "After this long without a button press, hand the screen back to your Apple TV's own screensaver and sleep setting. Moonfin stays open, so you pick up right where you left off.",
+  "sleepAfterIdleDescriptionAppleTv": "After this long without a button press, hand the screen back to your Apple TV's own screensaver and sleep setting. BunoFlix stays open, so you pick up right where you left off.",
   "@sleepAfterIdleDescriptionAppleTv": {
     "description": "Description under the Let TV Sleep After setting on Apple TV, where the app stays open"
   },
@@ -7484,9 +7464,9 @@
   "@screensaverBackdropBlack": {
     "description": "Screensaver backdrop: Black"
   },
-  "screensaverBackdropMoonfin": "Moonfin",
+  "screensaverBackdropMoonfin": "BunoFlix",
   "@screensaverBackdropMoonfin": {
-    "description": "Screensaver backdrop: Moonfin"
+    "description": "Screensaver backdrop: BunoFlix"
   },
   "screensaverBackdropCalm": "Calm",
   "@screensaverBackdropCalm": {
@@ -7504,9 +7484,9 @@
   "@screensaverAdditionalComponent": {
     "description": "Setting for screensaver additional component"
   },
-  "screensaverComponentMoonfinLogo": "Moonfin Logo",
+  "screensaverComponentMoonfinLogo": "BunoFlix Logo",
   "@screensaverComponentMoonfinLogo": {
-    "description": "Screensaver component: Moonfin Logo"
+    "description": "Screensaver component: BunoFlix Logo"
   },
   "screensaverComponentRunner": "Runner",
   "@screensaverComponentRunner": {
@@ -7977,7 +7957,7 @@
   "@sourceCode": {
     "description": "Link to source code"
   },
-  "sourceCodeUrl": "https://github.com/Moonfin-Client/Moonfin-Core",
+  "sourceCodeUrl": "https://github.com/Coriol1s/BunoFlix",
   "@sourceCodeUrl": {
     "description": "Displayed source code repository URL"
   },
@@ -8302,9 +8282,9 @@
   "@cancelRequest4k": {
     "description": "Button/dialog title to cancel a 4K media request"
   },
-  "playInMoonfin": "Play in Moonfin",
+  "playInMoonfin": "Play in BunoFlix",
   "@playInMoonfin": {
-    "description": "Button to play available media in Moonfin"
+    "description": "Button to play available media in BunoFlix"
   },
   "requestedByLabel": "Requested by",
   "@requestedByLabel": {
@@ -8405,7 +8385,7 @@
   "@removeFailedRequestError": {
     "description": "Snackbar when deleting a failed Silo request fails for a reason other than the request changing"
   },
-  "itemNotFoundInLibrary": "Item not found in your Moonfin library",
+  "itemNotFoundInLibrary": "Item not found in your BunoFlix library",
   "@itemNotFoundInLibrary": {
     "description": "Snackbar when Seerr item cannot be found in Jellyfin"
   },
@@ -8763,10 +8743,6 @@
   "@issueReportPrivate": {
     "description": "Note in Silo's Report Issue dialog"
   },
-  "issueReportSharedWithTracker": "Only you and the admins can see your report in Silo. It's also sent, with your name, to the issue tracker the admins use.",
-  "@issueReportSharedWithTracker": {
-    "description": "Note in Silo's Report Issue dialog when the server forwards reports to an issue tracker such as Seerr"
-  },
   "issueReported": "Issue reported",
   "@issueReported": {
     "description": "Message after a Silo issue report was sent"
@@ -8930,7 +8906,6 @@
   "@episodesLabel": {
     "description": "Stat label for number of episodes"
   },
-
   "access": "Access",
   "add": "Add",
   "address": "Address",
@@ -8983,7 +8958,6 @@
   "unmute": "Unmute",
   "mute": "Mute",
   "branding": "Branding",
-
   "adminDrawerDashboard": "Dashboard",
   "adminDrawerAnalytics": "Analytics",
   "adminDrawerSettings": "Settings",
@@ -9007,10 +8981,8 @@
   "adminDrawerPlugins": "Plugins",
   "adminDrawerRepositories": "Repositories",
   "adminDrawerLiveTv": "Live TV",
-
   "adminExitTooltip": "Exit Admin",
   "adminPremiereNoteLiveTv": "Live TV needs Emby Premiere. Without it the server doesn't import channels or record anything.",
-  "adminPremiereNoteBackups": "Backup & Restore needs Emby Premiere once its trial ends.",
   "adminGeneralRunAtStartup": "Run the server at startup",
   "adminGeneralLaunchWebApp": "Open the web app in a browser when the server starts",
   "adminGeneralBannerText": "Home screen banner text",
@@ -9025,17 +8997,26 @@
   "adminGeneralAutoRestart": "Restart automatically to apply updates",
   "adminGeneralAutoRestartHelp": "The server only restarts while no users are active.",
   "adminTaskTriggerSystemEvent": "After a system event ({event})",
-  "@adminTaskTriggerSystemEvent": {"placeholders": {"event": {"type": "String"}}},
+  "@adminTaskTriggerSystemEvent": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
   "adminPluginNeedsPremiere": "Needs Emby Premiere after a 14-day free trial",
-  "adminEmbyBackupsHelp": "Emby backs up through its Backup & Restore plugin.",
   "adminEmbyBackupsNoPlugin": "The Backup & Restore plugin isn't installed. Install it from the plugin catalog to back up this server.",
   "adminEmbyBackupNow": "Back up now",
   "adminEmbyFullBackup": "Full backup",
   "adminEmbyLightBackups": "Database backups",
-  "adminEmbyBackupServerVersion": "Emby {version}",
-  "@adminEmbyBackupServerVersion": {"placeholders": {"version": {"type": "String"}}},
   "adminEmbyRestoreConfirm": "Restore {name}? It replaces this server's libraries, settings, users and passwords, and the server shuts down when it's done. You may need to start it again yourself.",
-  "@adminEmbyRestoreConfirm": {"placeholders": {"name": {"type": "String"}}},
+  "@adminEmbyRestoreConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "adminEmbyRestoreServerId": "Restore the server ID",
   "adminEmbyRestoreServerIdHelp": "Turn this off when you restore the same backup onto more than one server.",
   "adminEmbyRestoreShuttingDown": "The restore is done and the server is shutting down. Start it again if it doesn't restart by itself.",
@@ -9067,7 +9048,13 @@
   "adminLibImportCollections": "Import collections from metadata downloaders",
   "adminLibThumbnailInterval": "Preview thumbnail interval",
   "adminLibThumbnailEverySeconds": "Every {count} seconds",
-  "@adminLibThumbnailEverySeconds": {"placeholders": {"count": {"type": "int"}}},
+  "@adminLibThumbnailEverySeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "adminLibThumbnailAtChapters": "At chapter markers",
   "adminLibSaveThumbnailsWithMedia": "Save preview thumbnails into media folders",
   "adminLibrarySectionMarkers": "Intro markers",
@@ -9112,13 +9099,25 @@
   "adminSyncJobsEmpty": "No jobs",
   "adminSyncJobCancel": "Cancel job",
   "adminSyncJobCancelConfirm": "Cancel {name} and remove it from the list?",
-  "@adminSyncJobCancelConfirm": {"placeholders": {"name": {"type": "String"}}},
+  "@adminSyncJobCancelConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "adminSyncJobConverting": "Converting",
   "adminSyncJobReady": "Ready to transfer",
   "adminSyncJobTransferring": "Transferring",
   "adminSyncJobCompletedWithError": "Completed with errors",
   "adminSyncJobItemCount": "{count, plural, =1{1 item} other{{count} items}}",
-  "@adminSyncJobItemCount": {"placeholders": {"count": {"type": "int"}}},
+  "@adminSyncJobItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "adminDrawerDatabase": "Database",
   "adminPageDescDatabase": "Cache size and upkeep",
   "adminDatabaseWarning": "These are advanced options. Leave them at their defaults unless you have a reason to change them.",
@@ -9151,7 +9150,6 @@
   "adminDrawerDlna": "DLNA",
   "adminPageDescDlna": "Play To and the DLNA server",
   "adminDlnaPlayTo": "Enable DLNA Play To",
-  "adminDlnaPlayToHelp": "Emby can find devices on your network and control them remotely.",
   "adminDlnaServer": "Enable the DLNA server",
   "adminDlnaServerHelp": "Lets the server stream media to DLNA devices.",
   "adminDlnaDefaultUser": "Default user",
@@ -9176,20 +9174,21 @@
   "adminPremiereKeyInvalid": "A key is set but isn't active. It may be mistyped or expired.",
   "adminPremiereCurrentKey": "Current key",
   "adminPremiereNewKey": "New key",
-  "adminPremiereNewKeyHint": "Paste the key from your Emby Premiere email.",
   "adminPremiereSaveKey": "Save key",
   "adminPremiereRemoveKey": "Remove key",
-  "adminPremiereKeyRejected": "Emby saved the key but didn't accept it.",
   "adminPremiereLoadFailed": "Couldn't load the Premiere status",
-  "embyPremiereRequiredTitle": "Emby Premiere required",
-  "embyPremiereRequiredBody": "This needs an active Emby Premiere subscription on the server.",
-  "embyPremiereRequiredSaveBody": "This needs an active Emby Premiere subscription. Emby keeps the setting but won't use it until Premiere is active.",
   "embyPremiereLearnMore": "Learn more",
   "embyPremiereSaveAnyway": "Save anyway",
   "embyPremiereEnterKey": "Enter key",
   "adminPremiereNote": "Needs Emby Premiere. The server keeps this setting but won't use it until Premiere is active.",
   "adminExternalIdLabel": "{name} Id",
-  "@adminExternalIdLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@adminExternalIdLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "adminExternalIdTypePerson": "Person",
   "adminExternalIdTypeArtist": "Artist",
   "adminExternalIdTypeAlbumArtist": "Album Artist",
@@ -9200,7 +9199,13 @@
   "adminLibMetadataChangeHelp": "Changes to metadata settings apply to new content. To update existing content, refresh it from its detail page or refresh the library.",
   "adminLibFetcherSettings": "Fetcher settings",
   "adminLibImageOptionsTitle": "Image options for {type}",
-  "@adminLibImageOptionsTitle": {"placeholders": {"type": {"type": "String"}}},
+  "@adminLibImageOptionsTitle": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "adminLibFetchImages": "Fetch images",
   "adminLibMaxBackdrops": "Maximum number of backdrops per item",
   "adminLibMinBackdropWidth": "Minimum backdrop download width",
@@ -9237,7 +9242,13 @@
   "adminMetadataNameOrIdRequired": "Enter a name or an external ID.",
   "adminLibMetadataReaders": "Metadata readers",
   "adminLibSimilarProvidersFor": "Similar item providers: {type}",
-  "@adminLibSimilarProvidersFor": {"placeholders": {"type": {"type": "String"}}},
+  "@adminLibSimilarProvidersFor": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "adminLibMediaSegmentProviders": "Media segment providers",
   "adminLibEnableLibrary": "Enable the library",
   "adminLibEnableLibraryHelp": "Disabling the library hides it from all user views.",
@@ -9251,7 +9262,13 @@
   "adminLibraryFolderRequired": "Add at least one folder to this library.",
   "adminRenameLibraryWarning": "Renaming a library loses all of its metadata. Proceed with caution.",
   "adminDeleteLibraryConfirm": "Remove the library \"{name}\"? Files on disk are not deleted.",
-  "@adminDeleteLibraryConfirm": {"placeholders": {"name": {"type": "String"}}},
+  "@adminDeleteLibraryConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "adminDeleteLibraryLocations": "These media locations will be removed from the library:",
   "adminRefreshMode": "Refresh mode",
   "adminRefreshModeScan": "Scan for new and updated files",
@@ -9259,7 +9276,16 @@
   "adminReplaceTrickplayImages": "Replace existing trickplay images",
   "adminRefreshDialogHelp": "Metadata is refreshed based on the settings and internet services enabled in the dashboard.",
   "adminActivityCount": "{shown} of {total}",
-  "@adminActivityCount": {"placeholders": {"shown": {"type": "String"}, "total": {"type": "String"}}},
+  "@adminActivityCount": {
+    "placeholders": {
+      "shown": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "adminLiveTvTabSources": "Tuners and guide",
   "adminLiveTvTabRecordings": "Recordings",
   "adminLiveTvAddTuner": "Add tuner device",
@@ -9280,7 +9306,13 @@
   "adminLiveTvNoTunerChannels": "No tuner channels found",
   "adminLiveTvXmltvPathHelp": "A path or URL to an XMLTV file. The server reads it and checks it for updates. You are responsible for creating and updating the file.",
   "adminLiveTvSdCreateAccount": "Create an account at {url}",
-  "@adminLiveTvSdCreateAccount": {"placeholders": {"url": {"type": "String"}}},
+  "@adminLiveTvSdCreateAccount": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
   "adminLiveTvSdSignIn": "Sign in",
   "adminLiveTvSdLineup": "Lineup",
   "adminLiveTvSdSelectLineup": "Select a lineup. If none are listed, check your username, password and postal code.",
@@ -9296,7 +9328,13 @@
   "adminLiveTvSectionDefaultRecording": "Default recording settings",
   "adminLiveTvSectionMetadata": "Recording metadata",
   "adminUserLastActivity": "Last activity {time}",
-  "@adminUserLastActivity": {"placeholders": {"time": {"type": "String"}}},
+  "@adminUserLastActivity": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "adminCurrentPassword": "Current password",
   "adminChannelAccess": "Channel access",
   "adminDeviceAccess": "Device access",
@@ -9318,22 +9356,61 @@
   "adminLogLevelNone": "None",
   "adminActivityAllUsers": "All users",
   "adminTaskLastRan": "Last ran {time}, taking {duration}.",
-  "@adminTaskLastRan": {"placeholders": {"time": {"type": "String"}, "duration": {"type": "String"}}},
+  "@adminTaskLastRan": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "adminTaskResultFailed": "Failed",
   "adminTaskResultCancelled": "Cancelled",
   "adminTaskResultAborted": "Aborted by server shutdown",
   "adminDurationSecondsShort": "{seconds}s",
-  "@adminDurationSecondsShort": {"placeholders": {"seconds": {"type": "String"}}},
+  "@adminDurationSecondsShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
   "adminDeleteTaskTrigger": "Delete task trigger",
   "adminDeleteTaskTriggerConfirm": "Are you sure you want to delete this task trigger?",
   "adminTaskTriggerEveryMinutes": "Every {minutes} minutes",
-  "@adminTaskTriggerEveryMinutes": {"placeholders": {"minutes": {"type": "String"}}},
+  "@adminTaskTriggerEveryMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
   "adminTaskTriggerEveryHours": "Every {hours} hours",
-  "@adminTaskTriggerEveryHours": {"placeholders": {"hours": {"type": "String"}}},
+  "@adminTaskTriggerEveryHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "adminTaskMinutesValue": "{minutes} minutes",
-  "@adminTaskMinutesValue": {"placeholders": {"minutes": {"type": "String"}}},
+  "@adminTaskMinutesValue": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
   "adminTaskHoursValue": "{hours} hours",
-  "@adminTaskHoursValue": {"placeholders": {"hours": {"type": "String"}}},
+  "@adminTaskHoursValue": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "adminTimeLimitHours": "Time limit (hours)",
   "adminTranscodingDecodingFor": "Enable hardware decoding for",
   "adminTranscodingThreadCountHelp": "The most threads a transcode can use. Fewer threads lower CPU use but may be too slow for smooth playback.",
@@ -9444,7 +9521,6 @@
   "adminLeaveTitle": "Discard unsaved changes?",
   "adminLeaveMessage": "The changes on this page haven't been saved yet.",
   "adminKeepEditing": "Keep editing",
-
   "adminDashboardLoadFailed": "Failed to load dashboard",
   "adminMediaOverview": "Media Overview",
   "adminMediaTotalsError": "Could not load server media totals.",
@@ -9452,22 +9528,27 @@
   "adminPluginUpdatesAvailable": "Plugin updates available: {count}",
   "@adminPluginUpdatesAvailable": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "adminPluginsRequiringRestart": "Plugins requiring restart: {count}",
   "@adminPluginsRequiringRestart": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "adminFailedScheduledTasks": "Failed scheduled tasks: {count}",
   "@adminFailedScheduledTasks": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-
   "analyticsMediaDistribution": "Media Distribution",
   "analyticsVideoCodecs": "Video Codecs",
   "analyticsAudioCodecs": "Audio Codecs",
@@ -9478,7 +9559,6 @@
   "analyticsRuntimeBuckets": "Runtime Buckets",
   "analyticsFileFormats": "File Formats",
   "analyticsNoData": "No Data Available.",
-
   "adminServerInfo": "Server Info",
   "adminRestartPending": "Restart Pending",
   "adminServerPaths": "Server Paths",
@@ -9489,22 +9569,24 @@
   "errorGeneric": "Error: {error}",
   "@errorGeneric": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminServerRebootInProgress": "Server reboot in progress",
-  "adminServerRebootMessage": "Server reboot in progress, please restart Moonfin",
-
+  "adminServerRebootMessage": "Server reboot in progress, please restart BunoFlix",
   "adminActiveSessions": "Active Sessions",
   "adminSessionsLoadFailed": "Failed to load sessions",
   "adminNoActiveSessions": "No active sessions",
   "adminRecentActivity": "Recent Activity",
   "adminNoRecentActivity": "No recent activity",
-
   "adminCommandFailed": "Command failed: {error}",
   "@adminCommandFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminSendMessage": "Send Message",
@@ -9514,7 +9596,7 @@
   "sessionRewind": "Rewind",
   "sessionForward": "Forward",
   "sessionNext": "Next",
-  "sessionVolumeDown": "Vol \u2013",
+  "sessionVolumeDown": "Vol –",
   "sessionVolumeUp": "Vol +",
   "uhd4k": "4K",
   "nowPlaying": "Now Playing",
@@ -9524,25 +9606,27 @@
   "audioCodec": "Audio Codec",
   "hwAccel": "HW Accel",
   "completion": "Completion",
-
   "adminClearDates": "Clear dates",
   "adminActivitySeverityAll": "All severities",
   "adminActivityDateRange": "Date range",
   "adminActivityLoadFailed": "Failed to load activity log: {error}",
   "@adminActivityLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminNoActivityEntries": "No activity entries",
-
   "adminEditDeviceName": "Edit Device Name",
   "adminCustomName": "Custom Name",
   "adminDeviceNameUpdated": "Device name updated",
   "adminDeviceUpdateFailed": "Failed to update device: {error}",
   "@adminDeviceUpdateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminDeleteDevice": "Delete Device",
@@ -9576,14 +9660,15 @@
   },
   "@adminDeviceDeleteFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminDevicesLoadFailed": "Failed to load devices",
   "adminSearchDevices": "Search devices",
   "adminThisDevice": "This Device",
   "adminEditName": "Edit Name",
-
   "adminLibrariesLoadFailed": "Failed to load libraries",
   "adminNoLibraries": "No libraries configured",
   "adminScanAllLibraries": "Scan All Libraries",
@@ -9591,55 +9676,69 @@
   "adminScanFailed": "Failed to start scan: {error}",
   "@adminScanFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "adminRenameLibrary": "Rename Library",
   "adminNewName": "New name",
   "adminLibraryRenamed": "Library renamed to \"{name}\"",
   "@adminLibraryRenamed": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminRenameFailed": "Failed to rename: {error}",
   "@adminRenameFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminDeleteLibrary": "Delete Library",
   "adminLibraryDeleted": "Library \"{name}\" deleted",
   "@adminLibraryDeleted": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminLibraryDeleteFailed": "Failed to delete library: {error}",
   "@adminLibraryDeleteFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "adminAddPathFailed": "Failed to add path: {error}",
   "@adminAddPathFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminRemovePath": "Remove Path",
   "adminRemovePathConfirm": "Remove \"{path}\" from this library?",
   "@adminRemovePathConfirm": {
     "placeholders": {
-      "path": {"type": "String"}
+      "path": {
+        "type": "String"
+      }
     }
   },
   "adminRemovePathFailed": "Failed to remove path: {error}",
   "@adminRemovePathFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminLibraryLoadFailed": "Failed to load library",
@@ -9742,77 +9841,91 @@
   "adminLibLufsScan": "Enable LUFS scan for audio normalization",
   "adminLibPreferNonstandardArtist": "Prefer non-standard artists tag",
   "adminLibAutoAddToCollection": "Automatically add movies to collections",
-
   "adminLibraryNameRequired": "Library name is required",
   "adminLibraryCreateFailed": "Failed to create library: {error}",
   "@adminLibraryCreateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminLibraryName": "Library Name",
   "adminSelectedPaths": "Selected Paths:",
   "adminCreateLibrary": "Create Library",
   "paths": "Paths:",
-
   "adminDisableUser": "Disable User",
   "adminEnableUser": "Enable User",
   "adminDisableUserConfirm": "Disable {name}? They will not be able to sign in.",
   "@adminDisableUserConfirm": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminEnableUserConfirm": "Enable {name}? They will be able to sign in again.",
   "@adminEnableUserConfirm": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminUserDisabled": "User \"{name}\" disabled",
   "@adminUserDisabled": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminUserEnabled": "User \"{name}\" enabled",
   "@adminUserEnabled": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminUserPolicyUpdateFailed": "Failed to update user policy: {error}",
   "@adminUserPolicyUpdateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminUsersLoadFailed": "Failed to load users",
   "adminSearchUsers": "Search users",
   "adminEditUser": "Edit User",
   "adminAddUser": "Add User",
-
   "adminUserCreateFailed": "Failed to create user: {error}",
   "@adminUserCreateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminCreateUser": "Create User",
   "adminPasswordOptional": "Password (optional)",
-
   "adminUsernameRequired": "Username cannot be empty",
   "adminSaveFailed": "Failed to save: {error}",
   "@adminSaveFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminPasswordsMismatch": "Passwords do not match",
   "adminFailed": "Failed: {error}",
   "@adminFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminUserLoadFailed": "Failed to load user",
@@ -9901,26 +10014,30 @@
       }
     }
   },
-
   "adminDeleteUserConfirm": "Are you sure you want to delete {name}?",
   "@adminDeleteUserConfirm": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminUserDeleted": "User \"{name}\" deleted",
   "@adminUserDeleted": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminUserDeleteFailed": "Failed to delete user: {error}",
   "@adminUserDeleteFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "adminCreateApiKey": "Create API Key",
   "adminAppName": "App name",
   "adminApiKeyCreated": "API Key Created",
@@ -9929,7 +10046,9 @@
   "adminApiKeyCreateFailed": "Failed to create key: {error}",
   "@adminApiKeyCreateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminKeyTokenMissing": "Key token missing from server response",
@@ -9937,14 +10056,18 @@
   "adminRevokeKeyConfirm": "Revoke key for {name}?",
   "@adminRevokeKeyConfirm": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminApiKeyRevoked": "API key revoked",
   "adminApiKeyRevokeFailed": "Failed to revoke key: {error}",
   "@adminApiKeyRevokeFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminApiKeysLoadFailed": "Failed to load API keys",
@@ -9963,7 +10086,6 @@
       }
     }
   },
-
   "adminBackupOptionsTitle": "Create Backup",
   "adminBackupDatabase": "Database",
   "adminBackupDatabaseAlways": "Always included",
@@ -9975,20 +10097,26 @@
   "adminBackupCreateFailed": "Failed to create backup: {error}",
   "@adminBackupCreateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminBackupPathMissing": "Backup path missing in server response",
   "adminBackupManifest": "Manifest: {name}",
   "@adminBackupManifest": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminManifestLoadFailed": "Failed to load manifest: {error}",
   "@adminManifestLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminConfirmRestore": "Confirm Restore",
@@ -9996,7 +10124,9 @@
   "adminRestoreFailed": "Failed to restore backup: {error}",
   "@adminRestoreFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminBackupsLoadFailed": "Failed to load backups",
@@ -10004,37 +10134,42 @@
   "adminNoBackups": "No backups found",
   "adminViewDetails": "View Details",
   "restore": "Restore",
-
   "adminLogsLoadFailed": "Failed to load server logs",
   "adminNoLogFiles": "No log files found",
-
   "adminLogCopied": "Log copied to clipboard",
   "adminSaveLogFile": "Save log file",
   "adminSavedTo": "Saved to {path}",
   "@adminSavedTo": {
     "placeholders": {
-      "path": {"type": "String"}
+      "path": {
+        "type": "String"
+      }
     }
   },
   "adminFileSaveFailed": "Failed to save file: {error}",
   "@adminFileSaveFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminLogFileLoadFailed": "Failed to load {fileName}",
   "@adminLogFileLoadFailed": {
     "placeholders": {
-      "fileName": {"type": "String"}
+      "fileName": {
+        "type": "String"
+      }
     }
   },
   "adminSearchInLog": "Search in log",
   "adminNoMatchingLines": "No matching lines",
-
   "adminTasksLoadFailed": "Failed to load tasks: {error}",
   "@adminTasksLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminNoScheduledTasks": "No scheduled tasks found",
@@ -10042,33 +10177,42 @@
   "adminTaskStartFailed": "Failed to start task: {error}",
   "@adminTaskStartFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminTaskStopFailed": "Failed to stop task: {error}",
   "@adminTaskStopFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "adminTaskLoadFailed": "Failed to load task: {error}",
   "@adminTaskLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminRunNow": "Run Now",
   "adminTriggerRemoveFailed": "Failed to remove trigger: {error}",
   "@adminTriggerRemoveFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminTriggerAddFailed": "Failed to add trigger: {error}",
   "@adminTriggerAddFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminLastExecution": "Last Execution",
@@ -10080,47 +10224,60 @@
   "adminHours": "{hours} hour(s)",
   "@adminHours": {
     "placeholders": {
-      "hours": {"type": "String"}
+      "hours": {
+        "type": "String"
+      }
     }
   },
   "adminDayOfWeek": "Day of week",
-
   "adminSearchPlugins": "Search plugins...",
   "adminPluginToggleFailed": "Failed to toggle plugin: {error}",
   "@adminPluginToggleFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminUninstallPlugin": "Uninstall Plugin",
   "adminUninstallPluginConfirm": "Are you sure you want to uninstall \"{name}\"?",
   "@adminUninstallPluginConfirm": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminPluginUninstallFailed": "Failed to uninstall plugin: {error}",
   "@adminPluginUninstallFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminPackageInstallFailed": "Failed to install package: {error}",
   "@adminPackageInstallFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminPluginUpdateFailed": "Failed to install update: {error}",
   "@adminPluginUpdateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminPluginsLoadFailed": "Failed to load plugins: {error}",
   "@adminPluginsLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminNoPluginsMatchSearch": "No plugins match your search",
@@ -10128,97 +10285,119 @@
   "adminInstallUpdate": "Install update (v{version})",
   "@adminInstallUpdate": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "adminCatalogLoadFailed": "Failed to load catalog: {error}",
   "@adminCatalogLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminNoPackagesMatchSearch": "No packages match your search",
   "adminNoPackagesAvailable": "No packages available",
-
   "adminExperimentalIntegration": "Experimental Integration",
   "adminExperimentalWarning": "Plugin settings integration is still experimental. Some settings pages may not render correctly.",
   "continueAction": "Continue",
   "adminPluginRemoveAfterRestart": "\"{name}\" will be removed after server restart",
   "@adminPluginRemoveAfterRestart": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminUninstallFailed": "Failed to uninstall: {error}",
   "@adminUninstallFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminPluginUpdating": "Updating \"{name}\" to v{version}...",
   "@adminPluginUpdating": {
     "placeholders": {
-      "name": {"type": "String"},
-      "version": {"type": "String"}
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
     }
   },
   "adminPluginLoadFailed": "Failed to load plugin: {error}",
   "@adminPluginLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminPluginNotFound": "Plugin not found",
   "adminPluginVersion": "Version {version}",
   "@adminPluginVersion": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "adminEnablePlugin": "Enable Plugin",
   "adminPluginSettingsPage": "Plugin settings page",
   "adminRevisionHistory": "Revision History",
   "adminNoChangelog": "No changelog available.",
-
   "adminRemoveRepository": "Remove Repository",
   "adminRemoveRepositoryConfirm": "Are you sure you want to remove \"{name}\"?",
   "@adminRemoveRepositoryConfirm": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminRepositoriesSaveFailed": "Failed to save repositories: {error}",
   "@adminRepositoriesSaveFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminRepositoriesLoadFailed": "Failed to load repositories: {error}",
   "@adminRepositoriesLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminRepositoryNameHint": "e.g. Jellyfin Stable",
   "adminRepositoryUrl": "Repository URL",
   "adminAddEntry": "Add entry",
-
   "adminInvalidUrl": "Invalid URL",
   "adminPluginSettingsLoadFailed": "Unable to load plugin settings: {error}",
   "@adminPluginSettingsLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminCouldNotOpenUrl": "Could not open {uri}",
   "@adminCouldNotOpenUrl": {
     "placeholders": {
-      "uri": {"type": "String"}
+      "uri": {
+        "type": "String"
+      }
     }
   },
   "adminOpenInBrowser": "Open in Browser",
   "adminOpenExternally": "Open externally",
-
   "adminGeneralSettings": "General Settings",
   "adminServerName": "Server name",
   "adminPreferredMetadataCountry": "Preferred metadata country",
@@ -10227,19 +10406,16 @@
   "adminLibraryScanConcurrency": "Library scan concurrency",
   "adminParallelImageEncodingLimit": "Parallel image encoding limit",
   "adminSlowResponseThreshold": "Slow response threshold (ms)",
-
   "adminBrandingLoadFailed": "Failed to load branding settings",
   "adminLoginDisclaimer": "Login disclaimer",
   "adminLoginDisclaimerHint": "HTML displayed below the login form",
   "adminCustomCss": "Custom CSS",
   "adminCustomCssHint": "Custom CSS applied to the web interface",
   "adminEnableSplashScreen": "Enable splash screen",
-
   "adminStreamingLoadFailed": "Failed to load streaming settings",
   "adminStreamingDescription": "Set global streaming bitrate limits for remote connections.",
   "adminRemoteBitrateLimitMbps": "Remote client bitrate limit (Mbps)",
   "adminLeaveEmptyForUnlimited": "Leave empty or 0 for unlimited",
-
   "adminPlaybackLoadFailed": "Failed to load playback settings",
   "adminHardwareAcceleration": "Hardware acceleration",
   "adminVaapiDevice": "VA-API device",
@@ -10253,7 +10429,6 @@
   "adminAllowSegmentDeletion": "Allow segment deletion",
   "adminSegmentKeepSeconds": "Segment keep (seconds)",
   "adminThrottleBuffering": "Throttle buffering",
-
   "adminTrickplayLoadFailed": "Failed to load trickplay settings",
   "adminEnableHardwareAcceleration": "Enable hardware acceleration",
   "adminEnableKeyFrameExtraction": "Enable key frame only extraction",
@@ -10268,7 +10443,6 @@
   "adminTileHeight": "Tile height",
   "adminQualitySubtitle": "Lower values = better quality, larger files",
   "adminProcessThreads": "Process threads",
-
   "adminResumeLoadFailed": "Failed to load resume settings",
   "adminResumeDescription": "Configure when content should be marked as partially played or fully played.",
   "adminMinResumePercentage": "Minimum resume percentage",
@@ -10279,7 +10453,6 @@
   "adminMinResumeDurationSubtitle": "Items shorter than this are not resumable",
   "adminMinAudiobookResume": "Minimum audiobook resume percentage",
   "adminMaxAudiobookResume": "Maximum audiobook resume percentage",
-
   "adminNetworkingLoadFailed": "Failed to load networking settings",
   "adminNetworkingWarning": "Changes to networking settings may require a server restart.",
   "adminEnableRemoteAccess": "Enable remote access",
@@ -10300,11 +10473,12 @@
   "whitelist": "Whitelist",
   "blacklist": "Blacklist",
   "notSet": "Not set",
-
   "adminMetadataLoadFailed": "Failed to load metadata: {error}",
   "@adminMetadataLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminRefreshMetadata": "Refresh Metadata",
@@ -10314,7 +10488,9 @@
   "adminMetadataRefreshFailed": "Failed to refresh metadata: {error}",
   "@adminMetadataRefreshFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminNoRemoteMatches": "No remote matches found",
@@ -10323,7 +10499,9 @@
   "adminRemoteSearchFailed": "Remote search failed: {error}",
   "@adminRemoteSearchFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminUpdateContentType": "Update Content Type",
@@ -10332,7 +10510,9 @@
   "adminContentTypeUpdateFailed": "Failed to update content type: {error}",
   "@adminContentTypeUpdateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataEditorLoadFailed": "Failed to load metadata editor",
@@ -10341,13 +10521,17 @@
   "adminImageUpdated": "{imageType} image updated",
   "@adminImageUpdated": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminImageDownloadFailed": "Failed to download image: {error}",
   "@adminImageDownloadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminUnsupportedImageFormat": "Unsupported image format",
@@ -10355,40 +10539,51 @@
   "adminImageUploaded": "{imageType} image uploaded",
   "@adminImageUploaded": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminImageUploadFailed": "Failed to upload image: {error}",
   "@adminImageUploadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminDeleteImage": "Delete {imageType} image",
   "@adminDeleteImage": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminImageDeleted": "{imageType} image deleted",
   "@adminImageDeleted": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminImageDeleteFailed": "Failed to delete image: {error}",
   "@adminImageDeleteFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminAllProviders": "All providers",
   "adminNoRemoteImages": "No remote images found",
-
   "adminTunerDiscoveryFailed": "Tuner discovery failed: {error}",
   "@adminTunerDiscoveryFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminTunerTypeM3u": "M3U Tuner",
@@ -10425,13 +10620,17 @@
   "adminTunerRemoveFailed": "Failed to remove tuner: {error}",
   "@adminTunerRemoveFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminProviderRemoveFailed": "Failed to remove provider: {error}",
   "@adminProviderRemoveFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminSeriesRecordingPath": "Series recording path",
@@ -10446,7 +10645,9 @@
   "adminSettingsSaveFailed": "Failed to save settings: {error}",
   "@adminSettingsSaveFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminLiveTvLoadFailed": "Failed to load Live TV administration",
@@ -10456,9 +10657,7 @@
   "adminGuideRefreshStarted": "Guide data refresh started",
   "adminGuideRefreshUnavailable": "Guide refresh task is not available on this server.",
   "adminNoListingProviders": "No listing providers configured",
-
   "adminSettingsSaved": "Settings saved",
-
   "adminBackupsNotAvailable": "Backups are not available on this server build.",
   "adminRestoreWarning1": "Restoring will replace ALL current server data with the backup data.",
   "adminRestoreWarning2": "Current server settings, users, and library data will be overwritten.",
@@ -10466,15 +10665,15 @@
   "adminRestoreConfirmMessage": "Restore backup {name} now?",
   "@adminRestoreConfirmMessage": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminBackupsTitle": "Backups",
   "adminUnknownDate": "Unknown date",
   "adminUnnamedBackup": "Unnamed Backup",
-
   "adminApply": "Apply",
-
   "adminLogsTitle": "Server Logs",
   "adminLogsNewestFirst": "Newest First",
   "adminLogsOldestFirst": "Oldest First",
@@ -10482,36 +10681,44 @@
   "adminLogsMinutesAgo": "{minutes}m ago",
   "@adminLogsMinutesAgo": {
     "placeholders": {
-      "minutes": {"type": "int"}
+      "minutes": {
+        "type": "int"
+      }
     }
   },
   "adminLogsHoursAgo": "{hours}h ago",
   "@adminLogsHoursAgo": {
     "placeholders": {
-      "hours": {"type": "int"}
+      "hours": {
+        "type": "int"
+      }
     }
   },
   "adminLogsDaysAgo": "{days}d ago",
   "@adminLogsDaysAgo": {
     "placeholders": {
-      "days": {"type": "int"}
+      "days": {
+        "type": "int"
+      }
     }
   },
-
   "adminLogViewerLoadFailed": "Failed to load {fileName}",
   "@adminLogViewerLoadFailed": {
     "placeholders": {
-      "fileName": {"type": "String"}
+      "fileName": {
+        "type": "String"
+      }
     }
   },
   "adminLogViewerMatches": "{count} matches",
   "@adminLogViewerMatches": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "adminLogViewerNoMatches": "No matching lines",
-
   "adminMetadataEditorTitle": "Metadata Editor",
   "adminMetadataIdentify": "Identify",
   "adminMetadataType": "Type",
@@ -10608,57 +10815,72 @@
   "adminMetadataImageUpdated": "{imageType} image updated",
   "@adminMetadataImageUpdated": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataImageUploaded": "{imageType} image uploaded",
   "@adminMetadataImageUploaded": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataImageDeleted": "{imageType} image deleted",
   "@adminMetadataImageDeleted": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataImageDownloadFailed": "Failed to download image: {error}",
   "@adminMetadataImageDownloadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataImageReadFailed": "Failed to read selected image",
   "adminMetadataImageUploadFailed": "Failed to upload image: {error}",
   "@adminMetadataImageUploadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataDeleteImageTitle": "Delete {imageType} image",
   "@adminMetadataDeleteImageTitle": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataDeleteImageContent": "This removes the current image from the item.",
   "adminMetadataImageDeleteFailed": "Failed to delete image: {error}",
   "@adminMetadataImageDeleteFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataChooseImage": "Choose {imageType} image",
   "@adminMetadataChooseImage": {
     "placeholders": {
-      "imageType": {"type": "String"}
+      "imageType": {
+        "type": "String"
+      }
     }
   },
   "adminMetadataUpload": "Upload",
   "adminMetadataUpdate": "Update",
   "adminMetadataRemoteImage": "Remote image",
-
   "adminPluginsInstalled": "Installed",
   "adminPluginsCatalog": "Catalog",
   "adminPluginsActive": "Active",
@@ -10680,7 +10902,9 @@
   "adminPluginsUpdateAvailable": "Update available: v{version}",
   "@adminPluginsUpdateAvailable": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "adminPluginsUpdateAvailableGeneric": "Update available",
@@ -10692,7 +10916,9 @@
   "adminPluginsInstallUpdateVersioned": "Install update (v{version})",
   "@adminPluginsInstallUpdateVersioned": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "adminPluginsCatalogNoSearchResults": "No packages match your search",
@@ -10700,10 +10926,11 @@
   "adminPluginsInstalling": "\"{name}\" is being installed...",
   "@adminPluginsInstalling": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
-
   "adminPluginDetailExperimental": "Experimental Integration",
   "adminPluginDetailExperimentalContent": "Plugin settings integration is still experimental. Some fields or layouts may not render correctly yet.",
   "adminPluginDetailToggle404": "Failed to toggle plugin. The server could not find this plugin version. Try refreshing plugins, then retry.",
@@ -10711,7 +10938,9 @@
   "adminPluginDetailSettingsTitle": "{name} Settings",
   "@adminPluginDetailSettingsTitle": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminPluginDetailDetails": "Details",
@@ -10724,25 +10953,30 @@
   "adminPluginDetailMalfunctioned": "This plugin has malfunctioned and may not work correctly.",
   "adminPluginDetailNotSupported": "This plugin is not supported by the current server version.",
   "adminPluginDetailSuperseded": "This plugin has been superseded by a newer version.",
-
   "adminReposLoadFailed": "Failed to load repositories: {error}",
   "@adminReposLoadFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminReposRemoveTitle": "Remove Repository",
   "adminReposRemoveConfirm": "Are you sure you want to remove \"{name}\"?",
   "@adminReposRemoveConfirm": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "adminReposRemove": "Remove",
   "adminReposSaveFailed": "Failed to save repositories: {error}",
   "@adminReposSaveFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminReposEmpty": "No repositories configured",
@@ -10752,9 +10986,7 @@
   "adminReposAddTitle": "Add Repository",
   "adminReposUrl": "Repository URL",
   "adminReposNameHint": "e.g. Jellyfin Stable",
-
   "adminPluginSettingsInvalidUrl": "Invalid URL",
-
   "adminGeneralSettingsTitle": "General Settings",
   "adminGeneralMetadataLanguage": "Preferred metadata language",
   "adminGeneralMetadataLanguageHint": "e.g. en, de, fr",
@@ -10765,7 +10997,6 @@
   "adminUnknownError": "Unknown error",
   "adminBrowse": "Browse",
   "adminCloseBrowser": "Close browser",
-
   "adminNetworkingTitle": "Networking",
   "adminNetworkingRestartWarning": "Changes to networking settings may require a server restart.",
   "adminNetworkingEnableHttps": "Enable HTTPS",
@@ -10775,7 +11006,6 @@
   "adminNetworkingWhitelist": "Whitelist",
   "adminNetworkingBlacklist": "Blacklist",
   "adminNetworkingAddEntry": "Add entry",
-
   "adminBrandingTitle": "Branding",
   "adminBrandingLoginDisclaimer": "Login disclaimer",
   "adminBrandingLoginDisclaimerHint": "HTML displayed below the login form",
@@ -10787,7 +11017,6 @@
   "adminBrandingSplashUploadFailed": "Failed to upload splashscreen",
   "adminBrandingSplashDeleted": "Splashscreen removed",
   "adminBrandingNoSplash": "No custom splashscreen",
-
   "adminPlaybackHwAccel": "Hardware Acceleration",
   "adminPlaybackHwAccelLabel": "Hardware acceleration",
   "adminPlaybackEnableHwEncoding": "Enable hardware encoding",
@@ -10831,13 +11060,10 @@
   "adminPlaybackFallbackFont": "Enable fallback font",
   "adminPlaybackFallbackFontPath": "Fallback font path",
   "adminPlaybackStreaming": "Streaming",
-
   "adminResumeVideo": "Video",
   "adminResumeAudiobooks": "Audiobooks",
-
   "adminStreamingBitrateLimit": "Remote client bitrate limit (Mbps)",
   "adminStreamingBitrateLimitHint": "Leave empty or 0 for unlimited",
-
   "adminTrickplayHwAccel": "Enable hardware acceleration",
   "adminTrickplayHwEncoding": "Enable hardware encoding",
   "adminTrickplayKeyFrameOnly": "Enable key frame only extraction",
@@ -10858,7 +11084,6 @@
   "adminTrickplayQScaleSubtitle": "Lower values = better quality, larger files",
   "adminTrickplayJpegQuality": "JPEG quality",
   "adminTrickplayProcessing": "Processing",
-
   "adminTasksEmpty": "No scheduled tasks found",
   "adminTasksNoFilterMatch": "No tasks match the current filter",
   "adminTaskCancelling": "Cancelling...",
@@ -10875,14 +11100,20 @@
   "adminTaskTriggerDaily": "Daily at {time}",
   "@adminTaskTriggerDaily": {
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "adminTaskTriggerWeekly": "Every {day} at {time}",
   "@adminTaskTriggerWeekly": {
     "placeholders": {
-      "day": {"type": "String"},
-      "time": {"type": "String"}
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
     }
   },
   "adminTaskTriggerStartup": "On application startup",
@@ -10894,11 +11125,12 @@
   "adminTaskTriggerHours": "{count, plural, one{1 hour} other{{count} hours}}",
   "@adminTaskTriggerHours": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "adminTaskTriggerTime": "Time",
-
   "adminActivityJustNow": "Just now",
   "adminActivityLastHour": "Last hour",
   "adminActivityToday": "Today",
@@ -10907,50 +11139,64 @@
   "adminActivityDaysAgo": "{days}d ago",
   "@adminActivityDaysAgo": {
     "placeholders": {
-      "days": {"type": "int"}
+      "days": {
+        "type": "int"
+      }
     }
   },
   "adminActivityHoursAgo": "{hours}h ago",
   "@adminActivityHoursAgo": {
     "placeholders": {
-      "hours": {"type": "int"}
+      "hours": {
+        "type": "int"
+      }
     }
   },
   "adminActivityMinutesAgo": "{minutes}m ago",
   "@adminActivityMinutesAgo": {
     "placeholders": {
-      "minutes": {"type": "int"}
+      "minutes": {
+        "type": "int"
+      }
     }
   },
   "adminActivityNow": "now",
   "adminActivityMinutesShort": "{minutes}m",
   "@adminActivityMinutesShort": {
     "placeholders": {
-      "minutes": {"type": "int"}
+      "minutes": {
+        "type": "int"
+      }
     }
   },
   "adminActivityHoursShort": "{hours}h",
   "@adminActivityHoursShort": {
     "placeholders": {
-      "hours": {"type": "int"}
+      "hours": {
+        "type": "int"
+      }
     }
   },
   "adminActivityDaysShort": "{days}d",
   "@adminActivityDaysShort": {
     "placeholders": {
-      "days": {"type": "int"}
+      "days": {
+        "type": "int"
+      }
     }
   },
   "adminActivityDateShort": "{month}/{day}",
   "@adminActivityDateShort": {
     "placeholders": {
-      "month": {"type": "int"},
-      "day": {"type": "int"}
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      }
     }
   },
-
   "adminTrickplayDescription": "Configure trickplay image generation for seek preview thumbnails.",
-
   "adminNetworkingPublicHttpsPort": "Public HTTPS port",
   "adminNetworkingBaseUrl": "Base URL",
   "adminNetworkingBaseUrlHint": "e.g. /jellyfin",
@@ -10962,7 +11208,6 @@
   "adminNetworkingEnableIpv6": "Enable IPv6",
   "adminNetworkingLocalSubnets": "LAN networks",
   "adminNetworkingRemoteIpFilterLabel": "Remote IP filter",
-
   "adminPlaybackVaapiDevice": "VA-API device",
   "adminPlaybackAutomatic": "0 = automatic",
   "adminPlaybackTranscodeTempPath": "Transcoding temp path",
@@ -10971,30 +11216,28 @@
   "adminPlaybackThrottleBuffering": "Throttle buffering",
   "adminPlaybackThrottleDelay": "Throttle delay (seconds)",
   "adminPlaybackEnableSubtitleExtraction": "Allow subtitle extraction on the fly",
-
   "adminResumeMinPct": "Minimum resume percentage",
   "adminResumeMinPctSubtitle": "Content must be played past this percentage to save progress",
   "adminResumeMaxPct": "Maximum resume percentage",
   "adminResumeMaxPctSubtitle": "Content is considered fully played after this percentage",
   "adminResumeMinDuration": "Minimum resume duration (seconds)",
   "adminResumeMinDurationSubtitle": "Items shorter than this are not resumable",
-
   "adminTrickplayScanBehavior": "Scan behavior",
   "adminTrickplayProcessPriority": "Process priority",
   "adminTrickplayTileWidth": "Tile width",
   "adminTrickplayTileHeight": "Tile height",
   "adminTrickplayProcessThreads": "Process threads",
   "adminTrickplayWidthResolutions": "Width resolutions",
-
   "adminMetadataDefault": "Default",
   "adminMetadataContentTypeUpdated": "Content type updated",
   "adminMetadataContentTypeFailed": "Failed to update content type: {error}",
   "@adminMetadataContentTypeFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "adminGeneralSlowResponseThreshold": "Slow response threshold (ms)",
   "adminGeneralEnableSlowResponse": "Enable slow response warnings",
   "adminGeneralQuickConnect": "Enable Quick Connect",
@@ -11010,16 +11253,19 @@
   "adminChannelMappingsUpdateFailed": "Failed to update mappings: {error}",
   "@adminChannelMappingsUpdateFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adminTimeLimitDuration": "Time limit: {duration}",
   "@adminTimeLimitDuration": {
     "placeholders": {
-      "duration": {"type": "String"}
+      "duration": {
+        "type": "String"
+      }
     }
   },
-
   "folders": "Folders",
   "libraries": "Libraries",
   "syncPlay": "SyncPlay",
@@ -11033,7 +11279,9 @@
   "@syncPlayParticipantCount": {
     "description": "Participant count label shown in SyncPlay UI",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "syncPlayIgnoreWait": "Ignore wait",
@@ -11059,8 +11307,14 @@
   "@syncPlayGroupSubtitle": {
     "description": "Second line under the group name on the SyncPlay screen: the participant count, then what is playing or that nothing is queued",
     "placeholders": {
-      "participants": {"type": "String", "example": "3 participants"},
-      "detail": {"type": "String", "example": "nothing queued yet"}
+      "participants": {
+        "type": "String",
+        "example": "3 participants"
+      },
+      "detail": {
+        "type": "String",
+        "example": "nothing queued yet"
+      }
     }
   },
   "syncPlayNothingQueued": "nothing queued yet",
@@ -11079,7 +11333,9 @@
   "@syncPlayQueueItemFallback": {
     "description": "Fallback title for SyncPlay queue item when media title is unavailable",
     "placeholders": {
-      "index": {"type": "int"}
+      "index": {
+        "type": "int"
+      }
     }
   },
   "syncPlayPlayNow": "Play now",
@@ -11096,7 +11352,10 @@
   "@syncPlayAvailableGroupsCount": {
     "description": "Heading of the SyncPlay available groups list with how many there are",
     "placeholders": {
-      "count": {"type": "int", "example": "2"}
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
     }
   },
   "syncPlayNoGroupsAvailable": "No groups available",
@@ -11119,14 +11378,18 @@
   "@syncPlayUserJoinedGroup": {
     "description": "Snackbar message when a user joins a SyncPlay group",
     "placeholders": {
-      "userName": {"type": "String"}
+      "userName": {
+        "type": "String"
+      }
     }
   },
   "syncPlayUserLeftGroup": "{userName} left SyncPlay group",
   "@syncPlayUserLeftGroup": {
     "description": "Snackbar message when a user leaves a SyncPlay group",
     "placeholders": {
-      "userName": {"type": "String"}
+      "userName": {
+        "type": "String"
+      }
     }
   },
   "syncPlayAccessDeniedTitle": "SyncPlay access denied",
@@ -11135,7 +11398,9 @@
   "@syncPlaySyncingPlaybackToGroup": {
     "description": "Snackbar message shown when starting playback in a SyncPlay group",
     "placeholders": {
-      "groupName": {"type": "String"}
+      "groupName": {
+        "type": "String"
+      }
     }
   },
   "voiceSearchUnavailable": "Voice search is unavailable.",
@@ -11151,17 +11416,17 @@
   "@integrationRowsDiscoveredCount": {
     "description": "Plural label for number of rows discovered in integration status",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "seeAll": "See All",
   "noItems": "No items",
   "switchUser": "Switch User",
   "remoteControl": "Remote Control",
-
   "mediaBarLoading": "Loading media bar...",
   "mediaBarError": "Media bar failed to load",
-
   "offlineServerUnavailable": "Connected to the internet, but the current server is unavailable.",
   "offlineNoInternet": "You are offline. Only downloaded content is available.",
   "offlineFileNotAvailable": "File not available",
@@ -11171,7 +11436,6 @@
   "offlineBannerSubtitle": "Showing your downloads",
   "serverUnreachableBannerTitle": "Can't reach your server",
   "serverUnreachableBannerSubtitle": "Playing from downloads until it's back",
-
   "castGoogleCast": "Google Cast",
   "castAirPlay": "AirPlay",
   "castDlna": "DLNA",
@@ -11179,13 +11443,17 @@
   "castControlFailed": "Cast control failed: {error}",
   "@castControlFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "castKindControls": "{kind} Controls",
   "@castKindControls": {
     "placeholders": {
-      "kind": {"type": "String"}
+      "kind": {
+        "type": "String"
+      }
     }
   },
   "castDeviceVolume": "Device Volume",
@@ -11193,12 +11461,13 @@
   "castStopKind": "Stop {kind}",
   "@castStopKind": {
     "placeholders": {
-      "kind": {"type": "String"}
+      "kind": {
+        "type": "String"
+      }
     }
   },
   "audioLabel": "Audio",
   "subtitlesLabel": "Subtitles",
-
   "pinConfirmTitle": "Confirm PIN",
   "pinSetTitle": "Set PIN",
   "pinEnterTitle": "Enter PIN",
@@ -11206,13 +11475,17 @@
   "pinEnterNDigit": "Enter a {length}-digit PIN",
   "@pinEnterNDigit": {
     "placeholders": {
-      "length": {"type": "int"}
+      "length": {
+        "type": "int"
+      }
     }
   },
   "pinEnterYourNDigit": "Enter your {length}-digit PIN",
   "@pinEnterYourNDigit": {
     "placeholders": {
-      "length": {"type": "int"}
+      "length": {
+        "type": "int"
+      }
     }
   },
   "kidsMode": "Kids Mode",
@@ -11255,7 +11528,6 @@
   "pinForgot": "Forgot PIN?",
   "pinClear": "Clear",
   "pinBackspace": "Backspace",
-
   "quickConnectAuthorized": "Quick Connect request authorized.",
   "quickConnectInvalidOrExpired": "Quick Connect code is invalid or expired.",
   "quickConnectNotSupported": "Quick Connect is not supported on this server.",
@@ -11266,16 +11538,19 @@
   "quickConnectFailedWithMessage": "Quick Connect failed: {message}",
   "@quickConnectFailedWithMessage": {
     "placeholders": {
-      "message": {"type": "String"}
+      "message": {
+        "type": "String"
+      }
     }
   },
   "quickConnectEnterCode": "Enter code",
   "quickConnectAuthorize": "Authorize",
-
   "remoteCommandFailed": "Command failed: {error}",
   "@remoteCommandFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "remoteControlTitle": "Remote Control",
@@ -11285,17 +11560,17 @@
   "unknownUser": "Unknown",
   "unknownItem": "Unknown",
   "remoteNothingPlaying": "Nothing playing on this session",
-
   "castingStarted": "Casting started on selected device",
   "castingFailed": "Failed to start casting: {error}",
   "@castingFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "noRemoteDevices": "No remote playback devices available.",
   "noRemoteDevicesIos": "No remote playback devices available.\n\nOn iOS, AirPlay targets may be unavailable in the simulator.",
-
   "trackActionPlayNext": "Play Next",
   "trackActionViewDetails": "View Details",
   "trackActionAddToQueue": "Add to Queue",
@@ -11311,22 +11586,21 @@
   "trackActionDownloading": "Downloading {name}...",
   "@trackActionDownloading": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "trackActionDeletedFile": "Deleted downloaded file",
   "trackActionDeleteFileFailed": "Could not delete downloaded file",
-
   "shuffleBy": "Shuffle By",
   "shuffleLibrary": "Library",
   "shuffleGenre": "Genre",
-
   "posterDisplayTitle": "Display",
   "posterImageType": "Image Type",
   "imageTypePoster": "Poster",
   "imageTypeThumbnail": "Thumbnail",
   "imageTypeBanner": "Banner",
-
   "playlistAddFailed": "Failed to add to playlist",
   "playlistCreateFailed": "Failed to create playlist",
   "playlistNew": "New Playlist",
@@ -11342,15 +11616,18 @@
   "@removeFromPlaylistConfirm": {
     "description": "Confirmation shown before removing an item from a playlist",
     "placeholders": {
-      "item": {"type": "String"},
-      "playlist": {"type": "String"}
+      "item": {
+        "type": "String"
+      },
+      "playlist": {
+        "type": "String"
+      }
     }
   },
   "removeFromPlaylistFailed": "Failed to remove from playlist",
   "@removeFromPlaylistFailed": {
     "description": "Error shown when removing an item from a playlist fails"
   },
-
   "lyricsNotAvailable": "No lyrics available",
   "upNext": "Up Next",
   "playNext": "Play Next",
@@ -11360,27 +11637,35 @@
   "skipSegment": "Skip {segment}",
   "@skipSegment": {
     "placeholders": {
-      "segment": {"type": "String"}
+      "segment": {
+        "type": "String"
+      }
     }
   },
-
   "liveTv": "Live TV",
   "continueWatchingAndNextUp": "Continue Watching & Next Up",
   "downloadingBatchProgress": "Downloading {current}/{total} — {fileName}",
   "@downloadingBatchProgress": {
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"},
-      "fileName": {"type": "String"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "fileName": {
+        "type": "String"
+      }
     }
   },
   "downloadingFile": "Downloading {fileName}",
   "@downloadingFile": {
     "placeholders": {
-      "fileName": {"type": "String"}
+      "fileName": {
+        "type": "String"
+      }
     }
   },
-
   "nextEpisode": "Next Episode",
   "moreFromThisSeason": "More From This Season",
   "playerTooltipPlaybackSpeed": "Playback speed",
@@ -11491,8 +11776,12 @@
   "@removeFromCollectionConfirm": {
     "description": "Confirmation shown before removing an item from a collection",
     "placeholders": {
-      "item": {"type": "String"},
-      "collection": {"type": "String"}
+      "item": {
+        "type": "String"
+      },
+      "collection": {
+        "type": "String"
+      }
     }
   },
   "removeFromCollectionFailed": "Failed to remove from collection",
@@ -11652,7 +11941,7 @@
   "settingsShowLibrariesButtonInNavigation": "Show the libraries button in the navigation bar",
   "settingsShowSeerrButtonInNavigation": "Show the Seerr button in the navigation bar",
   "settingsAlwaysExpandNavbarLabels": "Always show text labels in the top navigation bar",
-  "settingsLibraryVisibilitySubtitle": "Toggle home page visibility per library. Restart Moonfin for changes to take effect.",
+  "settingsLibraryVisibilitySubtitle": "Toggle home page visibility per library. Restart BunoFlix for changes to take effect.",
   "settingsMediaBarAndLocalPreviews": "Media Bar & Local Previews",
   "settingsVisualOverlays": "Visual Overlays",
   "settingsSeasonalSurprise": "Seasonal Surprise",
@@ -11744,15 +12033,15 @@
   "settingsJoinDiscord": "Join Discord",
   "settingsJoinDiscordSubtitle": "Chat with the community",
   "settingsJoinTheDiscord": "Join the Discord",
-  "settingsSupportMoonfin": "Support Moonfin",
+  "settingsSupportMoonfin": "Support BunoFlix",
   "settingsSupportMoonfinSubtitle": "Donate a coffee to the developer",
   "settingsLegal": "LEGAL",
   "settingsLicenses": "Licenses",
   "settingsOpenSourceLicenseNotices": "Open-source license notices",
   "settingsPrivacyPolicy": "Privacy Policy",
-  "settingsPrivacyPolicySubtitle": "How Moonfin handles your data",
+  "settingsPrivacyPolicySubtitle": "How BunoFlix handles your data",
   "settingsCheckForUpdates": "Check for Updates",
-  "settingsCheckForUpdatesSubtitle": "Check for the latest Moonfin release",
+  "settingsCheckForUpdatesSubtitle": "Check for the latest BunoFlix release",
   "settingsBoth": "Both",
   "settingsShuffleContentTypeFilter": "Shuffle Content Type Filter",
   "settingsAudioPreferencesSubtitle": "Audio tracks, processing, and passthrough options",
@@ -11808,7 +12097,11 @@
   "settingsDisplayIsSdrDescription": "Stop advertising HDR support for this display. Use this only if detection keeps reporting HDR your TV can't actually show.",
   "settingsDisplayRedetected": "Display re-detected: {formats}",
   "@settingsDisplayRedetected": {
-    "placeholders": { "formats": { "type": "String" } }
+    "placeholders": {
+      "formats": {
+        "type": "String"
+      }
+    }
   },
   "settingsDisplayNoHdrDetected": "No HDR formats detected",
   "settingsDisplayMarkedSdr": "Display saved as SDR",
@@ -11933,7 +12226,6 @@
   "@autoplayNextEpisodeSubtitle": {
     "description": "Setting subtitle for autoplay next episode"
   },
-
   "skipSilenceTitle": "Skip Silence",
   "@skipSilenceTitle": {
     "description": "Setting title: skip silent audio segments during playback"
@@ -11942,7 +12234,6 @@
   "@skipSilenceSubtitle": {
     "description": "Setting subtitle for skip silence"
   },
-
   "allowExternalAudioEffectsTitle": "Allow External Audio Effects",
   "@allowExternalAudioEffectsTitle": {
     "description": "Setting title: allow equalizer apps to attach to Media3"
@@ -11951,7 +12242,6 @@
   "@allowExternalAudioEffectsSubtitle": {
     "description": "Setting subtitle for external audio effects"
   },
-
   "disableTunnelingTitle": "Disable tunneling",
   "@disableTunnelingTitle": {
     "description": "Setting title: force non-tunneled video playback"
@@ -11960,7 +12250,6 @@
   "@disableTunnelingSubtitle": {
     "description": "Setting subtitle for disable tunneling"
   },
-
   "enableTunnelingTitle": "Enable Tunneling",
   "@enableTunnelingTitle": {
     "description": "Setting title: enable tunneled video playback (advanced)"
@@ -11969,7 +12258,6 @@
   "@enableTunnelingSubtitle": {
     "description": "Setting subtitle for enable tunneling"
   },
-
   "mapDolbyVisionP7Title": "Always Play Dolby Vision Profile 7 as HDR10",
   "@mapDolbyVisionP7Title": {
     "description": "Setting title: force DV P7 streams to the HDR10 strip path"
@@ -11986,7 +12274,6 @@
   "@stripDolbyVisionHdr10PlusSubtitle": {
     "description": "Setting subtitle for dropping Dolby Vision from Dolby Vision plus HDR10+ videos"
   },
-
   "subtitlesUseEmbeddedStyles": "Use Embedded Subtitle Styles",
   "@subtitlesUseEmbeddedStyles": {
     "description": "Setting title: apply colours/positioning from the subtitle track"
@@ -11995,7 +12282,6 @@
   "@subtitlesUseEmbeddedStylesSubtitle": {
     "description": "Setting subtitle for embedded styles toggle"
   },
-
   "subtitlesUseEmbeddedFontSizes": "Use Embedded Subtitle Font Sizes",
   "@subtitlesUseEmbeddedFontSizes": {
     "description": "Setting title: apply font sizes from the subtitle track"
@@ -12138,7 +12424,7 @@
     "description": "Theme screen action that puts back the layout settings a theme's layout replaced"
   },
   "themeEditor": "Theme Editor",
-  "themeEditorSubtitle": "Open the Moonfin Theme Editor in your browser",
+  "themeEditorSubtitle": "Open the BunoFlix Theme Editor in your browser",
   "homeScreen": "Home Screen",
   "bottomBar": "Bottom Bar",
   "homeRowsStyleClassic": "Classic",
@@ -12299,8 +12585,8 @@
   "displaySinceYouWatchedRows": "Display Since You Watched Rows",
   "displaySinceYouWatchedRowsSubtitle": "Show and customize Since You Watched rows in Home Sections.",
   "sinceYouWatchedSource": "Recommendation Source",
-  "sinceYouWatchedSourceDescription": "Choose recommendation source (Moonfin Recommends custom local algorithm, Server Recommends from your media server, or TMDb's similarity metrics. Note: Online recommendations require Seerr integration).",
-  "sinceYouWatchedSourceLocal": "Moonfin Recommends",
+  "sinceYouWatchedSourceDescription": "Choose recommendation source (BunoFlix Recommends custom local algorithm, Server Recommends from your media server, or TMDb's similarity metrics. Note: Online recommendations require Seerr integration).",
+  "sinceYouWatchedSourceLocal": "BunoFlix Recommends",
   "sinceYouWatchedSourceServer": "Server Recommends",
   "sinceYouWatchedSourceOnline": "TMDb Similarity",
   "sinceYouWatchedSourceType": "Source Type",
@@ -12412,9 +12698,9 @@
   },
   "hdrToneMapping": "HDR tone mapping",
   "@hdrToneMapping": {
-    "description": "Apple TV and Mac player setting that picks the screen's peak brightness so Moonfin tone maps brighter HDR10 video to it"
+    "description": "Apple TV and Mac player setting that picks the screen's peak brightness so BunoFlix tone maps brighter HDR10 video to it"
   },
-  "hdrToneMappingDescription": "Set this to your screen's peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Moonfin instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.",
+  "hdrToneMappingDescription": "Set this to your screen's peak brightness, and HDR10 titles mastered brighter get tone mapped to it in BunoFlix instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.",
   "@hdrToneMappingDescription": {
     "description": "Description for the HDR tone mapping setting. HDR10, HDR10+, Dolby Vision, Dolby Atmos and Dolby Digital Plus are product names"
   },
@@ -12464,7 +12750,7 @@
   },
   "cadenceTipTitle": "Turn On Match Frame Rate",
   "cadenceTipMessage": "This video can't play smoothly at your TV's current refresh rate. On your Apple TV, open Settings > Video and Audio > Match Content and turn on Match Frame Rate.",
-  "cadenceTipSlowdownHint": "Or turn on Smooth 24 fps on a 60 Hz TV in Moonfin under Playback > Quality & Decoding.",
+  "cadenceTipSlowdownHint": "Or turn on Smooth 24 fps on a 60 Hz TV in BunoFlix under Playback > Quality & Decoding.",
   "useExternalPlayer": "Always Use External Player",
   "useExternalPlayerSubtitle": "Open video playback in your selected external app on Android TV.",
   "externalPlayerLiveTvOnly": "Live TV Only",
@@ -12532,12 +12818,12 @@
     "description": "Player toast shown when quick-toggling subtitles on media with no subtitle tracks"
   },
   "webDiagnostics": "Web diagnostics",
-  "webDiagnosticsTitle": "Moonfin Web Diagnostics",
+  "webDiagnosticsTitle": "BunoFlix Web Diagnostics",
   "webDiagnosticsIntro": "Use this page to diagnose browser connectivity issues (CORS, mixed content, and discovery settings).",
   "webDiagnosticsDetectedMixedContentFailure": "Detected Mixed-Content Failure",
   "webDiagnosticsDetectedCorsPreflightFailure": "Detected CORS/Preflight Failure",
-  "webDiagnosticsMixedContentFailureBody": "Moonfin detected an HTTPS page trying to call an HTTP server URL. Browsers block this request before it reaches your server.",
-  "webDiagnosticsCorsFailureBody": "Moonfin detected a browser-level request failure that is commonly caused by missing CORS or preflight headers on the media server.",
+  "webDiagnosticsMixedContentFailureBody": "BunoFlix detected an HTTPS page trying to call an HTTP server URL. Browsers block this request before it reaches your server.",
+  "webDiagnosticsCorsFailureBody": "BunoFlix detected a browser-level request failure that is commonly caused by missing CORS or preflight headers on the media server.",
   "webDiagnosticsTargetUrl": "Target URL: {url}",
   "@webDiagnosticsTargetUrl": {
     "description": "Target URL shown in diagnostics summary",
@@ -12567,7 +12853,7 @@
   "notConfigured": "not configured",
   "webDiagnosticsMixedContent": "Mixed Content",
   "webDiagnosticsMixedContentDetected": "This page is loaded over HTTPS, but one or more configured URLs are HTTP. Browsers block HTTPS pages from calling HTTP APIs.",
-  "webDiagnosticsMixedContentFix": "Fix: serve your media server or proxy endpoint via HTTPS, or load Moonfin over HTTP on trusted local networks only.",
+  "webDiagnosticsMixedContentFix": "Fix: serve your media server or proxy endpoint via HTTPS, or load BunoFlix over HTTP on trusted local networks only.",
   "webDiagnosticsNoMixedContentDetected": "No obvious mixed-content configuration detected from current runtime settings.",
   "webDiagnosticsCorsChecklist": "CORS Checklist",
   "webDiagnosticsCorsChecklistItem1": "• Allow the browser origin in Access-Control-Allow-Origin.",
@@ -12667,7 +12953,9 @@
   "@watchPartyVoteCount": {
     "description": "How many votes a movie has in a Watch Party vote",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "watchParty": "Watch Party",
@@ -12843,7 +13131,7 @@
   "@watchPartyRoomsEmpty": {
     "description": "Empty room list on the Watch Parties screen"
   },
-  "watchPartyPasteHint": "Pasting an invite link here works too. On a phone, the link opens Moonfin straight into the party.",
+  "watchPartyPasteHint": "Pasting an invite link here works too. On a phone, the link opens BunoFlix straight into the party.",
   "@watchPartyPasteHint": {
     "description": "Hint under the room code field on the Watch Parties screen"
   },
@@ -12909,7 +13197,7 @@
   "@watchPartyYours": {
     "description": "Title of the lobby and party controls"
   },
-  "watchPartyInviteHint": "Paste it in any chat. It opens a page on this server with an Open in Moonfin button.",
+  "watchPartyInviteHint": "Paste it in any chat. It opens a page on this server with an Open in BunoFlix button.",
   "@watchPartyInviteHint": {
     "description": "Hint under Copy invite link in the lobby"
   },
@@ -13674,7 +13962,7 @@
   "@achievementsShopSubtitle": {
     "description": "Subtitle on the row that opens the shop"
   },
-  "achievementsShopPack": "{name} \u00d7{count}",
+  "achievementsShopPack": "{name} ×{count}",
   "@achievementsShopPack": {
     "description": "A shop item that grants more than one of a power-up",
     "placeholders": {
@@ -14479,11 +14767,19 @@
   "audiobookExportAll": "Export All",
   "audiobookExportSuccess": "Exported to {path}",
   "@audiobookExportSuccess": {
-    "placeholders": {"path": {"type": "String"}}
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
   },
   "audiobookExportFailed": "Export failed: {error}",
   "@audiobookExportFailed": {
-    "placeholders": {"error": {"type": "String"}}
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   },
   "audiobookLyrics": "Lyrics",
   "audiobookAddBookmark": "Add bookmark",
@@ -14496,30 +14792,50 @@
   "audiobookSleepCustom": "Custom",
   "audiobookSleepRemaining": "{remaining} left",
   "@audiobookSleepRemaining": {
-    "placeholders": {"remaining": {"type": "String"}}
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
   },
   "audiobookSleepMinutes": "{count, plural, =1{1 min} other{{count} min}}",
   "@audiobookSleepMinutes": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "audiobookPlaybackSpeed": "Playback speed",
   "audiobookRemainingTime": "Remaining",
   "audiobookElapsedTime": "Elapsed",
   "audiobookSkipBackSeconds": "Back {seconds}s",
   "@audiobookSkipBackSeconds": {
-    "placeholders": {"seconds": {"type": "int"}}
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   },
   "audiobookSkipForwardSeconds": "Forward {seconds}s",
   "@audiobookSkipForwardSeconds": {
-    "placeholders": {"seconds": {"type": "int"}}
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   },
   "audiobookPreviousChapter": "Previous chapter",
   "audiobookNextChapter": "Next chapter",
   "audiobookChapterIndicator": "Chapter {current} of {total}",
   "@audiobookChapterIndicator": {
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "audiobookNoChapters": "No chapters",
@@ -14527,12 +14843,20 @@
   "audiobookNoNotes": "No notes yet",
   "audiobookBookmarkAdded": "Bookmark added at {position}",
   "@audiobookBookmarkAdded": {
-    "placeholders": {"position": {"type": "String"}}
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
   },
   "audiobookSpeedReset": "Reset to 1.0x",
   "audiobookSpeedCustomLabel": "{value}x",
   "@audiobookSpeedCustomLabel": {
-    "placeholders": {"value": {"type": "String"}}
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
   },
   "audiobookSave": "Save",
   "audiobookCancel": "Cancel",
@@ -14601,19 +14925,32 @@
   "fileInformation": "File Information",
   "fileSizeFormat": "Size: {size}  •  Format: {format}",
   "@fileSizeFormat": {
-    "placeholders": { "size": {}, "format": {} }
+    "placeholders": {
+      "size": {},
+      "format": {}
+    }
   },
   "dateCreatedFormat": "Date Added: {date}",
   "@dateCreatedFormat": {
-    "placeholders": { "date": {} }
+    "placeholders": {
+      "date": {}
+    }
   },
   "showAllAudioTracks": "Show All ({count}) Audio Tracks",
   "@showAllAudioTracks": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "showAllSubtitleTracks": "Show All ({count}) Subtitle Tracks",
   "@showAllSubtitleTracks": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "checkingDirectPlay": "Checking Direct Play capability...",
   "directPlayCapabilityLabel": "Direct Play Capability: ",
@@ -14634,15 +14971,27 @@
   "transcodeAudioChannelsNotSupported": "Number of audio channels is not supported.",
   "transcodeAudioCodecWithCodec": "Audio codec ({codec}) is not supported directly.",
   "@transcodeAudioCodecWithCodec": {
-    "placeholders": { "codec": { "type": "String" } }
+    "placeholders": {
+      "codec": {
+        "type": "String"
+      }
+    }
   },
   "transcodeAudioCodecHintPassthrough": "Tip: If your audio receiver or soundbar supports {codec}, enable Audio Passthrough in Audio settings.",
   "@transcodeAudioCodecHintPassthrough": {
-    "placeholders": { "codec": { "type": "String" } }
+    "placeholders": {
+      "codec": {
+        "type": "String"
+      }
+    }
   },
   "transcodeAudioChannelsExceeded": "Audio channel count ({channels}ch) exceeds the player limit.",
   "@transcodeAudioChannelsExceeded": {
-    "placeholders": { "channels": { "type": "int" } }
+    "placeholders": {
+      "channels": {
+        "type": "int"
+      }
+    }
   },
   "transcodeAudioChannelsHint": "Tip: Adjust 'Max Audio Channels' or multichannel downmixing in Audio settings.",
   "transcodeSubtitleBurnInAssDisabled": "ASS/SSA subtitles require transcoding because direct play is turned off.",
@@ -14651,11 +15000,22 @@
   "transcodeSubtitleBurnInPgsHint": "Tip: Enable 'PGS Direct Play' in Playback settings to play directly without transcoding.",
   "transcodeSubtitleNotSupportedWithCodec": "Subtitle format ({codec}) is not supported directly and must be burned in.",
   "@transcodeSubtitleNotSupportedWithCodec": {
-    "placeholders": { "codec": { "type": "String" } }
+    "placeholders": {
+      "codec": {
+        "type": "String"
+      }
+    }
   },
   "transcodeBitrateExceededWithValues": "File bitrate ({fileBitrate}) exceeds the configured streaming limit ({maxBitrate}).",
   "@transcodeBitrateExceededWithValues": {
-    "placeholders": { "fileBitrate": { "type": "String" }, "maxBitrate": { "type": "String" } }
+    "placeholders": {
+      "fileBitrate": {
+        "type": "String"
+      },
+      "maxBitrate": {
+        "type": "String"
+      }
+    }
   },
   "transcodeBitrateHint": "Tip: Increase 'Maximum Bitrate' in Playback settings to allow direct streaming.",
   "transcodeResolutionHint": "Tip: Increase 'Maximum Resolution' in Playback settings to allow direct streaming.",
@@ -14691,7 +15051,14 @@
   "resetSort": "Reset Sort",
   "rewatchSeasonEpisode": "Rewatch S{season}:E{episode}",
   "@rewatchSeasonEpisode": {
-    "placeholders": { "season": { "type": "int" }, "episode": { "type": "int" } }
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "episode": {
+        "type": "int"
+      }
+    }
   },
   "rewatchPlaylist": "Rewatch Playlist",
   "noSubtitlesFound": "No subtitles found.",
@@ -14700,7 +15067,7 @@
   "@impellerRendering": {
     "description": "Title of the setting that selects the Flutter rendering engine (Impeller vs. legacy)."
   },
-  "impellerRenderingSubtitle": "Impeller is Flutter's modern GPU renderer for smoother animations and less stutter. On some TV boxes and older GPUs it can cause glitches or black video; switch it Off if you see those. Automatic picks the best default for your device. Restart Moonfin to apply.",
+  "impellerRenderingSubtitle": "Impeller is Flutter's modern GPU renderer for smoother animations and less stutter. On some TV boxes and older GPUs it can cause glitches or black video; switch it Off if you see those. Automatic picks the best default for your device. Restart BunoFlix to apply.",
   "@impellerRenderingSubtitle": {
     "description": "Explanatory description under the rendering engine setting."
   },
@@ -14711,7 +15078,7 @@
   "@impellerRestartTitle": {
     "description": "Title of the dialog shown after changing the rendering engine."
   },
-  "impellerRestartMessage": "Moonfin needs to restart to change the rendering engine. Close the app now, then reopen it to apply.",
+  "impellerRestartMessage": "BunoFlix needs to restart to change the rendering engine. Close the app now, then reopen it to apply.",
   "@impellerRestartMessage": {
     "description": "Body of the dialog shown after changing the rendering engine."
   },
@@ -15025,12 +15392,20 @@
   "personalRatingOutOfTen": "{rating} / 10",
   "@personalRatingOutOfTen": {
     "description": "Numeric personal rating displayed on a scale out of ten.",
-    "placeholders": { "rating": { "type": "String" } }
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
   },
   "personalRatingOutOfFive": "{rating} / 5",
   "@personalRatingOutOfFive": {
     "description": "Personal rating displayed on a five-star scale.",
-    "placeholders": { "rating": { "type": "String" } }
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
   },
   "filterInProgress": "In Progress",
   "@filterInProgress": {
@@ -15405,15 +15780,21 @@
   "@marqueeSeasonEpisode": {
     "description": "Short season and episode number on the Marquee details page, on the Play ticket and under the logo, like S2 · E3",
     "placeholders": {
-      "season": {"type": "int"},
-      "episode": {"type": "int"}
+      "season": {
+        "type": "int"
+      },
+      "episode": {
+        "type": "int"
+      }
     }
   },
   "marqueeEpisodeNumber": "E{episode}",
   "@marqueeEpisodeNumber": {
     "description": "Short episode number before an episode's name in the Marquee phone episode list, like E4",
     "placeholders": {
-      "episode": {"type": "int"}
+      "episode": {
+        "type": "int"
+      }
     }
   },
   "marqueeDirectPlayYes": "Direct Play on this device",
@@ -15436,16 +15817,24 @@
   "@marqueeSeriesBook": {
     "description": "Under a book's title on the Marquee details page: its series and its number in it, e.g. 'Dune Chronicles, book 2'",
     "placeholders": {
-      "series": {"type": "String"},
-      "number": {"type": "int"}
+      "series": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
     }
   },
   "marqueeChapterOf": "Chapter {number} of {count}",
   "@marqueeChapterOf": {
     "description": "Above an audiobook's chapter list on the Marquee details page: the chapter being listened to, e.g. 'Chapter 4 of 32'",
     "placeholders": {
-      "number": {"type": "int"},
-      "count": {"type": "int"}
+      "number": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
     }
   },
   "marqueePerson": "Person",
@@ -15456,7 +15845,9 @@
   "@marqueeInTitles": {
     "description": "Kicker over a person's name on the Marquee details page: how many titles of the library they appear in",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "marqueeComingSoon": "Coming soon",
@@ -15471,7 +15862,9 @@
   "@marqueeRequestedOn": {
     "description": "On the Marquee details page of a title from Seerr: when it was requested, e.g. 'Requested Nov 28'",
     "placeholders": {
-      "date": {"type": "String"}
+      "date": {
+        "type": "String"
+      }
     }
   },
   "marqueeArtist": "Artist",
@@ -15482,29 +15875,39 @@
   "@marqueeItemCount": {
     "description": "How many items a playlist holds, on the Marquee details page (kicker, info line, Play button stub)",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-  "marqueeFilmCount":"{count, plural, =1{1 film} other{{count} films}}",
+  "marqueeFilmCount": "{count, plural, =1{1 film} other{{count} films}}",
   "@marqueeFilmCount": {
     "description": "How many films a collection holds, on the Marquee details page (kicker, info line, Play button stub)",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "marqueeFilmOf": "{position} of {count}",
   "@marqueeFilmOf": {
     "description": "Stub of a collection's Resume button on the Marquee details page: which film Play resumes, e.g. '2 of 3'",
     "placeholders": {
-      "position": {"type": "int"},
-      "count": {"type": "int"}
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
     }
   },
   "marqueeInLibrary": "{count} in your library",
   "@marqueeInLibrary": {
     "description": "Info line of a collection on the Marquee details page: how many of its films the library holds, when Seerr lists the others",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "marqueeDirectPlayNo": "Transcodes on this device",
@@ -15579,11 +15982,11 @@
   "@setupMoonbaseTitle": {
     "description": "Row on the last setup wizard step that opens the Moonbase server plugin dialog"
   },
-  "setupMoonbaseHint": "A free server plugin that unlocks more of Moonfin",
+  "setupMoonbaseHint": "A free server plugin that unlocks more of BunoFlix",
   "@setupMoonbaseHint": {
     "description": "Line under the Moonbase row on the last setup wizard step"
   },
-  "setupMoonbaseIntro": "Moonbase is free and runs on your server. With it, Moonfin gets:",
+  "setupMoonbaseIntro": "Moonbase is free and runs on your server. With it, BunoFlix gets:",
   "@setupMoonbaseIntro": {
     "description": "First line of the Moonbase dialog, followed by a list of features"
   },
@@ -15662,7 +16065,7 @@
   },
   "setupMediaBarMoonfinHint": "Large artwork with the title, details and overview laid over it.",
   "@setupMediaBarMoonfinHint": {
-    "description": "What the Moonfin media bar style looks like"
+    "description": "What the BunoFlix media bar style looks like"
   },
   "setupMediaBarMakdHint": "Large artwork led by a big title logo.",
   "@setupMediaBarMakdHint": {
@@ -15721,7 +16124,7 @@
     "description": "Explains the setting that shows or hides the discovery tab in book libraries"
   },
   "bookFoldersAsSeries": "Treat book folders as series",
-  "@bookFoldersAsSeries" : {
+  "@bookFoldersAsSeries": {
     "description": "Setting to determine book series based on folders instead of item metadata"
   },
   "bookFoldersAsSeriesDescription": "Treat folders containing books as series instead of relying on the individual books' metadata",
@@ -15754,7 +16157,7 @@
       }
     }
   },
-  "autoDownloadTranscodedForegroundNote": "Transcoded qualities only download while Moonfin is open. Original quality also downloads in the background.",
+  "autoDownloadTranscodedForegroundNote": "Transcoded qualities only download while BunoFlix is open. Original quality also downloads in the background.",
   "@autoDownloadTranscodedForegroundNote": {
     "description": "Shown under transcoded options when choosing the quality of an auto-download subscription"
   },
@@ -15762,7 +16165,7 @@
   "@autoDownloadTranscodedRunningNote": {
     "description": "Shown under a running transcoded download that a subscription queued"
   },
-  "autoDownloadForegroundOnly": "Downloads only while Moonfin is open",
+  "autoDownloadForegroundOnly": "Downloads only while BunoFlix is open",
   "@autoDownloadForegroundOnly": {
     "description": "Short note next to a followed series in a transcoded quality"
   },
@@ -15796,7 +16199,7 @@
   "@smartDownloadsEnable": {
     "description": "Switch that swaps a watched downloaded episode for the next episodes of the series"
   },
-  "smartDownloadsEnableDescription": "When you finish an episode on any device, Moonfin downloads the next ones. Episodes it downloads are deleted once watched.",
+  "smartDownloadsEnableDescription": "When you finish an episode on any device, BunoFlix downloads the next ones. Episodes it downloads are deleted once watched.",
   "@smartDownloadsEnableDescription": {
     "description": "Explains the smart downloads switch, including that watched episodes are deleted"
   },
@@ -15902,15 +16305,15 @@
   "@autoDownloadBackgroundRefresh": {
     "description": "Setting that lets the system wake the app to check for new episodes"
   },
-  "autoDownloadBackgroundRefreshSubtitle": "Allow the system to check for new episodes periodically while Moonfin is closed",
+  "autoDownloadBackgroundRefreshSubtitle": "Allow the system to check for new episodes periodically while BunoFlix is closed",
   "@autoDownloadBackgroundRefreshSubtitle": {
     "description": "Explains the background refresh setting"
   },
-  "autoDownloadBackgroundRefreshDenied": "Background App Refresh is disabled for Moonfin. Enable it in iOS Settings.",
+  "autoDownloadBackgroundRefreshDenied": "Background App Refresh is disabled for BunoFlix. Enable it in iOS Settings.",
   "@autoDownloadBackgroundRefreshDenied": {
     "description": "Shown when iOS forbids background refresh for the app"
   },
-  "autoDownloadBackgroundRestrictedAndroid": "Background usage is restricted for Moonfin in Android Settings.",
+  "autoDownloadBackgroundRestrictedAndroid": "Background usage is restricted for BunoFlix in Android Settings.",
   "@autoDownloadBackgroundRestrictedAndroid": {
     "description": "Shown when Android restricts the app from running in the background"
   },
@@ -16194,9 +16597,9 @@
   },
   "topShelf": "Top Shelf",
   "@topShelf": {
-    "description": "Apple TV settings label for what the tvOS home screen shows above the Moonfin icon. Top Shelf is Apple's name for that area"
+    "description": "Apple TV settings label for what the tvOS home screen shows above the BunoFlix icon. Top Shelf is Apple's name for that area"
   },
-  "topShelfDescription": "What the Apple TV home screen shows above the Moonfin icon when it is selected. This setting stays on this device.",
+  "topShelfDescription": "What the Apple TV home screen shows above the BunoFlix icon when it is selected. This setting stays on this device.",
   "@topShelfDescription": {
     "description": "Apple TV settings subtitle for the Top Shelf option"
   },
@@ -16204,9 +16607,9 @@
   "@topShelfLatestMedia": {
     "description": "Top Shelf option that shows a carousel of the newest items from the home screen's Latest rows"
   },
-  "topShelfAppBanner": "Moonfin banner",
+  "topShelfAppBanner": "BunoFlix banner",
   "@topShelfAppBanner": {
-    "description": "Top Shelf option that shows only the static Moonfin logo banner, nothing from the library"
+    "description": "Top Shelf option that shows only the static BunoFlix logo banner, nothing from the library"
   },
   "keepVideoClearOfDynamicIsland": "Keep Video Clear of the Dynamic Island",
   "@keepVideoClearOfDynamicIsland": {
@@ -16518,10 +16921,6 @@
   "siloPasswordChangeFailed": "Couldn't change the password. Try again.",
   "@siloPasswordChangeFailed": {
     "description": "Error in the Silo change-password dialog when the request failed (network or server error)"
-  },
-  "siloPasswordChangeUnavailable": "This account has a temporary password, and this server doesn't allow changing it here. Change it in Silo's web app, then sign in again.",
-  "@siloPasswordChangeUnavailable": {
-    "description": "Sign-in error for a Silo account with a temporary password when the server has password changes switched off"
   },
   "siloPasswordChangedSignInAgain": "Your password was changed. Sign in with the new password.",
   "@siloPasswordChangedSignInAgain": {
@@ -17112,7 +17511,7 @@
   },
   "settingsApplePlayerUiStandard": "Standard",
   "@settingsApplePlayerUiStandard": {
-    "description": "Option for the regular Moonfin video player on iPhone and iPad"
+    "description": "Option for the regular BunoFlix video player on iPhone and iPad"
   },
   "settingsApplePlayerUiNative": "Native Apple style",
   "@settingsApplePlayerUiNative": {
@@ -17212,7 +17611,7 @@
   },
   "recordPromptSearchLater": "Also record a future showing automatically once one is found, to get a complete recording?",
   "@recordPromptSearchLater": {
-    "description": "Record prompt question when no future showing is known yet and Moonfin will look for one"
+    "description": "Record prompt question when no future showing is known yet and BunoFlix will look for one"
   },
   "recordPromptNow": "Now",
   "@recordPromptNow": {
@@ -17274,7 +17673,7 @@
   },
   "recordNowAndLater": "Record Now and Future Showing",
   "@recordNowAndLater": {
-    "description": "Record prompt choice when no future showing is known yet: record now and let Moonfin find a future showing"
+    "description": "Record prompt choice when no future showing is known yet: record now and let BunoFlix find a future showing"
   },
   "recordOnlyLater": "Record {when} Only",
   "@recordOnlyLater": {
@@ -17287,7 +17686,7 @@
   },
   "recordLaterShowingOnly": "Record Future Showing Only",
   "@recordLaterShowingOnly": {
-    "description": "Record prompt choice when no future showing is known yet: skip the airing now and let Moonfin record a future showing"
+    "description": "Record prompt choice when no future showing is known yet: skip the airing now and let BunoFlix record a future showing"
   },
   "laterShowingOnlyRequested": "The future showing will be recorded.",
   "@laterShowingOnlyRequested": {
@@ -17363,37 +17762,9 @@
   "@siloApproveSignInNoRequest": {
     "description": "Shown when Silo has no pending sign-in for the typed code (unknown, expired, already used or declined)"
   },
-  "siloNativeOfferTitle": "Connect to Silo directly?",
-  "@siloNativeOfferTitle": {
-    "description": "Title of the dialog shown when the address being added is Silo's Jellyfin-compatible service and Silo's own API answers on another port of the same host"
-  },
-  "siloNativeOfferMessage": "This address is the Jellyfin-compatible service of {serverName}. Moonfin can connect to Silo directly at {address}, with Silo's own features.",
-  "@siloNativeOfferMessage": {
-    "description": "Body of the dialog offering to add a Silo server natively instead of through its Jellyfin-compatible service",
-    "placeholders": {
-      "serverName": {
-        "type": "String"
-      },
-      "address": {
-        "type": "String"
-      }
-    }
-  },
-  "siloNativeOfferUse": "Use Silo",
-  "@siloNativeOfferUse": {
-    "description": "Button: add the Silo server through its native API"
-  },
   "siloNativeOfferKeep": "Keep Jellyfin",
   "@siloNativeOfferKeep": {
     "description": "Button: add the address as a Jellyfin server, as entered"
-  },
-  "siloAppUpdateRequired": "This Silo server needs a newer version of Moonfin. Update Moonfin to use it.",
-  "@siloAppUpdateRequired": {
-    "description": "Shown when a Silo server no longer speaks the API this version of Moonfin uses (its API is newer)"
-  },
-  "siloServerUpdateRequired": "This Silo server is too old for this version of Moonfin. Update Silo to use it.",
-  "@siloServerUpdateRequired": {
-    "description": "Shown when a Silo server's API is older than the one this version of Moonfin uses"
   },
   "siloTooManyAttempts": "Too many attempts. Try again later.",
   "@siloTooManyAttempts": {
@@ -17438,22 +17809,6 @@
         "type": "int"
       }
     }
-  },
-  "siloPlaybackUnavailable": "Playback isn't available on this Silo server.",
-  "@siloPlaybackUnavailable": {
-    "description": "Player message: the Silo server has playback switched off for this account"
-  },
-  "siloPlaybackUpdateRequired": "This Silo server needs a newer version of Moonfin to play.",
-  "@siloPlaybackUpdateRequired": {
-    "description": "Player message: the Silo server no longer speaks the playback protocol this version of Moonfin uses"
-  },
-  "siloPlaybackEndedOnServer": "Playback was ended on the Silo server.",
-  "@siloPlaybackEndedOnServer": {
-    "description": "Player message: an administrator ended this playback session on the Silo server"
-  },
-  "siloPlaybackStoppedOnServer": "Playback was stopped on the Silo server.",
-  "@siloPlaybackStoppedOnServer": {
-    "description": "Player message above the administrator's reason: an administrator stopped this playback on the Silo server"
   },
   "siloPinTitle": "PIN for {name}",
   "@siloPinTitle": {
@@ -17565,7 +17920,7 @@
   "@rommLinked": {
     "description": "Shown when the user's RomM account is linked and the server sent no user name"
   },
-  "rommUnlinkNote": "Unlinking stops Moonfin from using your RomM key. The key stays in RomM until you remove it from your API tokens there.",
+  "rommUnlinkNote": "Unlinking stops BunoFlix from using your RomM key. The key stays in RomM until you remove it from your API tokens there.",
   "@rommUnlinkNote": {
     "description": "Explains what Unlink does on the RomM account screen"
   },
@@ -17581,7 +17936,7 @@
   "@rommLinkDenied": {
     "description": "Error when the user declined the RomM link request"
   },
-  "rommUnreachable": "Moonfin couldn't reach RomM. Try again in a moment.",
+  "rommUnreachable": "BunoFlix couldn't reach RomM. Try again in a moment.",
   "@rommUnreachable": {
     "description": "Error when the server couldn't reach RomM while linking"
   },
@@ -17614,7 +17969,7 @@
   "@readOnTmdb": {
     "description": "Button in an opened review that opens the review on the TMDB website"
   },
-  "addServerButtonSubtitle": "By address, or with a Plex or Emby Connect account",
+  "addServerButtonSubtitle": "Connect by server address",
   "@addServerButtonSubtitle": {
     "description": "Second line of the Add Server button on the server screen"
   },
@@ -17622,19 +17977,15 @@
   "@addServerChooseHow": {
     "description": "Subtitle of the first step of the Add Server dialog"
   },
-  "addServerAddressChoice": "Jellyfin, Emby or Silo on your network or online",
+  "addServerAddressChoice": "Jellyfin on your network or online",
   "@addServerAddressChoice": {
     "description": "Add Server dialog: what the Server Address option is for"
-  },
-  "addServerPlexChoice": "Use your Plex account to find its servers",
-  "@addServerPlexChoice": {
-    "description": "Add Server dialog: what the Sign in with Plex option does"
   },
   "addServerAddressHelp": "The same address you'd open in a browser, including the port.",
   "@addServerAddressHelp": {
     "description": "Add Server dialog: help under the Connect to Server title"
   },
-  "addServerDetectNote": "Works with Jellyfin, Emby and Silo. A Plex address opens the Plex sign-in.",
+  "addServerDetectNote": "Enter the address of your Jellyfin server.",
   "@addServerDetectNote": {
     "description": "Add Server dialog: note under the address field"
   },
@@ -18110,7 +18461,7 @@
   "@calendarProblemAdminsOnly": {
     "description": "Calendar message when the server admin keeps the calendar to admins"
   },
-  "calendarProblemNeedsSeerr": "An admin needs to sign in to Seerr in Moonfin before the calendar can load.",
+  "calendarProblemNeedsSeerr": "An admin needs to sign in to Seerr in BunoFlix before the calendar can load.",
   "@calendarProblemNeedsSeerr": {
     "description": "Calendar message when the server can't reach Sonarr and Radarr yet"
   },
@@ -18746,13 +19097,13 @@
   "@remoteMediaNotificationSubtitle": {
     "description": "Subtitle for the remote playback notification toggle in General settings on Android mobile"
   },
-  "remoteActivityWatching": "Watching on Moonfin",
+  "remoteActivityWatching": "Watching on BunoFlix",
   "@remoteActivityWatching": {
-    "description": "Line in the Android media notification that mirrors a video another device on the same account is playing. Moonfin is the app name"
+    "description": "Line in the Android media notification that mirrors a video another device on the same account is playing. BunoFlix is the app name"
   },
-  "remoteActivityListening": "Listening on Moonfin",
+  "remoteActivityListening": "Listening on BunoFlix",
   "@remoteActivityListening": {
-    "description": "Line in the Android media notification that mirrors music or an audiobook another device on the same account is playing. Moonfin is the app name"
+    "description": "Line in the Android media notification that mirrors music or an audiobook another device on the same account is playing. BunoFlix is the app name"
   },
   "clickpadSeeking": "Allow Clickpad Seeking",
   "@clickpadSeeking": {
@@ -19893,6 +20244,6 @@
   },
   "subtitleSyncStillRunning": "The server is still syncing. The new timing shows the next time the subtitles load.",
   "@subtitleSyncStillRunning": {
-    "description": "Silo subtitle sync: Moonfin stopped following a job that was still running"
+    "description": "Silo subtitle sync: BunoFlix stopped following a job that was still running"
   }
 }

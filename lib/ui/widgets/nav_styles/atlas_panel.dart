@@ -683,7 +683,7 @@ class _AtlasPanelState extends State<AtlasPanel> {
                 fontSize: 15 * s,
                 fontWeight: focused ? FontWeight.w600 : FontWeight.w500,
                 color: focused
-                    ? const Color(0xFF101010)
+                    ? const Color(0xFF000000)
                     : Colors.white.withValues(alpha: 0.82),
               ),
             ),
@@ -692,7 +692,7 @@ class _AtlasPanelState extends State<AtlasPanel> {
             Icon(
               Icons.chevron_right_rounded,
               size: 18 * s,
-              color: const Color(0xFF101010),
+              color: const Color(0xFF000000),
             ),
         ],
       ),
@@ -722,7 +722,7 @@ class _AtlasPanelState extends State<AtlasPanel> {
                 fontSize: 13.5,
                 fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
                 color: primary || focused
-                    ? const Color(0xFF101010)
+                    ? const Color(0xFF000000)
                     : Colors.white.withValues(alpha: 0.85),
               ),
             ),
@@ -732,7 +732,7 @@ class _AtlasPanelState extends State<AtlasPanel> {
                 child: Icon(
                   Icons.chevron_right_rounded,
                   size: 16,
-                  color: Color(0xFF101010),
+                  color: Color(0xFF000000),
                 ),
               ),
           ],

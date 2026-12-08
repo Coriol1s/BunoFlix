@@ -387,7 +387,7 @@ enum AppTheme {
   darkGreen(0xFF006400),
   slate(0xFF708090),
   indigo(0xFF4B0082),
-  moonfinCyan(0xFF00A4DC),
+  moonfinCyan(0xFF2D6BFF),
   neonPulseMagenta(0xFFFF2E92),
   eightBitGold(0xFFFFCD75);
 

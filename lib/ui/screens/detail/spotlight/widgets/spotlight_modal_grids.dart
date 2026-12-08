@@ -619,7 +619,7 @@ class SpotlightStudiosGridSection extends StatelessWidget {
                         fit: BoxFit.contain,
                         imageBuilder: (context, imageProvider) => Container(
                           color: entries[i].logoUrl!.contains('duotone,ffffff')
-                              ? const Color(0xFF1A1A1A)
+                              ? const Color(0xFF0A0D16)
                               : Colors.white,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,

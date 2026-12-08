@@ -10,7 +10,7 @@ class AppLocalizationsLt extends AppLocalizations {
   AppLocalizationsLt([String locale = 'lt']) : super(locale);
 
   @override
-  String get appTitle => 'Moonfin';
+  String get appTitle => 'BunoFlix';
 
   @override
   String get animeMarkerFiller => 'Filler';
@@ -211,7 +211,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String appVersionFooter(String version) {
-    return 'Moonfin versija $version';
+    return 'BunoFlix versija $version';
   }
 
   @override
@@ -263,7 +263,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get secureStorageUnavailableMessage =>
-      'Moonfin negalėjo pasiekti jūsų sistemos raktų pakabuko. Prisijungimas gali būti tęsiamas, tačiau saugi žetonų saugykla gali būti nepasiekiama, kol nebus atrakintas raktų pakabukas.';
+      'BunoFlix negalėjo pasiekti jūsų sistemos raktų pakabuko. Prisijungimas gali būti tęsiamas, tačiau saugi žetonų saugykla gali būti nepasiekiama, kol nebus atrakintas raktų pakabukas.';
 
   @override
   String get ok => 'OK';
@@ -564,10 +564,10 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get recommendationSystemSubtitle =>
-      'Naudokite „Moonfin rekomenduoja“ vietinės bibliotekos algoritmą, „Serverio rekomendacijas“ iš savo medijos serverio arba internetinius TMDb panašumo rodiklius. Pastaba: internetinėms rekomendacijoms reikalinga Seerr integracija.';
+      'Naudokite „BunoFlix rekomenduoja“ vietinės bibliotekos algoritmą, „Serverio rekomendacijas“ iš savo medijos serverio arba internetinius TMDb panašumo rodiklius. Pastaba: internetinėms rekomendacijoms reikalinga Seerr integracija.';
 
   @override
-  String get recommendationSystemMoonfin => 'Moonfin rekomenduoja';
+  String get recommendationSystemMoonfin => 'BunoFlix rekomenduoja';
 
   @override
   String get recommendationSystemJellyfin => 'Serveris rekomenduoja';
@@ -584,7 +584,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get recommendationsApplyParentalRatingCapSubtitle =>
-      'Riboti Moonfin Recommends pasiūlymus pagal pasirinktos medijos amžiaus cenzą';
+      'Riboti BunoFlix Recommends pasiūlymus pagal pasirinktos medijos amžiaus cenzą';
 
   @override
   String get interfaceStyle => 'Sąsajos stilius';
@@ -607,7 +607,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get interfaceLayoutSubtitle =>
-      'Override the detected layout when this device is read wrong. Restart Moonfin for changes to take effect.';
+      'Override the detected layout when this device is read wrong. Restart BunoFlix for changes to take effect.';
 
   @override
   String get interfaceLayoutAutomatic => 'Automatinis';
@@ -692,14 +692,14 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get customThemeSubtitle =>
-      'Individualios temos keičia vaizdinius elementus visoje Moonfin programoje. Pasirinkite vieną iš šių parinkčių pagal savo stilių.';
+      'Individualios temos keičia vaizdinius elementus visoje BunoFlix programoje. Pasirinkite vieną iš šių parinkčių pagal savo stilių.';
 
   @override
   String get keyboardStyle => 'Keyboard Style';
 
   @override
   String get keyboardStyleDescription =>
-      'Native uses your TV\'s own keyboard. Classic is the original Moonfin keyboard. Glass is a frosted panel with larger keys. Docked fills the bottom of the screen and shows what you type above the keys.';
+      'Native uses your TV\'s own keyboard. Classic is the original BunoFlix keyboard. Glass is a frosted panel with larger keys. Docked fills the bottom of the screen and shows what you type above the keys.';
 
   @override
   String get keyboardStyleNative => 'Sistemos';
@@ -733,10 +733,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'Let a connected game controller move focus and select items';
 
   @override
-  String get themeMoonfin => 'Moonfin';
+  String get themeMoonfin => 'BunoFlix';
 
   @override
-  String get themeMoonfinSubtitle => 'Originalus švarus Moonfin numatytasis.';
+  String get themeMoonfinSubtitle => 'Originalus švarus BunoFlix numatytasis.';
 
   @override
   String get themeNeonPulse => 'Neoninis pulsas';
@@ -760,10 +760,6 @@ class AppLocalizationsLt extends AppLocalizations {
       'Retro pikselių meno stilius su stambia palete, blokiniais rėmeliais, ryškiais šešėliais ir pikselių šriftu';
 
   @override
-  String get embyConnectSignInSubtitle =>
-      'Prisijunkite naudodami savo Emby Connect paskyrą';
-
-  @override
   String get emailOrUsername => 'El. paštas arba naudotojo vardas';
 
   @override
@@ -771,26 +767,6 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get tryAgain => 'Bandyk dar kartą';
-
-  @override
-  String get noLinkedServers =>
-      'Nėra serverių, susietų su šia Emby Connect paskyra';
-
-  @override
-  String get invalidEmbyConnectCredentials =>
-      'Neteisingi Emby Connect prisijungimo duomenys';
-
-  @override
-  String get invalidEmbyConnectLogin =>
-      'Neteisingas Emby Connect naudotojo vardas arba slaptažodis';
-
-  @override
-  String get embyConnectExchangeNotSupported =>
-      'Serveris nepalaiko Emby Connect mainų';
-
-  @override
-  String get embyConnectNetworkError =>
-      'Tinklo klaida susisiekiant su Emby Connect arba pasirinktu serveriu';
 
   @override
   String get signInWithPlex => 'Prisijungti su Plex';
@@ -812,9 +788,6 @@ class AppLocalizationsLt extends AppLocalizations {
   String get plexVerificationCode => 'Verification code';
 
   @override
-  String get plexNoServers => 'No Plex servers found on this account';
-
-  @override
   String get loadingLinkedServers => 'Įkeliami susieti serveriai...';
 
   @override
@@ -833,7 +806,7 @@ class AppLocalizationsLt extends AppLocalizations {
   }
 
   @override
-  String get exitApp => 'Išeiti iš Moonfin?';
+  String get exitApp => 'Išeiti iš BunoFlix?';
 
   @override
   String get exitAppConfirmation => 'Ar tikrai norite išeiti?';
@@ -2042,7 +2015,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get shuffleAllMusic => 'Maišyti visą muziką';
 
   @override
-  String get carSignInPrompt => 'Prisijunkite prie Moonfin telefone';
+  String get carSignInPrompt => 'Prisijunkite prie BunoFlix telefone';
 
   @override
   String get carServerUnreachable => 'Nepavyksta pasiekti serverio';
@@ -2363,7 +2336,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get shortcutToggleFullscreen => 'Fullscreen on or off';
 
   @override
-  String get shortcutQuit => 'Quit Moonfin';
+  String get shortcutQuit => 'Quit BunoFlix';
 
   @override
   String get shortcutPlayPause => 'Play or pause';
@@ -2536,7 +2509,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get bookReadingUnavailableMessage =>
-      'Open it in Moonfin on a phone, tablet or computer to read it. Audiobooks still play here.';
+      'Open it in BunoFlix on a phone, tablet or computer to read it. Audiobooks still play here.';
 
   @override
   String formatCannotRenderInApp(String extension) {
@@ -3394,7 +3367,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get loadingAnimationDescription =>
-      'Individualizuokite įkėlimo animacijas, naudojamas visoje Moonfin programoje';
+      'Individualizuokite įkėlimo animacijas, naudojamas visoje BunoFlix programoje';
 
   @override
   String get loadingAnimationConfiguration => 'Loading Animation Configuration';
@@ -3403,7 +3376,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get loadingAnimationImage => 'Image';
 
   @override
-  String get loadingAnimationImageMoonfinLogo => 'Moonfin Logo';
+  String get loadingAnimationImageMoonfinLogo => 'BunoFlix Logo';
 
   @override
   String get loadingAnimationImageSpinner => 'Spinner';
@@ -3415,7 +3388,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get loadingAnimationImageMoonPhases => 'Moon Phases';
 
   @override
-  String get loadingAnimationImageMoonfinPhases => 'Moonfin Phases';
+  String get loadingAnimationImageMoonfinPhases => 'BunoFlix Phases';
 
   @override
   String get loadingAnimationImageNeonfinPhases => 'Neonfin Phases';
@@ -4589,7 +4562,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get notSetMpvConf =>
-      'Nenustatyta. „Moonfin“ išbandys numatytąjį mpv.conf failą programų / duomenų aplankuose.';
+      'Nenustatyta. „BunoFlix“ išbandys numatytąjį mpv.conf failą programų / duomenų aplankuose.';
 
   @override
   String get selectMpvConf => 'Pasirinkite mpv.conf';
@@ -4891,14 +4864,14 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get downloadLocationLimitedByAndroid =>
-      'Android only lets Moonfin write to the folders it owns, and this device has no removable storage. Turn on Save to Downloads folder above to keep downloads somewhere other apps can reach.';
+      'Android only lets BunoFlix write to the folders it owns, and this device has no removable storage. Turn on Save to Downloads folder above to keep downloads somewhere other apps can reach.';
 
   @override
   String get saveToDownloadsFolder => 'Išsaugoti atsisiuntimų aplanke';
 
   @override
   String get downloadsVisibleToOtherApps =>
-      'Atsisiuntimai / Moonfin – matoma kitoms programoms';
+      'Atsisiuntimai / BunoFlix – matoma kitoms programoms';
 
   @override
   String get dangerZone => 'Pavojaus zona';
@@ -5211,14 +5184,14 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get groupItemsIntoCollectionsDialogMessage =>
-      'Norėdami naudoti šį nustatymą, įsitikinkite, kad Jellyfin ar Emby serverio bibliotekos rodymo nustatymuose įjungti bibliotekos nustatymai Grupuoti filmus į kolekcijas ir (arba) Grupuoti serialus į kolekcijas.';
+      'To use this setting, please ensure the \"Group movies into collections\" and/or \"Group shows into collections\" Library settings are enabled under your library\'s Display settings on your Jellyfin server.';
 
   @override
   String get libraryVisibility => 'Bibliotekos matomumas';
 
   @override
   String get libraryVisibilityDescription =>
-      'Perjungti pagrindinio puslapio matomumą pagal biblioteką. Iš naujo paleiskite „Moonfin“, kad pakeitimai įsigaliotų.';
+      'Perjungti pagrindinio puslapio matomumą pagal biblioteką. Iš naujo paleiskite „BunoFlix“, kad pakeitimai įsigaliotų.';
 
   @override
   String get showInNavigation => 'Rodyti navigacijoje';
@@ -5288,7 +5261,7 @@ class AppLocalizationsLt extends AppLocalizations {
       'Show the top half of the first row along the bottom of the media bar';
 
   @override
-  String get mediaBarModeMoonfin => 'Moonfin';
+  String get mediaBarModeMoonfin => 'BunoFlix';
 
   @override
   String get mediaBarModeMakd => 'MakD';
@@ -5712,11 +5685,11 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get sleepAfterIdleDescriptionAndroid =>
-      'Close Moonfin after this long without a button press so your TV\'s own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point.';
+      'Close BunoFlix after this long without a button press so your TV\'s own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point.';
 
   @override
   String get sleepAfterIdleDescriptionAppleTv =>
-      'After this long without a button press, hand the screen back to your Apple TV\'s own screensaver and sleep setting. Moonfin stays open, so you pick up right where you left off.';
+      'After this long without a button press, hand the screen back to your Apple TV\'s own screensaver and sleep setting. BunoFlix stays open, so you pick up right where you left off.';
 
   @override
   String get maxAgeRating => 'Maksimalus amžiaus įvertinimas';
@@ -5761,7 +5734,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get screensaverBackdropBlack => 'Juoda';
 
   @override
-  String get screensaverBackdropMoonfin => 'Moonfin';
+  String get screensaverBackdropMoonfin => 'BunoFlix';
 
   @override
   String get screensaverBackdropCalm => 'Calm';
@@ -5776,7 +5749,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get screensaverAdditionalComponent => 'Papildomas komponentas';
 
   @override
-  String get screensaverComponentMoonfinLogo => 'Moonfin Logo';
+  String get screensaverComponentMoonfinLogo => 'BunoFlix Logo';
 
   @override
   String get screensaverComponentRunner => 'Runner';
@@ -6370,7 +6343,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get cancelRequest4k => 'Cancel 4K Request';
 
   @override
-  String get playInMoonfin => 'Leisti per Moonfin';
+  String get playInMoonfin => 'Leisti per BunoFlix';
 
   @override
   String get requestedByLabel => 'Requested by';
@@ -6437,7 +6410,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get itemNotFoundInLibrary =>
-      'Elementas nerastas jūsų Moonfin bibliotekoje';
+      'Elementas nerastas jūsų BunoFlix bibliotekoje';
 
   @override
   String get errorSearchingLibrary => 'Klaida ieškant bibliotekoje';
@@ -6673,10 +6646,6 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get issueReportPrivate =>
       'Only you and the admins can see your report.';
-
-  @override
-  String get issueReportSharedWithTracker =>
-      'Only you and the admins can see your report in Silo. It\'s also sent, with your name, to the issue tracker the admins use.';
 
   @override
   String get issueReported => 'Issue reported';
@@ -7036,10 +7005,6 @@ class AppLocalizationsLt extends AppLocalizations {
       'Live TV needs Emby Premiere. Without it the server doesn\'t import channels or record anything.';
 
   @override
-  String get adminPremiereNoteBackups =>
-      'Backup & Restore needs Emby Premiere once its trial ends.';
-
-  @override
   String get adminGeneralRunAtStartup => 'Run the server at startup';
 
   @override
@@ -7095,10 +7060,6 @@ class AppLocalizationsLt extends AppLocalizations {
       'Needs Emby Premiere after a 14-day free trial';
 
   @override
-  String get adminEmbyBackupsHelp =>
-      'Emby backs up through its Backup & Restore plugin.';
-
-  @override
   String get adminEmbyBackupsNoPlugin =>
       'The Backup & Restore plugin isn\'t installed. Install it from the plugin catalog to back up this server.';
 
@@ -7110,11 +7071,6 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get adminEmbyLightBackups => 'Database backups';
-
-  @override
-  String adminEmbyBackupServerVersion(String version) {
-    return 'Emby $version';
-  }
 
   @override
   String adminEmbyRestoreConfirm(String name) {
@@ -7521,10 +7477,6 @@ class AppLocalizationsLt extends AppLocalizations {
   String get adminDlnaPlayTo => 'Enable DLNA Play To';
 
   @override
-  String get adminDlnaPlayToHelp =>
-      'Emby can find devices on your network and control them remotely.';
-
-  @override
   String get adminDlnaServer => 'Enable the DLNA server';
 
   @override
@@ -7604,32 +7556,13 @@ class AppLocalizationsLt extends AppLocalizations {
   String get adminPremiereNewKey => 'New key';
 
   @override
-  String get adminPremiereNewKeyHint =>
-      'Paste the key from your Emby Premiere email.';
-
-  @override
   String get adminPremiereSaveKey => 'Save key';
 
   @override
   String get adminPremiereRemoveKey => 'Remove key';
 
   @override
-  String get adminPremiereKeyRejected =>
-      'Emby saved the key but didn\'t accept it.';
-
-  @override
   String get adminPremiereLoadFailed => 'Couldn\'t load the Premiere status';
-
-  @override
-  String get embyPremiereRequiredTitle => 'Emby Premiere required';
-
-  @override
-  String get embyPremiereRequiredBody =>
-      'This needs an active Emby Premiere subscription on the server.';
-
-  @override
-  String get embyPremiereRequiredSaveBody =>
-      'This needs an active Emby Premiere subscription. Emby keeps the setting but won\'t use it until Premiere is active.';
 
   @override
   String get embyPremiereLearnMore => 'Learn more';
@@ -8533,7 +8466,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get adminServerRebootMessage =>
-      'Serveris perkraunamas, paleiskite Moonfin iš naujo';
+      'Serveris perkraunamas, paleiskite BunoFlix iš naujo';
 
   @override
   String get adminActiveSessions => 'Aktyvios sesijos';
@@ -12355,7 +12288,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get settingsLibraryVisibilitySubtitle =>
-      'Perjungti pagrindinio puslapio matomumą pagal biblioteką. Iš naujo paleiskite „Moonfin“, kad pakeitimai įsigaliotų.';
+      'Perjungti pagrindinio puslapio matomumą pagal biblioteką. Iš naujo paleiskite „BunoFlix“, kad pakeitimai įsigaliotų.';
 
   @override
   String get settingsMediaBarAndLocalPreviews =>
@@ -12478,7 +12411,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get settingsJoinTheDiscord => 'Prisijunkite prie Discord';
 
   @override
-  String get settingsSupportMoonfin => 'Palaikykite Moonfin';
+  String get settingsSupportMoonfin => 'Palaikykite BunoFlix';
 
   @override
   String get settingsSupportMoonfinSubtitle => 'Pavaišinkite kūrėją kava';
@@ -12498,14 +12431,14 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get settingsPrivacyPolicySubtitle =>
-      'Kaip Moonfin tvarko jūsų duomenis';
+      'Kaip BunoFlix tvarko jūsų duomenis';
 
   @override
   String get settingsCheckForUpdates => 'Patikrinti, ar nėra atnaujinimų';
 
   @override
   String get settingsCheckForUpdatesSubtitle =>
-      'Patikrinti naujausią Moonfin leidimą';
+      'Patikrinti naujausią BunoFlix leidimą';
 
   @override
   String get settingsBoth => 'Abu';
@@ -13027,7 +12960,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get themeEditorSubtitle =>
-      'Naršyklėje atidarykite Moonfin temų rengyklę';
+      'Naršyklėje atidarykite BunoFlix temų rengyklę';
 
   @override
   String get homeScreen => 'Pagrindinis ekranas';
@@ -13251,10 +13184,10 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get sinceYouWatchedSourceDescription =>
-      'Pasirinkite rekomendacijų šaltinį (Moonfin rekomenduoja – individualus vietinis algoritmas, Serverio rekomendacijos iš jūsų medijos serverio arba TMDb panašumo rodikliai). Pastaba: internetinėms rekomendacijoms reikalinga Seerr integracija.';
+      'Pasirinkite rekomendacijų šaltinį (BunoFlix rekomenduoja – individualus vietinis algoritmas, Serverio rekomendacijos iš jūsų medijos serverio arba TMDb panašumo rodikliai). Pastaba: internetinėms rekomendacijoms reikalinga Seerr integracija.';
 
   @override
-  String get sinceYouWatchedSourceLocal => 'Moonfin rekomenduoja';
+  String get sinceYouWatchedSourceLocal => 'BunoFlix rekomenduoja';
 
   @override
   String get sinceYouWatchedSourceServer => 'Serveris rekomenduoja';
@@ -13566,7 +13499,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get hdrToneMappingDescription =>
-      'Set this to your screen\'s peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Moonfin instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.';
+      'Set this to your screen\'s peak brightness, and HDR10 titles mastered brighter get tone mapped to it in BunoFlix instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.';
 
   @override
   String get binauralHeadphones => 'Binaural audio for headphones';
@@ -13614,7 +13547,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get cadenceTipSlowdownHint =>
-      'Arba Moonfin skiltyje Atkūrimas > Kokybė ir dekodavimas įjunkite „Sklandus 24 kadrų/s 60 Hz televizoriuje“.';
+      'Arba BunoFlix skiltyje Atkūrimas > Kokybė ir dekodavimas įjunkite „Sklandus 24 kadrų/s 60 Hz televizoriuje“.';
 
   @override
   String get useExternalPlayer => 'Visada naudoti išorinį leistuvą';
@@ -13698,7 +13631,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get webDiagnostics => 'Žiniatinklio diagnostika';
 
   @override
-  String get webDiagnosticsTitle => 'Moonfin žiniatinklio diagnostika';
+  String get webDiagnosticsTitle => 'BunoFlix žiniatinklio diagnostika';
 
   @override
   String get webDiagnosticsIntro =>
@@ -13714,11 +13647,11 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get webDiagnosticsMixedContentFailureBody =>
-      'Moonfin aptiko HTTPS puslapį, bandantį iškviesti HTTP serverio URL. Naršyklės blokuoja šią užklausą, kol ji pasiekia jūsų serverį.';
+      'BunoFlix aptiko HTTPS puslapį, bandantį iškviesti HTTP serverio URL. Naršyklės blokuoja šią užklausą, kol ji pasiekia jūsų serverį.';
 
   @override
   String get webDiagnosticsCorsFailureBody =>
-      'Moonfin aptiko naršyklės lygio užklausos gedimą, kurį dažniausiai sukelia trūkstamos CORS arba išankstinio patikrinimo antraštės medijos serveryje.';
+      'BunoFlix aptiko naršyklės lygio užklausos gedimą, kurį dažniausiai sukelia trūkstamos CORS arba išankstinio patikrinimo antraštės medijos serveryje.';
 
   @override
   String webDiagnosticsTargetUrl(String url) {
@@ -13768,7 +13701,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get webDiagnosticsMixedContentFix =>
-      'Pataisymas: aptarnaukite medijos serverį arba tarpinį serverį per HTTPS arba įkelkite Moonfin per HTTP tik patikimuose vietiniuose tinkluose.';
+      'Pataisymas: aptarnaukite medijos serverį arba tarpinį serverį per HTTPS arba įkelkite BunoFlix per HTTP tik patikimuose vietiniuose tinkluose.';
 
   @override
   String get webDiagnosticsNoMixedContentDetected =>
@@ -14089,7 +14022,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get watchPartyPasteHint =>
-      'Pasting an invite link here works too. On a phone, the link opens Moonfin straight into the party.';
+      'Pasting an invite link here works too. On a phone, the link opens BunoFlix straight into the party.';
 
   @override
   String watchPartyWatchingCount(int count) {
@@ -14146,7 +14079,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get watchPartyInviteHint =>
-      'Paste it in any chat. It opens a page on this server with an Open in Moonfin button.';
+      'Paste it in any chat. It opens a page on this server with an Open in BunoFlix button.';
 
   @override
   String get watchPartySendInvite => 'Send the invite';
@@ -15941,7 +15874,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get impellerRenderingSubtitle =>
-      'Impeller – modernus Flutter GPU atvaizdavimo variklis, užtikrinantis sklandesnes animacijas ir mažiau trūkčiojimų. Kai kuriuose TV priedėliuose ir senesniuose GPU jis gali sukelti trikdžius ar juodą vaizdą; tokiu atveju jį išjunkite. „Automatinis“ parenka geriausią numatytąjį variantą jūsų įrenginiui. Kad pakeitimai įsigaliotų, paleiskite Moonfin iš naujo.';
+      'Impeller – modernus Flutter GPU atvaizdavimo variklis, užtikrinantis sklandesnes animacijas ir mažiau trūkčiojimų. Kai kuriuose TV priedėliuose ir senesniuose GPU jis gali sukelti trikdžius ar juodą vaizdą; tokiu atveju jį išjunkite. „Automatinis“ parenka geriausią numatytąjį variantą jūsų įrenginiui. Kad pakeitimai įsigaliotų, paleiskite BunoFlix iš naujo.';
 
   @override
   String get impellerAuto => 'Automatinis';
@@ -15957,7 +15890,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get impellerRestartMessage =>
-      'Kad būtų pakeistas atvaizdavimo variklis, Moonfin reikia paleisti iš naujo. Uždarykite programą dabar ir vėl ją atidarykite.';
+      'Kad būtų pakeistas atvaizdavimo variklis, BunoFlix reikia paleisti iš naujo. Uždarykite programą dabar ir vėl ją atidarykite.';
 
   @override
   String get impellerCloseNow => 'Uždaryti programą dabar';
@@ -16665,11 +16598,11 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get setupMoonbaseHint =>
-      'A free server plugin that unlocks more of Moonfin';
+      'A free server plugin that unlocks more of BunoFlix';
 
   @override
   String get setupMoonbaseIntro =>
-      'Moonbase is free and runs on your server. With it, Moonfin gets:';
+      'Moonbase is free and runs on your server. With it, BunoFlix gets:';
 
   @override
   String get setupMoonbaseAskAdmin =>
@@ -16819,7 +16752,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get autoDownloadTranscodedForegroundNote =>
-      'Transcoded qualities only download while Moonfin is open. Original quality also downloads in the background.';
+      'Transcoded qualities only download while BunoFlix is open. Original quality also downloads in the background.';
 
   @override
   String get autoDownloadTranscodedRunningNote =>
@@ -16827,7 +16760,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get autoDownloadForegroundOnly =>
-      'Downloads only while Moonfin is open';
+      'Downloads only while BunoFlix is open';
 
   @override
   String get autoDownloadQualityTitle => 'Auto-download quality';
@@ -16850,7 +16783,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get smartDownloadsEnableDescription =>
-      'Kai baigiate žiūrėti epizodą bet kuriame įrenginyje, Moonfin atsisiunčia kitus epizodus. Atsisiųsti epizodai ištrinami, kai juos peržiūrite.';
+      'Kai baigiate žiūrėti epizodą bet kuriame įrenginyje, BunoFlix atsisiunčia kitus epizodus. Atsisiųsti epizodai ištrinami, kai juos peržiūrite.';
 
   @override
   String get smartDownloadsKeepReady =>
@@ -16940,15 +16873,15 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get autoDownloadBackgroundRefreshSubtitle =>
-      'Leisti sistemai periodiškai tikrinti, ar yra naujų epizodų, kai Moonfin uždaryta';
+      'Leisti sistemai periodiškai tikrinti, ar yra naujų epizodų, kai BunoFlix uždaryta';
 
   @override
   String get autoDownloadBackgroundRefreshDenied =>
-      'Background App Refresh is disabled for Moonfin. Enable it in iOS Settings.';
+      'Background App Refresh is disabled for BunoFlix. Enable it in iOS Settings.';
 
   @override
   String get autoDownloadBackgroundRestrictedAndroid =>
-      'Background usage is restricted for Moonfin in Android Settings.';
+      'Background usage is restricted for BunoFlix in Android Settings.';
 
   @override
   String get autoDownloadCheckNow => 'Check Now';
@@ -17163,13 +17096,13 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get topShelfDescription =>
-      'What the Apple TV home screen shows above the Moonfin icon when it is selected. This setting stays on this device.';
+      'What the Apple TV home screen shows above the BunoFlix icon when it is selected. This setting stays on this device.';
 
   @override
   String get topShelfLatestMedia => 'Latest media';
 
   @override
-  String get topShelfAppBanner => 'Moonfin banner';
+  String get topShelfAppBanner => 'BunoFlix banner';
 
   @override
   String get keepVideoClearOfDynamicIsland =>
@@ -17437,10 +17370,6 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get siloPasswordChangeFailed =>
       'Couldn\'t change the password. Try again.';
-
-  @override
-  String get siloPasswordChangeUnavailable =>
-      'This account has a temporary password, and this server doesn\'t allow changing it here. Change it in Silo\'s web app, then sign in again.';
 
   @override
   String get siloPasswordChangedSignInAgain =>
@@ -18043,26 +17972,7 @@ class AppLocalizationsLt extends AppLocalizations {
       'No sign-in is waiting with that code. Check it, or get a new code on the other device.';
 
   @override
-  String get siloNativeOfferTitle => 'Connect to Silo directly?';
-
-  @override
-  String siloNativeOfferMessage(String serverName, String address) {
-    return 'This address is the Jellyfin-compatible service of $serverName. Moonfin can connect to Silo directly at $address, with Silo\'s own features.';
-  }
-
-  @override
-  String get siloNativeOfferUse => 'Use Silo';
-
-  @override
   String get siloNativeOfferKeep => 'Keep Jellyfin';
-
-  @override
-  String get siloAppUpdateRequired =>
-      'This Silo server needs a newer version of Moonfin. Update Moonfin to use it.';
-
-  @override
-  String get siloServerUpdateRequired =>
-      'This Silo server is too old for this version of Moonfin. Update Silo to use it.';
 
   @override
   String get siloTooManyAttempts => 'Too many attempts. Try again later.';
@@ -18104,22 +18014,6 @@ class AppLocalizationsLt extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get siloPlaybackUnavailable =>
-      'Playback isn\'t available on this Silo server.';
-
-  @override
-  String get siloPlaybackUpdateRequired =>
-      'This Silo server needs a newer version of Moonfin to play.';
-
-  @override
-  String get siloPlaybackEndedOnServer =>
-      'Playback was ended on the Silo server.';
-
-  @override
-  String get siloPlaybackStoppedOnServer =>
-      'Playback was stopped on the Silo server.';
 
   @override
   String siloPinTitle(String name) {
@@ -18205,7 +18099,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get rommUnlinkNote =>
-      'Unlinking stops Moonfin from using your RomM key. The key stays in RomM until you remove it from your API tokens there.';
+      'Unlinking stops BunoFlix from using your RomM key. The key stays in RomM until you remove it from your API tokens there.';
 
   @override
   String get rommUnlink => 'Unlink';
@@ -18219,7 +18113,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get rommUnreachable =>
-      'Moonfin couldn\'t reach RomM. Try again in a moment.';
+      'BunoFlix couldn\'t reach RomM. Try again in a moment.';
 
   @override
   String get rommNotAvailable => 'This server has no RomM library.';
@@ -18249,19 +18143,13 @@ class AppLocalizationsLt extends AppLocalizations {
   String get readOnTmdb => 'Read on TMDB';
 
   @override
-  String get addServerButtonSubtitle =>
-      'Pagal adresą arba naudojant Plex ar Emby Connect paskyrą';
+  String get addServerButtonSubtitle => 'Connect by server address';
 
   @override
   String get addServerChooseHow => 'Pasirinkite, kaip norite prisijungti.';
 
   @override
-  String get addServerAddressChoice =>
-      'Jellyfin, Emby ar Silo jūsų tinkle arba internete';
-
-  @override
-  String get addServerPlexChoice =>
-      'Raskite savo Plex serverius prisijungę prie paskyros';
+  String get addServerAddressChoice => 'Jellyfin on your network or online';
 
   @override
   String get addServerAddressHelp =>
@@ -18269,7 +18157,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get addServerDetectNote =>
-      'Veikia su Jellyfin, Emby ir Silo. Įvedus Plex adresą, atsidarys Plex prisijungimas.';
+      'Enter the address of your Jellyfin server.';
 
   @override
   String addServerChecking(String address) {
@@ -18625,7 +18513,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get calendarProblemNeedsSeerr =>
-      'An admin needs to sign in to Seerr in Moonfin before the calendar can load.';
+      'An admin needs to sign in to Seerr in BunoFlix before the calendar can load.';
 
   @override
   String get calendarProblemNotConfigured =>
@@ -19158,10 +19046,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'Show system media controls when watching on another device';
 
   @override
-  String get remoteActivityWatching => 'Watching on Moonfin';
+  String get remoteActivityWatching => 'Watching on BunoFlix';
 
   @override
-  String get remoteActivityListening => 'Listening on Moonfin';
+  String get remoteActivityListening => 'Listening on BunoFlix';
 
   @override
   String get clickpadSeeking => 'Leisti prasukimą spaudžiant jutiklinį skydelį';

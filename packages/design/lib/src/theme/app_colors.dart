@@ -5,12 +5,12 @@ class AppColors {
 
   // Semantic colors (backward compat)
   Color get primary => cyan500;
-  Color get primaryVariant => const Color(0xFF0086B3);
+  Color get primaryVariant => const Color(0xFF1A47C8);
   Color get secondary => const Color(0xFFAA5CC3);
   Color get background => black700;
   Color get surface => black500;
-  Color get surfaceVariant => const Color(0xFF252525);
-  Color get card => const Color(0xFF202020);
+  Color get surfaceVariant => const Color(0xFF111827);
+  Color get card => const Color(0xFF0E1320);
   Color get onPrimary => Colors.white;
   Color get onBackground => Colors.white;
   Color get onSurface => Colors.white;
@@ -23,9 +23,9 @@ class AppColors {
   // Black
   static const Color black = Color(0xFF000000);
   static const Color black400 = Color(0xFF282828);
-  static const Color black500 = Color(0xFF1A1A1A);
-  static const Color black600 = Color(0xFF141414);
-  static const Color black700 = Color(0xFF101010);
+  static const Color black500 = Color(0xFF0A0D16);
+  static const Color black600 = Color(0xFF05070D);
+  static const Color black700 = Color(0xFF000000);
   static const Color black800 = Color(0xFF0C0C0C);
   static const Color black900 = Color(0xFF080808);
 
@@ -64,7 +64,7 @@ class AppColors {
   static const Color cyan200 = Color(0xFF80DEEA);
   static const Color cyan300 = Color(0xFF4DD0E1);
   static const Color cyan400 = Color(0xFF26C6DA);
-  static const Color cyan500 = Color(0xFF00A4DC); // Jellyfin blue / accent
+  static const Color cyan500 = Color(0xFF2D6BFF); // Jellyfin blue / accent
   static const Color cyan600 = Color(0xFF00ACC1);
   static const Color cyan700 = Color(0xFF0097A7);
   static const Color cyan800 = Color(0xFF00838F);

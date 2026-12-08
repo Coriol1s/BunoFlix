@@ -70,8 +70,12 @@ class BunoRanker {
   }
 
   static Future<List<ImdbExternalListItem>> _trendingIndia() async {
-    final movies = _c.showMovies ? await _discover('movie') : <_Cand>[];
-    final shows = _c.showShows ? await _discover('tv') : <_Cand>[];
+    final both = await Future.wait([
+      _c.showMovies ? _discover('movie') : Future.value(<_Cand>[]),
+      _c.showShows ? _discover('tv') : Future.value(<_Cand>[]),
+    ]);
+    final movies = both[0];
+    final shows = both[1];
     final all = <_Cand>[];
     for (var i = 0; i < 40; i++) {
       if (i < movies.length) all.add(movies[i]);
@@ -186,15 +190,41 @@ class BunoRanker {
       if (_c.recSource != 1) 'recommendations',
       if (_c.recSource != 0) 'similar',
     ];
-    for (var s = 0; s < seeds.length; s++) {
+    // Fetched in parallel batches: one request per seed in a row was slow
+    // enough over a VPN for Home to give up on the row.
+    Future<List<(int, String, String, List<_Cand>)>> fetchSeed(int s) async {
       final (kind, id) = seeds[s];
-      final weight = (1.0 - s * _c.recencyDecay).clamp(0.05, 1.0);
-      for (final path in paths) {
-        try {
-          final r = await _dio.get('/$kind/$id/$path',
-              queryParameters: {'api_key': _key});
-          final parsed = _parse(r.data['results'] as List? ?? const [], kind)
-              .take(_c.perSeedCap);
+      final out = <(int, String, String, List<_Cand>)>[];
+      await Future.wait([
+        for (final path in paths)
+          () async {
+            try {
+              final r = await _dio.get('/$kind/$id/$path',
+                  queryParameters: {'api_key': _key});
+              out.add((
+                s,
+                kind,
+                path,
+                _parse(r.data['results'] as List? ?? const [], kind)
+                    .take(_c.perSeedCap)
+                    .toList(),
+              ));
+            } catch (e) {
+              debugPrint('[BunoRanker] seed $kind/$id failed: $e');
+            }
+          }(),
+      ]);
+      return out;
+    }
+
+    const batch = 8;
+    for (var start = 0; start < seeds.length; start += batch) {
+      final end = math.min(start + batch, seeds.length);
+      final results =
+          await Future.wait([for (var s = start; s < end; s++) fetchSeed(s)]);
+      for (final seedResults in results) {
+        for (final (s, kind, _, parsed) in seedResults) {
+          final weight = (1.0 - s * _c.recencyDecay).clamp(0.05, 1.0);
           for (final it in parsed) {
             final k = '$kind:${it.id}';
             if (played.contains(k) || !_passes(it)) continue;
@@ -202,8 +232,6 @@ class BunoRanker {
             agree[k] = (agree[k] ?? 0) + 1;
             byKey[k] = it;
           }
-        } catch (e) {
-          debugPrint('[BunoRanker] seed $kind/$id failed: $e');
         }
       }
     }

@@ -73,10 +73,10 @@ class StoragePathService {
     if (PlatformDetection.isAndroid) {
       final extDir = await getExternalStorageDirectory();
       final base = extDir ?? await getApplicationDocumentsDirectory();
-      dir = Directory('${base.path}/Moonfin');
+      dir = Directory('${base.path}/BunoFlix');
     } else if (PlatformDetection.isIOS) {
       final docs = await getApplicationDocumentsDirectory();
-      dir = Directory('${docs.path}/Moonfin');
+      dir = Directory('${docs.path}/BunoFlix');
     } else {
       final support = PlatformDetection.isAppleTV
           ? await getApplicationCacheDirectory()
@@ -141,7 +141,7 @@ class StoragePathService {
       // writes, so it isn't worth offering twice.
       for (final volume in volumes.skip(1)) {
         if (await volume.exists()) {
-          removable.add(Directory('${volume.path}/Moonfin'));
+          removable.add(Directory('${volume.path}/BunoFlix'));
         }
       }
       return removable;

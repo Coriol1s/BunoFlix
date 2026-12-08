@@ -229,8 +229,16 @@ class CustomExternalListsService {
     if (source == null || type == null) return [];
     if (source == BunoRanker.source) {
       await BunoConfig.i.load();
-      return BunoRanker.rows(type)
+      final fresh = await BunoRanker.rows(type)
           .timeout(const Duration(seconds: 40), onTimeout: () => const []);
+      if (fresh.isNotEmpty) {
+        try {
+          await saveCustomRowToCache(config, fresh);
+        } catch (_) {}
+        return fresh;
+      }
+      // TMDb slow or unreachable: show the last good copy instead of nothing.
+      return loadCustomRowFromCache(config);
     }
 
     final client = GetIt.instance.isRegistered<MediaServerClient>()

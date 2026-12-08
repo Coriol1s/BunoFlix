@@ -1148,15 +1148,15 @@ class DeviceProfileBuilder {
   static String _profileName() {
     if (PlatformDetection.isWeb) {
       return webRuntimeConfig.pluginMode
-          ? 'Moonfin for Web'
-          : 'Moonfin on Github';
+          ? 'BunoFlix for Web'
+          : 'BunoFlix on Github';
     }
-    if (PlatformDetection.isAndroid) return 'Moonfin for Android';
-    if (PlatformDetection.isIOS) return 'Moonfin iOS';
-    if (PlatformDetection.isMacOS) return 'Moonfin macOS';
-    if (PlatformDetection.isWindows) return 'Moonfin Windows';
-    if (PlatformDetection.isLinux) return 'Moonfin Linux';
-    return 'Moonfin';
+    if (PlatformDetection.isAndroid) return 'BunoFlix for Android';
+    if (PlatformDetection.isIOS) return 'BunoFlix iOS';
+    if (PlatformDetection.isMacOS) return 'BunoFlix macOS';
+    if (PlatformDetection.isWindows) return 'BunoFlix Windows';
+    if (PlatformDetection.isLinux) return 'BunoFlix Linux';
+    return 'BunoFlix';
   }
 
   static List<Map<String, dynamic>> _codecProfiles({

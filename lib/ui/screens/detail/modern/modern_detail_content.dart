@@ -2477,7 +2477,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                               imageBuilder: (context, imageProvider) {
                                 return Container(
                                   color: imageUrl.contains('duotone,ffffff')
-                                      ? const Color(0xFF1A1A1A)
+                                      ? const Color(0xFF0A0D16)
                                       : Colors.white,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
