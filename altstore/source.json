@@ -1,0 +1,11 @@
+{
+  "name": "BunoFlix",
+  "identifier": "com.coriol1s.bunoflix.source",
+  "subtitle": "A personal Jellyfin client",
+  "description": "BunoFlix is a personal Jellyfin client with its own recommendation rows. Built from source on GitHub.",
+  "iconURL": "https://raw.githubusercontent.com/Coriol1s/BunoFlix/main/assets/branding/icon-1024.png",
+  "website": "https://github.com/Coriol1s/BunoFlix",
+  "tintColor": "#C9A27A",
+  "apps": [],
+  "news": []
+}

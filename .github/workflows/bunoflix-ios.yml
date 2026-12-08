@@ -5,6 +5,9 @@ name: BunoFlix iOS (unsigned IPA)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 env:
   # Same Flutter version the upstream Moonfin-Core build.yml pins.
   FLUTTER_VERSION: '3.47.9'
@@ -60,3 +63,21 @@ jobs:
           name: bunoflix-ios-ipa
           path: BunoFlix_iOS_unsigned.ipa
           retention-days: 14
+
+      # Publish the IPA as a release and add it to the AltStore source, so the
+      # source URL always points at the newest build.
+      - name: Publish release and update AltStore source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BASE=$(grep '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
+          VERSION="$BASE.${{ github.run_number }}"
+          TAG="v$VERSION"
+          cp BunoFlix_iOS_unsigned.ipa BunoFlix.ipa
+          gh release create "$TAG" BunoFlix.ipa --title "BunoFlix $VERSION" --notes "Unsigned IPA for AltStore." --target "${{ github.sha }}"
+          python3 altstore/update_source.py "$VERSION" BunoFlix.ipa "https://github.com/${{ github.repository }}/releases/download/$TAG/BunoFlix.ipa"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add altstore/source.json
+          git commit -m "AltStore source: $VERSION"
+          git push origin HEAD:main
