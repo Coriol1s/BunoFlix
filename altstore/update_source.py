@@ -3,13 +3,14 @@
 import json, os, sys, datetime
 
 version, ipa, url = sys.argv[1:4]
+size_override = int(sys.argv[4]) if len(sys.argv) > 4 else None
 path = os.path.join(os.path.dirname(__file__), "source.json")
 src = json.load(open(path))
 raw = "https://raw.githubusercontent.com/Coriol1s/BunoFlix/main"
 entry = {
     "version": version,
     "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "size": os.path.getsize(ipa),
+    "size": size_override if size_override is not None else os.path.getsize(ipa),
     "downloadURL": url,
     "localizedDescription": "Built from the latest source on GitHub.",
     "minOSVersion": "15.0",

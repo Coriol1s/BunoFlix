@@ -80,9 +80,12 @@ jobs:
           TAG="v$VERSION"
           cp BunoFlix_iOS_unsigned.ipa BunoFlix.ipa
           gh release create "$TAG" BunoFlix.ipa --title "BunoFlix $VERSION" --notes "Unsigned IPA for AltStore." --target "${{ github.sha }}"
-          python3 altstore/update_source.py "$VERSION" BunoFlix.ipa "https://github.com/${{ github.repository }}/releases/download/$TAG/BunoFlix.ipa"
+          # The build leaves other files modified; start the source commit from a clean main.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git reset --hard
+          git pull origin main
+          python3 altstore/update_source.py "$VERSION" BunoFlix.ipa "https://github.com/${{ github.repository }}/releases/download/$TAG/BunoFlix.ipa"
           git add altstore/source.json
           git commit -m "AltStore source: $VERSION"
           git pull --rebase origin main
