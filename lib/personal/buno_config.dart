@@ -24,6 +24,8 @@ class BunoConfig {
   String traktRefresh = '';
   int traktExpiresAt = 0; // epoch seconds
   String traktUser = ''; // only for display
+  String autoUser = '';
+  String autoPass = '';
   String seerrUrl = '';
   String seerrApiKey = '';
   String seerrUserId = ''; // optional: act as this Seerr user id
@@ -107,6 +109,8 @@ class BunoConfig {
     tmdbKey = await s('tmdbKey');
     traktClientId = await s('traktClientId');
     traktClientSecret = await s('traktClientSecret');
+    autoUser = await s('autoUser');
+    autoPass = await s('autoPass');
     traktAccess = await s('traktAccess');
     traktRefresh = await s('traktRefresh');
     traktExpiresAt = int.tryParse(await s('traktExpiresAt')) ?? 0;
@@ -165,6 +169,8 @@ class BunoConfig {
     await w('tmdbKey', tmdbKey.trim());
     await w('traktClientId', traktClientId.trim());
     await w('traktClientSecret', traktClientSecret.trim());
+    await w('autoUser', autoUser.trim());
+    await w('autoPass', autoPass);
     await w('traktAccess', traktAccess);
     await w('traktRefresh', traktRefresh);
     await w('traktExpiresAt', traktExpiresAt == 0 ? '' : '$traktExpiresAt');

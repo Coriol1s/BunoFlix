@@ -10,6 +10,7 @@ import '../../../auth/repositories/server_repository.dart';
 import '../../../auth/repositories/session_repository.dart';
 import '../../../auth/store/authentication_preferences.dart';
 import '../../../auth/store/credential_store.dart';
+import '../../../personal/buno_autologin.dart';
 import '../../../data/services/connectivity_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../util/pin_code_util.dart';
@@ -138,9 +139,13 @@ class _StartupScreenState extends State<StartupScreen>
       pinEnabledForAutoLoginUser = pinUtil.isPinEnabled;
     }
 
-    final restored = (authPrefs.shouldAlwaysAuthenticate || pinEnabledForAutoLoginUser)
+    var restored = (authPrefs.shouldAlwaysAuthenticate || pinEnabledForAutoLoginUser)
         ? false
         : await session.restoreSession();
+    // No session to restore: sign in with the credentials saved in settings.
+    if (!restored || session.activeUserId == null) {
+      restored = await BunoAutoLogin.run();
+    }
 
     if (!mounted) return;
 

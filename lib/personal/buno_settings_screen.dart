@@ -22,6 +22,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
   final _tmdb = TextEditingController();
   final _traktId = TextEditingController();
   final _traktSecret = TextEditingController();
+  final _autoUser = TextEditingController();
+  final _autoPass = TextEditingController();
   final _country = TextEditingController();
   final _seerrUrl = TextEditingController();
   final _seerrKey = TextEditingController();
@@ -56,6 +58,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _tmdb.text = _c.tmdbKey;
     _traktId.text = _c.traktClientId;
     _traktSecret.text = _c.traktClientSecret;
+    _autoUser.text = _c.autoUser;
+    _autoPass.text = _c.autoPass;
     _country.text = _c.originCountry;
     _seerrUrl.text = _c.seerrUrl;
     _seerrKey.text = _c.seerrApiKey;
@@ -82,6 +86,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _tmdb.dispose();
     _traktId.dispose();
     _traktSecret.dispose();
+    _autoUser.dispose();
+    _autoPass.dispose();
     _country.dispose();
     _seerrUrl.dispose();
     _seerrKey.dispose();
@@ -106,6 +112,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _c.tmdbKey = _tmdb.text.trim();
     _c.traktClientId = _traktId.text.trim();
     _c.traktClientSecret = _traktSecret.text.trim();
+    _c.autoUser = _autoUser.text.trim();
+    _c.autoPass = _autoPass.text;
     final cc = _country.text.trim().toUpperCase();
     if (cc.length == 2) _c.originCountry = cc;
     _c.seerrUrl = _seerrUrl.text.trim();
@@ -388,6 +396,10 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                   child: Text(
                       'Give each service a Tailscale VPN address and a Funnel address. The app uses whichever answers, VPN first, and switches on its own when you change networks.'),
                 ),
+                _h('Automatic sign-in'),
+                _field('Jellyfin username', _autoUser),
+                _field('Jellyfin password', _autoPass, secret: true,
+                    help: 'Used to sign in on launch when the app has no session. Stored in the device keychain.'),
                 _field('Jellyfin: Tailscale VPN address', _jfVpn,
                     help: 'e.g. http://100.x.y.z:8096 or http://bhopalka-home:8096'),
                 _field('Jellyfin: Funnel address', _jfFunnel,
