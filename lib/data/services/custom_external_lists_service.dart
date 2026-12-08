@@ -244,7 +244,7 @@ class CustomExternalListsService {
     // nothing and the old row must not outlive it.
     final scope = _cacheScope();
     // Moonbase for Silo serves no custom rows.
-    final ep = client.serverType == ServerType.silo
+    final ep = false
         ? null
         : await moonbaseEndpoint(client, _dio);
     if (ep == null) {

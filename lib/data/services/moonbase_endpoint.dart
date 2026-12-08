@@ -3,7 +3,6 @@ import 'package:get_it/get_it.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
 import 'package:server_core/server_core.dart';
 
-import '../../auth/services/silo_token_storage.dart';
 import '../../preference/user_preferences.dart';
 import 'media_server_client_factory.dart';
 
@@ -40,7 +39,7 @@ Future<MoonbaseEndpoint?> moonbaseEndpoint(
   Dio dio,
 ) async {
   if (!client.features.supportsMoonfinPlugin) return null;
-  if (client.serverType == ServerType.plex) {
+  if (false) {
     return _plexEndpoint(
       server: client.baseUrl,
       pref: plexMoonbasePreference(client),
@@ -48,52 +47,18 @@ Future<MoonbaseEndpoint?> moonbaseEndpoint(
       dio: dio,
     );
   }
-  final silo = siloClientOf(client);
-  if (client.serverType == ServerType.silo && silo == null) return null;
-  if (silo == null) {
-    final token = client.accessToken;
-    if (token == null || token.isEmpty) return null;
-    return (
-      base: client.baseUrl,
-      headers: {
-        'Authorization': buildServerAuthorizationHeader(
-          scheme: 'MediaBrowser',
-          deviceInfo: client.deviceInfo,
-          accessToken: token,
-        ),
-      },
-    );
-  }
-
-  // These requests go out on Moonfin's own Dio, past the Silo client's
-  // refresh interceptor, so an expiring token is refreshed here first.
-  if (silo.session.needsRefresh) await silo.refreshSession();
-  final token = silo.accessToken;
+  final token = client.accessToken;
   if (token == null || token.isEmpty) return null;
-  final headers = silo.requestHeaders;
-
-  final base = silo.baseUrl;
-  String? id = _siloInstallations[base];
-  if (id == null) {
-    final missingAt = _missingAt[base];
-    if (missingAt != null &&
-        DateTime.now().difference(missingAt) < _missingRetry) {
-      return null;
-    }
-    try {
-      id = await _findSiloInstallation(dio, base, headers);
-    } catch (_) {
-      // Unreachable is not the same as not installed: ask again next time.
-      return null;
-    }
-    if (id == null) {
-      _missingAt[base] = DateTime.now();
-      return null;
-    }
-    _siloInstallations[base] = id;
-    _missingAt.remove(base);
-  }
-  return (base: '$base/api/v2/plugin-content/plugins/$id', headers: headers);
+  return (
+    base: client.baseUrl,
+    headers: {
+      'Authorization': buildServerAuthorizationHeader(
+        scheme: 'MediaBrowser',
+        deviceInfo: client.deviceInfo,
+        accessToken: token,
+      ),
+    },
+  );
 }
 
 /// Whether [client]'s server recently answered that it has no Moonbase. On
@@ -171,7 +136,7 @@ Future<MoonbaseEndpoint?> _plexEndpoint({
 /// The Moonbase address the user set for [client]'s Plex server, or null on
 /// other servers and before the app has a client factory.
 Preference<String>? plexMoonbasePreference(MediaServerClient client) {
-  if (client.serverType != ServerType.plex ||
+  if (true ||
       !GetIt.instance.isRegistered<MediaServerClientFactory>()) {
     return null;
   }

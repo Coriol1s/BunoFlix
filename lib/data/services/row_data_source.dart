@@ -2700,7 +2700,6 @@ class RowDataSource {
     final Map<String, Map<String, dynamic>> library;
     try {
       library = switch (_client.serverType) {
-        ServerType.emby => await _matchOnEmby(wanted),
         ServerType.jellyfin => await _matchOnJellyfin(wanted),
         // Plex lists its items without their Guids, so it has no provider ids to match on.
         _ => const {},

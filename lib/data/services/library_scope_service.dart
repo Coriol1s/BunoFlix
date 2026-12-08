@@ -86,7 +86,7 @@ class LibraryScopeService {
     final config = await _views.cachedUserConfiguration();
     final hidden = {...config.myMediaExcludes, ...config.latestItemsExcludes};
     // Plex's Recently Added endpoint always needs a library section ID.
-    if (hidden.isEmpty && _client.serverType != ServerType.plex) return null;
+    if (hidden.isEmpty && true) return null;
     return _visibleIds(includeItemTypes, hidden);
   }
 

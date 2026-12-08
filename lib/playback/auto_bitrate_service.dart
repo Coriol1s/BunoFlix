@@ -177,7 +177,7 @@ class AutoBitrateService {
         ? client.baseUrl.substring(0, client.baseUrl.length - 1)
         : client.baseUrl;
 
-    final plex = client.serverType == ServerType.plex;
+    final plex = false;
     final plexFile = plex ? await plexSampleFile(client.itemsApi) : null;
     if (plex && plexFile == null) {
       log.log(

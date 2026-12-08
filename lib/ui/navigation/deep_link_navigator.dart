@@ -16,7 +16,6 @@ import '../../l10n/app_localizations.dart';
 import '../../preference/user_preferences.dart';
 import '../../util/game_library.dart';
 import '../../util/pin_code_util.dart';
-import '../screens/auth/silo_profile_unlock.dart';
 import '../screens/settings/settings_side_panel.dart';
 import '../widgets/pin_entry_dialog.dart';
 import '../widgets/settings/settings_panel.dart';
@@ -431,14 +430,6 @@ Future<_SwitchOutcome> _askAndSwitch(
     );
     if (forgot) return _SwitchOutcome.signingIn;
     if (!verified) return declined;
-  }
-
-  if (user.siloHasPin) {
-    final context = await promptContext();
-    if (context == null || !context.mounted) return declined;
-    if (!await unlockSiloProfileIfNeeded(context, server: server, user: user)) {
-      return declined;
-    }
   }
 
   var switched = false;

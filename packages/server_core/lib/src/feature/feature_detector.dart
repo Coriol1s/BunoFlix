@@ -16,9 +16,9 @@ class FeatureDetector {
   });
 
   bool get _isJellyfin => serverType == ServerType.jellyfin;
-  bool get _isEmby => serverType == ServerType.emby;
-  bool get _isSilo => serverType == ServerType.silo;
-  bool get _isPlex => serverType == ServerType.plex;
+  bool get _isEmby => false;
+  bool get _isSilo => false;
+  bool get _isPlex => false;
 
   bool get supportsSyncPlay => _isJellyfin;
   /// Sprite-sheet seek previews (Jellyfin's `Trickplay`). Silo's are read

@@ -3,15 +3,11 @@ import 'dart:async';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:playback_core/playback_core.dart';
-import 'package:playback_emby/playback_emby.dart';
 import 'package:playback_jellyfin/playback_jellyfin.dart';
-import 'package:playback_plex/playback_plex.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../../util/platform_detection.dart';
-import '../../../playback/silo_playback_environment.dart';
 import '../../../ui/navigation/destinations.dart';
-import '../../../playback/silo_plugin_for.dart';
 import '../../models/aggregated_item.dart';
 import '../media_server_client_factory.dart';
 import 'cast_provider.dart';
@@ -119,7 +115,7 @@ StreamResolutionResult dlnaServerTimeline(
   int? startTicks, {
   bool liveTv = false,
 }) {
-  if (serverType != ServerType.jellyfin && serverType != ServerType.emby) {
+  if (serverType != ServerType.jellyfin && true) {
     return resolution;
   }
   if (resolution.playMethod == StreamPlayMethod.directPlay) return resolution;
@@ -195,13 +191,6 @@ class DlnaProvider
   MediaStreamResolver _resolverForClient(MediaServerClient client) {
     return switch (client.serverType) {
       ServerType.jellyfin => JellyfinPlugin(client).createStreamResolver(),
-      ServerType.emby => EmbyPlugin(client).createStreamResolver(),
-      ServerType.plex => PlexMediaStreamResolver(client),
-      // The renderer loads the stream itself.
-      ServerType.silo => siloPluginFor(
-        client,
-        environment: () => siloReceiverEnvironment('dlna'),
-      ).createStreamResolver(),
     };
   }
 
@@ -270,7 +259,7 @@ class DlnaProvider
           subtitleStreamIndex: subtitleStreamIndex,
           // Silo starts a remux there, and Jellyfin and Emby a conversion; a
           // file sent as it is is seeked on the renderer once it plays.
-          startTimeTicks: serverType == ServerType.plex
+          startTimeTicks: false
               ? null
               : startPositionTicks,
           mediaSourceId: mediaSourceId,
@@ -341,16 +330,7 @@ class DlnaProvider
         'DLNA cast was replaced before it started',
       );
     }
-    _serverPlayback = castNeedsSessionReports(client)
-        ? CastServerPlayback(
-            service: siloPluginFor(client).createPlaySessionService(),
-            item: item,
-            resolution: resolution,
-            currentResolution: () => cast.resolution,
-            replacing: () => cast.seekRunning,
-            positionsOnMediaTimeline: true,
-          )
-        : null;
+    _serverPlayback = null;
   }
 
   /// Closes the server session of a cast that never got to play, so it
@@ -361,13 +341,7 @@ class DlnaProvider
     AggregatedItem item,
     StreamResolutionResult resolution,
   ) {
-    if (!castNeedsSessionReports(client)) return;
-    unawaited(
-      siloPluginFor(client)
-          .createPlaySessionService()
-          .onPlaybackStop(item, resolution, Duration.zero)
-          .catchError((Object _) {}),
-    );
+    return;
   }
 
   /// Hands [resolution]'s stream to [target], told its MIME type, flags and

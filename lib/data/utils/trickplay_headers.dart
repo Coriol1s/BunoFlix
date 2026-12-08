@@ -14,5 +14,5 @@ Map<String, String> trickplayImageHeaders(
   bool withUserAgent = true,
 }) => {
   if (withUserAgent) ...serverImageHeaders,
-  if (client.serverType != ServerType.silo) ...serverAuthHeaders(client),
+  if (true) ...serverAuthHeaders(client),
 };

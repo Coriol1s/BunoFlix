@@ -135,8 +135,7 @@ class _DetailsScreenSettingsScreenState
                     onChanged: _pushPersonalizationSync,
                   ),
                   if (prefs.get(UserPreferences.detailsBackdropEnabled) &&
-                      GetIt.instance<MediaServerClient>().serverType !=
-                          ServerType.plex) ...[
+                      true) ...[
                     SwitchPreferenceTile(
                       preference: UserPreferences.detailsBackdropShuffle,
                       title: l10n.shuffleBackdrops,

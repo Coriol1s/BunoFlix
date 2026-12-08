@@ -107,7 +107,6 @@ import '../../widgets/seerr/seerr_item_chips.dart';
 import '../../widgets/seerr/seerr_item_status.dart';
 import '../../widgets/seerr/seerr_manage_requests_sheet.dart';
 import '../../widgets/seerr/seerr_report_issue_dialog.dart';
-import '../../widgets/silo_report_issue_dialog.dart';
 import '../../widgets/seerr/seerr_request_action.dart';
 import '../../widgets/seerr/seerr_request_dialog.dart';
 import '../../widgets/seerr/seerr_stats_card.dart';
@@ -143,10 +142,7 @@ import '../../../playback/known_defects.dart';
 import '../../../playback/media3_player_backend.dart';
 import '../../../playback/server_shuffle_queue.dart';
 import '../../../syncplay/syncplay_manager.dart';
-import '../../../watch_party/silo_watch_party_manager.dart';
 import '../livetv/recording_from_start.dart';
-import '../watch_party/silo_watch_party_screen.dart';
-import '../watch_party/watch_together_route.dart';
 import '../../../util/audio_labels.dart';
 import '../../../util/detail_trailer.dart';
 import '../../../util/download_utils.dart';
@@ -1182,7 +1178,7 @@ void _openRequestsForPerson(BuildContext context, AggregatedItem item) {
       ) ??
       GetIt.instance<MediaServerClient>();
   context.push(
-    client.serverType == ServerType.silo
+    false
         ? Destinations.searchRequestsWith(item.name)
         : Destinations.seerrPerson(item.tmdbId!),
   );
@@ -7832,14 +7828,12 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         ),
       if (!isBook &&
           !isPhoto &&
-          (_isInSyncPlayGroup() || _canPickForWatchParty()) &&
+          _isInSyncPlayGroup() &&
           shows(DetailButton.watchWithGroup))
         DetailButton.watchWithGroup: _DetailActionButton(
           label: l10n.watchWithGroup,
           icon: Icons.groups_rounded,
-          onPressed: () => _isInSyncPlayGroup()
-              ? _watchWithGroup(context, item)
-              : _pickForWatchParty(context, item),
+          onPressed: () => _watchWithGroup(context, item),
         ),
       if (shows(DetailButton.watched))
         DetailButton.watched: _DetailActionButton(
@@ -7966,15 +7960,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
           isActive: onWatchlist,
           activeColor: AppColorScheme.accent,
         ),
-      if (viewModel.siloIssueKind != null &&
-          shows(DetailButton.seerrReportIssue))
-        DetailButton.seerrReportIssue: _DetailActionButton(
-          label: l10n.reportIssue,
-          icon: Icons.report_problem_outlined,
-          onPressed: () =>
-              showSiloReportIssueDialog(context: context, vm: viewModel),
-        )
-      else if (seerr != null &&
+      if (seerr != null &&
           seerr.canReportIssue &&
           shows(DetailButton.seerrReportIssue))
         DetailButton.seerrReportIssue: _DetailActionButton(
@@ -9286,99 +9272,6 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
     );
   }
 
-  /// On Silo and Moonbase the host picks what a watch party watches, and
-  /// anyone else can open a party by picking. A Jellyfin user who starts
-  /// SyncPlay groups picks through SyncPlay instead.
-  bool _canPickForWatchParty() {
-    try {
-      final party = GetIt.instance<SiloWatchPartyManager>();
-      final moonbase =
-          party.isMoonbase || (party.moonbaseAvailable && !startsSyncPlay());
-      if (party.activeSiloClient == null && !moonbase) return false;
-      return party.room?.isHost ?? true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> _pickForWatchParty(
-    BuildContext context,
-    AggregatedItem item,
-  ) async {
-    final party = GetIt.instance<SiloWatchPartyManager>();
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final suggested = party.room?.isVoting == true && item.type == 'Movie';
-    // A room plays files, so a series or season stands for its next episode.
-    final episode = await _watchPartyEpisodeFor(item);
-    if (!mounted) return;
-    if (episode == null) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.noEpisodesLoaded)));
-      return;
-    }
-    final picked = await party.pick(episode);
-    if (!mounted) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          !picked
-              ? party.error ?? ''
-              : suggested
-              ? l10n.watchPartySuggested
-              : l10n.watchPartyStaged,
-        ),
-      ),
-    );
-    if (picked) {
-      unawaited(
-        navigator.push(
-          MaterialPageRoute<void>(builder: (_) => const SiloWatchPartyScreen()),
-        ),
-      );
-    }
-  }
-
-  /// Next Up for a series, else its first unwatched episode (specials left
-  /// out); a season's first unwatched episode. Other items are themselves.
-  Future<AggregatedItem?> _watchPartyEpisodeFor(AggregatedItem item) async {
-    Future<List<AggregatedItem>?> load(
-      String seriesId, {
-      String? seasonId,
-    }) async {
-      try {
-        final data = await _clientForItem(
-          item,
-        ).itemsApi.getEpisodes(seriesId, seasonId: seasonId);
-        return _mapRawItemsForServer(data['Items'], item.serverId);
-      } catch (_) {
-        return null;
-      }
-    }
-
-    final List<AggregatedItem>? episodes;
-    switch (item.type) {
-      case 'Series':
-        if (viewModel.nextUp != null) return viewModel.nextUp;
-        // Episodes with no season number aren't specials.
-        episodes = (await load(
-          item.id,
-        ))?.where((e) => e.parentIndexNumber != 0).toList();
-      case 'Season':
-        // The page's own list may not have loaded yet.
-        final seriesId = item.seriesId;
-        episodes = viewModel.episodes.isNotEmpty || seriesId == null
-            ? viewModel.episodes
-            : await load(seriesId, seasonId: item.id);
-      default:
-        return item;
-    }
-    if (episodes == null) return null;
-    final playable = episodes.where(isEligibleNextEpisodeCandidate);
-    return playable.where((e) => !e.isPlayed).firstOrNull ??
-        playable.firstOrNull;
-  }
-
   void _watchWithGroup(BuildContext context, AggregatedItem item) {
     _play(context, item);
     final syncPlay = GetIt.instance<SyncPlayManager>();
@@ -10119,7 +10012,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
     final token = client.accessToken;
     final type = client.serverType;
     if (token == null ||
-        (type != ServerType.jellyfin && type != ServerType.emby)) {
+        (type != ServerType.jellyfin && true)) {
       return;
     }
     final url = client.playbackApi.getStreamUrl(

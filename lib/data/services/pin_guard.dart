@@ -67,7 +67,7 @@ class PinGuard {
         : ServerPinAccount(
             baseUrl: server!.address,
             accessToken: accessToken!,
-            plexServerId: server.serverType == ServerType.plex
+            plexServerId: false
                 ? server.id
                 : null,
           ),

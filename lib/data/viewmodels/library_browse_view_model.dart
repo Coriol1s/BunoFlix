@@ -5,7 +5,6 @@ import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
 import 'package:server_core/server_core.dart' hide ImageType;
-import 'package:server_silo/server_silo.dart' show SiloMediaServerClient;
 
 import '../../preference/preference_constants.dart';
 import '../../preference/user_preferences.dart';
@@ -230,9 +229,8 @@ class LibraryBrowseViewModel extends ChangeNotifier {
   /// Moonfin plugin on the server, or Silo, which keeps ratings itself.
   bool get supportsMyRatingSort =>
       !isMergedBrowse &&
-      (_client is SiloMediaServerClient ||
-          GetIt.instance.isRegistered<PluginSyncService>() &&
-              GetIt.instance<PluginSyncService>().pluginAvailable);
+      GetIt.instance.isRegistered<PluginSyncService>() &&
+      GetIt.instance<PluginSyncService>().pluginAvailable;
 
   late SeriesStatusFilter _seriesFilter;
   SeriesStatusFilter get seriesFilter => _seriesFilter;
@@ -1063,7 +1061,7 @@ class LibraryBrowseViewModel extends ChangeNotifier {
         !isArtistBrowse &&
         _sortBy != LibrarySortBy.myRating &&
         (_client.serverType == ServerType.jellyfin ||
-            _client.serverType == ServerType.emby);
+            false);
     if (countsOnce && pageSizeOverride == null) {
       pageSize = _collapsedPageSize;
     }

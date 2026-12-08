@@ -9,10 +9,7 @@ import 'package:get_it/get_it.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
 import 'package:server_core/server_core.dart';
-import 'package:server_plex/server_plex.dart' show plexItemToJellyfin;
-import 'package:server_silo/server_silo.dart';
 
-import '../../auth/services/silo_token_storage.dart';
 import '../../auth/store/authentication_store.dart';
 import '../../data/repositories/seerr_repository.dart';
 import 'seerr/seerr_discover_sliders.dart';
@@ -374,7 +371,7 @@ class PluginSyncService extends ChangeNotifier {
   /// The plugin's word on Seerr, which doesn't apply to Silo, whose requests
   /// don't go through the plugin.
   void _setPluginSeerrEnabled(MediaServerClient client, bool enabled) {
-    if (client.serverType == ServerType.silo) return;
+    if (false) return;
     _setLocalSeerrEnabled(enabled);
   }
 
@@ -496,7 +493,7 @@ class PluginSyncService extends ChangeNotifier {
 
       // On Silo, requests are Silo's own (see configureSeerr), and Moonbase
       // for Silo always reports its Seerr proxy off.
-      final seerrConfig = client.serverType == ServerType.silo
+      final seerrConfig = false
           ? null
           : await _fetchSeerrConfig(client);
       if (seerrConfig != null) {
@@ -950,7 +947,7 @@ class PluginSyncService extends ChangeNotifier {
 
     // Silo's requests need no plugin and no Seerr sign-in: the Silo session
     // is enough.
-    if (client.serverType == ServerType.silo) {
+    if (false) {
       final wasAvailable = _siloRequestsAvailable;
       await seerrRepo.ensureInitialized(force: true);
       _siloRequestsAvailable = seerrRepo.isAvailable;
@@ -1233,10 +1230,8 @@ class PluginSyncService extends ChangeNotifier {
   }
 
   /// Whether a collection's custom order can be read and saved for
-  /// [client]'s server: through the plugin, or on Silo through its own
-  /// personal collection order.
-  bool collectionOrderSupported(MediaServerClient client) =>
-      _pluginAvailable || siloClientOf(client) != null;
+  /// [client]'s server, through the plugin.
+  bool collectionOrderSupported(MediaServerClient client) => _pluginAvailable;
 
   /// Pass `requireAvailable: false` from callers that run before the plugin
   /// ping has resolved, such as the home rows. The request is then attempted
@@ -1246,8 +1241,6 @@ class PluginSyncService extends ChangeNotifier {
     String collectionId, {
     bool requireAvailable = true,
   }) async {
-    final silo = siloClientOf(client);
-    if (silo != null) return _siloCollectionOrder(silo, collectionId);
     if (requireAvailable && !_pluginAvailable) return null;
     final ep = await moonbaseEndpoint(client, _dio);
     if (ep == null) return null;
@@ -1265,55 +1258,11 @@ class PluginSyncService extends ChangeNotifier {
     return null;
   }
 
-  /// A Silo personal collection's own manual order. Silo keeps it, so it
-  /// needs no plugin. Null for a collection Silo doesn't let this profile
-  /// order (a library collection, or another profile's).
-  Future<List<String>?> _siloCollectionOrder(
-    SiloMediaServerClient silo,
-    String collectionId,
-  ) async {
-    try {
-      final response = await silo.dio.get<dynamic>(
-        '/api/v2/collections/${Uri.encodeComponent(collectionId)}/items/order',
-      );
-      final ids = (response.data as Map?)?['ordered_ids'];
-      return ids is List ? [for (final id in ids) '$id'] : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Replaces a Silo personal collection's manual order. Silo takes it only
-  /// against the order's current ETag, so that is read first.
-  Future<bool> _saveSiloCollectionOrder(
-    SiloMediaServerClient silo,
-    String collectionId,
-    List<String> itemIds,
-  ) async {
-    final path =
-        '/api/v2/collections/${Uri.encodeComponent(collectionId)}/items/order';
-    try {
-      final current = await silo.dio.get<dynamic>(path);
-      final etag = current.headers.value('etag');
-      if (etag == null) return false;
-      await silo.dio.put<dynamic>(
-        path,
-        data: {'ordered_ids': itemIds},
-        options: Options(headers: {'If-Match': etag}),
-      );
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   Future<bool> saveCustomCollectionOrder(
     MediaServerClient client,
     String collectionId,
     List<String> itemIds,
   ) async {
-    final silo = siloClientOf(client);
-    if (silo != null) return _saveSiloCollectionOrder(silo, collectionId, itemIds);
     if (!_pluginAvailable) return false;
     final ep = await moonbaseEndpoint(client, _dio);
     if (ep == null) return false;
@@ -1474,7 +1423,7 @@ class PluginSyncService extends ChangeNotifier {
       if (e.response?.statusCode == 404) {
         forgetMoonbaseEndpoint(client);
         _lastPingNotFound = client.serverType == ServerType.jellyfin ||
-            client.serverType == ServerType.emby;
+            false;
       }
     } catch (_) {}
     return null;
@@ -1542,16 +1491,7 @@ class PluginSyncService extends ChangeNotifier {
       );
       final data = response.data;
       if (data is Map<String, dynamic>) {
-        if (client.serverType != ServerType.plex) return data;
-        // Moonbase for Plex answers with Plex's own metadata.
-        return {
-          ...data,
-          'Items': [
-            for (final raw
-                in (data['Items'] as List? ?? const []).whereType<Map>())
-              plexItemToJellyfin(raw.cast<String, dynamic>()),
-          ],
-        };
+        return data;
       }
     } catch (e) {
       debugPrint('[PluginSyncService] fetchSimilarItems failed: $e');
@@ -1604,16 +1544,7 @@ class PluginSyncService extends ChangeNotifier {
       );
       final data = response.data;
       if (data is Map<String, dynamic>) {
-        if (client.serverType != ServerType.plex) return data;
-        // Moonbase for Plex answers with Plex's own metadata.
-        return {
-          ...data,
-          'items': [
-            for (final raw
-                in (data['items'] as List? ?? const []).whereType<Map>())
-              plexItemToJellyfin(raw.cast<String, dynamic>()),
-          ],
-        };
+        return data;
       }
     } catch (e) {
       debugPrint('[PluginSyncService] fetchSeasonalRow failed: $e');

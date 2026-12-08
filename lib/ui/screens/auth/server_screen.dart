@@ -8,11 +8,9 @@ import 'package:server_core/server_core.dart';
 import '../../../auth/models/login_state.dart';
 import '../../../auth/models/server.dart';
 import '../../../auth/repositories/auth_repository.dart';
-import '../../../auth/repositories/plex_repository.dart';
 import '../../../auth/repositories/server_repository.dart';
 import '../../../auth/repositories/server_user_repository.dart';
 import '../../../auth/repositories/session_repository.dart';
-import '../../../auth/services/silo_household.dart';
 import '../../../auth/store/authentication_preferences.dart';
 import '../../../auth/store/authentication_store.dart';
 import '../../../data/services/media_server_client_factory.dart';
@@ -24,7 +22,6 @@ import '../../navigation/destinations.dart';
 import '../../widgets/login_scaffold.dart';
 import '../../widgets/pin_entry_dialog.dart';
 import '../../widgets/profile_carousel.dart';
-import 'silo_profile_unlock.dart';
 
 class ServerScreen extends StatefulWidget {
   final String serverId;
@@ -39,7 +36,6 @@ class _ServerScreenState extends State<ServerScreen> {
   final _userRepo = GetIt.instance<ServerUserRepository>();
   final _authRepo = GetIt.instance<AuthRepository>();
   final _sessionRepo = GetIt.instance<SessionRepository>();
-  final _plexRepo = GetIt.instance<PlexRepository>();
   final _clientFactory = GetIt.instance<MediaServerClientFactory>();
 
   Server? _server;
@@ -65,9 +61,7 @@ class _ServerScreenState extends State<ServerScreen> {
       }
 
       final stored = _userRepo.getStoredServerUsers(server.id);
-      final publicUsers = server.serverType == ServerType.plex
-          ? await _plexRepo.homeUsers(server)
-          : await _userRepo.getPublicServerUsers(server);
+      final publicUsers = await _userRepo.getPublicServerUsers(server);
 
       final publicById = {for (final u in publicUsers) u.id: u};
       final merged = <String, _MergedUser>{};
@@ -111,15 +105,6 @@ class _ServerScreenState extends State<ServerScreen> {
         _isLoading = false;
         _errorMessage = null;
       });
-      if (server.serverType == ServerType.silo) {
-        refreshSiloAvatars(
-          _clientFactory,
-          GetIt.instance<AuthenticationStore>(),
-          server,
-        ).then((recorded) {
-          if (recorded && mounted) setState(() {});
-        });
-      }
 
       if (allUsers.isNotEmpty && !PlatformDetection.useMobileUi) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -213,23 +198,6 @@ class _ServerScreenState extends State<ServerScreen> {
     final alwaysAuthenticate =
         GetIt.instance<AuthenticationPreferences>().shouldAlwaysAuthenticate;
 
-    // A Silo profile locked with a PIN asks for it first.
-    final stored = _userRepo
-        .getStoredServerUsers(server.id)
-        .where((u) => u.id == user.id)
-        .firstOrNull;
-    if (stored != null && stored.siloHasPin && !alwaysAuthenticate) {
-      if (!mounted) return;
-      if (!await unlockSiloProfileIfNeeded(
-        context,
-        server: server,
-        user: stored,
-      )) {
-        return;
-      }
-      if (!mounted) return;
-    }
-
     if (user.hasToken && !alwaysAuthenticate) {
       final success = await _whileSigningIn(
         () => _trySwitchSession(server.id, user.id),
@@ -241,11 +209,6 @@ class _ServerScreenState extends State<ServerScreen> {
       if (mounted) {
         context.go(_buildUserLoginRoute(server, user));
       }
-      return;
-    }
-
-    if (server.serverType == ServerType.plex) {
-      await _switchPlexHomeUser(server, user);
       return;
     }
 
@@ -273,48 +236,6 @@ class _ServerScreenState extends State<ServerScreen> {
 
     if (mounted) {
       context.go(_buildUserLoginRoute(server, user));
-    }
-  }
-
-  /// Plex Home members sign in through plex.tv, with their PIN when they have
-  /// one, and get a server token of their own.
-  Future<void> _switchPlexHomeUser(Server server, _MergedUser user) async {
-    String? plexToken;
-    try {
-      if (user.hasPassword) {
-        final verified = await PinEntryDialog.show(
-          context,
-          mode: PinEntryMode.verify,
-          onVerifyAsync: (pin) async {
-            plexToken = await _plexRepo.homeUserToken(
-              server.id,
-              user.id,
-              pin: pin,
-            );
-            return plexToken == null
-                ? const PinRejected()
-                : const PinAccepted();
-          },
-        );
-        if (!verified) return;
-      } else {
-        plexToken = await _plexRepo.homeUserToken(server.id, user.id);
-      }
-      final signedIn =
-          plexToken != null &&
-          await _plexRepo.signInHomeUser(
-            server,
-            userId: user.id,
-            name: user.name,
-            plexToken: plexToken!,
-          );
-      if (signedIn && mounted) {
-        context.go(Destinations.home);
-        return;
-      }
-    } catch (_) {}
-    if (mounted) {
-      setState(() => _errorMessage = AppLocalizations.of(context).loginFailed);
     }
   }
 
@@ -644,27 +565,11 @@ class _ServerScreenState extends State<ServerScreen> {
 
   String? _userImageUrl(_MergedUser user) {
     final server = _server!;
-    // Plex keeps every account's avatar on plex.tv, under its uuid.
-    if (server.serverType == ServerType.plex) {
-      return 'https://plex.tv/users/${user.id}/avatar';
-    }
-    if (!server.serverType.hasJellyfinUserImagePath) {
-      return siloProfileImageUrl(
-        _clientFactory,
-        serverId: server.id,
-        userId: user.id,
-      );
-    }
     if (user.imageTag == null) return null;
     return '${server.address}/Users/${user.id}/Images/Primary?tag=${user.imageTag}';
   }
 
-  // A Plex Home member with a PIN reads as having a password.
-  bool _asksForPin(_MergedUser user) =>
-      user.siloHasPin ||
-      (!user.hasToken &&
-          user.hasPassword &&
-          _server?.serverType == ServerType.plex);
+  bool _asksForPin(_MergedUser user) => user.siloHasPin;
 
   ProfileEntry _entryFor(_MergedUser user) => ProfileEntry(
     id: user.id,

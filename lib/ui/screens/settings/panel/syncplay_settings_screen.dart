@@ -50,13 +50,6 @@ class _SyncPlaySettingsScreenState extends State<_SyncPlaySettingsScreen> {
     _hasSyncPlay =
         getIt.isRegistered<MediaServerClient>() &&
         getIt<MediaServerClient>().features.supportsSyncPlay;
-    if (_hasSyncPlay && getIt.isRegistered<SiloWatchPartyManager>()) {
-      unawaited(
-        getIt<SiloWatchPartyManager>().availability().then((_) {
-          if (mounted) setState(() {});
-        }),
-      );
-    }
   }
 
   @override
@@ -92,23 +85,6 @@ class _SyncPlaySettingsScreenState extends State<_SyncPlaySettingsScreen> {
                   subtitle: l10n.settingsSyncplayEnabledSubtitle,
                   icon: Icons.groups,
                 ),
-                if (offersWatchPartyChoice())
-                  EnumPreferenceTile<WatchPartyServiceChoice>(
-                    preference: UserPreferences.watchPartyService,
-                    title: l10n.watchPartyStartWith,
-                    description: l10n.watchPartyServiceNote,
-                    icon: Icons.hub_outlined,
-                    labelOf: (v) => switch (v) {
-                      WatchPartyServiceChoice.moonbase => l10n.watchParty,
-                      WatchPartyServiceChoice.syncplay => l10n.syncPlay,
-                    },
-                    dialogSubtitleOf: (v) => switch (v) {
-                      WatchPartyServiceChoice.moonbase =>
-                        l10n.watchPartyServiceMoonbaseHint,
-                      WatchPartyServiceChoice.syncplay =>
-                        l10n.watchPartyServiceSyncPlayHint,
-                    },
-                  ),
                 _TvSettingsListTile(
                   leading: const Icon(Icons.group_work),
                   title: Text(l10n.settingsOpenGroups),
@@ -120,23 +96,6 @@ class _SyncPlaySettingsScreenState extends State<_SyncPlaySettingsScreen> {
                       builder: (_) => watchTogetherScreen(),
                     ),
                   ),
-                ),
-              ],
-            ),
-            _SectionHeader(l10n.watchPartyDuringParty),
-            adaptiveListSection(
-              children: [
-                SwitchPreferenceTile(
-                  preference: UserPreferences.watchPartyChatOverlay,
-                  title: l10n.watchPartyChatOverlay,
-                  subtitle: l10n.watchPartyChatOverlaySubtitle,
-                  icon: Icons.chat_bubble_outline,
-                ),
-                SwitchPreferenceTile(
-                  preference: UserPreferences.watchPartyAlerts,
-                  title: l10n.watchPartyAlerts,
-                  subtitle: l10n.watchPartyAlertsSubtitle,
-                  icon: Icons.notifications_active_outlined,
                 ),
               ],
             ),

@@ -897,7 +897,7 @@ Future<List<AdminAnalyticsItem>> _loadLibraryItems(
   var fields = (library.collectionType ?? '').toLowerCase() == 'books'
       ? 'Genres,People,Path,MediaSources'
       : 'Genres,MediaSources';
-  if (client.serverType == ServerType.emby) {
+  if (false) {
     fields += ',ProductionYear,OfficialRating';
   }
 

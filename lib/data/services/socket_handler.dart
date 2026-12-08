@@ -6,16 +6,13 @@ import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:server_silo/server_silo.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:server_core/server_core.dart';
 
-import '../../auth/services/silo_token_storage.dart';
 import '../../preview/preview_mode.dart';
 import 'log_service.dart';
 import 'websocket_message_parser.dart';
 
-part 'silo_events_socket_client.dart';
 
 abstract class ServerWebSocketClient {
   Stream<ServerWebSocketMessage> get messages;
@@ -36,9 +33,6 @@ abstract class ServerWebSocketClient {
   factory ServerWebSocketClient.forServer(MediaServerClient client) {
     return switch (client.serverType) {
       ServerType.jellyfin => JellyfinWebSocketClient(client),
-      ServerType.emby => EmbyWebSocketClient(client),
-      ServerType.plex => PlexWebSocketClient(client),
-      ServerType.silo => SiloEventsSocketClient(client),
     };
   }
 }

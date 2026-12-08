@@ -4,8 +4,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
-import 'package:server_plex/server_plex.dart'
-    show plexItemToJellyfin, plexPersonToJellyfin;
 
 import '../../l10n/current_app_localizations.dart';
 import '../../preference/user_preferences.dart';
@@ -69,12 +67,7 @@ class SmartSearchResults {
     if (json['Ready'] != true) return empty;
     final items = [
       for (final raw in (json['Items'] as List? ?? const []).whereType<Map>())
-        if (!plex)
-          raw.cast<String, dynamic>()
-        else if (raw['type'] == 'person')
-          plexPersonToJellyfin(raw)
-        else
-          plexItemToJellyfin(raw.cast<String, dynamic>()),
+        raw.cast<String, dynamic>(),
     ];
     return SmartSearchResults(
       items: withoutBlockedItems([
@@ -573,7 +566,7 @@ class SearchViewModel extends ChangeNotifier {
       return SmartSearchResults.fromJson(
         data,
         serverId: _client.baseUrl,
-        plex: _client.serverType == ServerType.plex,
+        plex: false,
         includeSeerr: !_kidsMode && (_seerrRepository?.isAvailable ?? false),
       );
     } catch (_) {

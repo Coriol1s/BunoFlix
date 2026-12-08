@@ -23,7 +23,6 @@ import '../../../util/app_beta.dart';
 import '../../../util/focus/dpad_keys.dart';
 import '../../../util/platform_detection.dart';
 import '../../../util/server_url.dart';
-import '../../../util/silo_failure_message.dart';
 import '../../../util/web_diagnostics_failure.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/adaptive/adaptive_dialog.dart';
@@ -395,7 +394,6 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
         :final lastStatusCode,
         :final lastErrorMessage,
         :final untrustedCandidate,
-        :final unsupportedSilo,
       ):
         if (!shouldHandleAdditionState) return;
         final targetUrl = (lastCandidate != null && lastCandidate.isNotEmpty)
@@ -405,9 +403,7 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
         setState(() {
           _isConnecting = false;
           _untrustedAddress = untrustedCandidate;
-          _errorMessage = unsupportedSilo != null
-              ? SiloUpdateRequired.of(unsupportedSilo).message(l10n)
-              : untrustedCandidate != null
+          _errorMessage = untrustedCandidate != null
               ? l10n.untrustedServerCertificate
               : l10n.unableToConnectToServer;
         });
@@ -446,11 +442,6 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
 
   Future<void> _connectToDiscovered(DiscoveredServer discovered) async {
     if (_isConnecting) return;
-    // A Plex server is saved from its plex.tv sign-in.
-    if (discovered.serverType == ServerType.plex) {
-      context.go(Destinations.plexSignIn);
-      return;
-    }
     if (mounted) {
       setState(() {
         _isConnecting = true;
@@ -814,15 +805,6 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
       case AddServerSaved(:final serverId):
         _addressController.clear();
         context.go('${Destinations.server}?serverId=$serverId');
-      case AddServerPlexSignIn(:final address):
-        context.go(
-          Uri(
-            path: Destinations.plexSignIn,
-            queryParameters: address == null ? null : {'address': address},
-          ).toString(),
-        );
-      case AddServerEmbyConnect():
-        context.go(Destinations.embyConnect);
       case null:
         // The dialog may have saved or removed a server.
         setState(() {});

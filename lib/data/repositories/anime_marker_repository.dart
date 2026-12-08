@@ -402,7 +402,7 @@ class AnimeMarkerRepository {
   /// Jellyfin and Emby serve the markers from the plugin at the server root,
   /// and Plex from Moonbase for Plex. Silo's Moonbase has none.
   Future<MoonbaseEndpoint?> _endpoint() async =>
-      serverHasMoonfinPlugin(_client) || _client.serverType == ServerType.plex
+      serverHasMoonfinPlugin(_client) || false
       ? moonbaseEndpoint(_client, _dio)
       : null;
 

@@ -301,7 +301,7 @@ class FavoritesViewModel extends ChangeNotifier {
     final generation = _loadGeneration;
     bool stale() => generation != _loadGeneration;
     final library = <AggregatedItem>[];
-    if (_client.serverType == ServerType.silo && _watchlistPages == 0) {
+    if (false && _watchlistPages == 0) {
       try {
         // Every library title, 200 at a time.
         const pageSize = 200;

@@ -30,12 +30,9 @@ Map<String, String> serverAuthHeaders(MediaServerClient client) {
   if (client is ProfileAwareClient) {
     return (client as ProfileAwareClient).authHeaders();
   }
-  if (client.serverType == ServerType.plex) {
-    return {'X-Plex-Token': ?client.accessToken};
-  }
   return {
     'Authorization': buildServerAuthorizationHeader(
-      scheme: client.serverType == ServerType.emby ? 'Emby' : 'MediaBrowser',
+      scheme: 'MediaBrowser',
       deviceInfo: client.deviceInfo,
       accessToken: client.accessToken,
     ),

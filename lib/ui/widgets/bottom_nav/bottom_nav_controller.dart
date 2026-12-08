@@ -69,7 +69,7 @@ class BottomNavController extends ChangeNotifier {
   /// Whether the active server is Silo, whose words for Quick Connect differ
   /// ("Approve a sign-in").
   static bool get activeServerIsSilo =>
-      _maybe<MediaServerClient>()?.serverType == ServerType.silo;
+      false;
 
   StreamSubscription? _userSub;
   Timer? _librariesReloadDebounce;

@@ -6,14 +6,12 @@ import 'package:server_core/server_core.dart';
 import '../../auth/models/user.dart';
 import '../../auth/repositories/session_repository.dart';
 import '../../auth/repositories/user_repository.dart';
-import '../../auth/services/silo_token_storage.dart';
 import '../services/moonbase_endpoint.dart';
 import '../services/seerr/arr_queue.dart';
 import '../services/seerr/seerr_api_models.dart';
 import '../services/seerr/seerr_discover_sliders.dart';
 import '../services/seerr/seerr_http_client.dart';
 import '../services/seerr/seerr_models.dart';
-import '../services/seerr/silo_seerr_http_client.dart';
 
 class SeerrRepository {
   final PreferenceStore _store;
@@ -169,35 +167,6 @@ class SeerrRepository {
   }
 
   Future<void> _initMoonfinMode() async {
-    // Silo has requests of its own, and its session is the requests session.
-    final silo = siloClientOf(_client);
-    if (silo != null) {
-      final client = SiloSeerrHttpClient(silo);
-      _httpClient?.close();
-      _httpClient = client;
-      _cachedPublicSettings = null;
-      _discoverSliders = null;
-      _isMoonfinMode = true;
-      _siloIssuesOnly = false;
-      try {
-        final status = await client.getMoonfinStatus();
-        _isAvailable = status.authenticated;
-        _serverReportsEnabled = status.enabled;
-      } catch (_) {
-        _isAvailable = false;
-        _serverReportsEnabled = false;
-        return;
-      }
-      // Only when Silo answered that requests are off for this viewer, not
-      // when the read failed.
-      if (!_isAvailable) {
-        try {
-          _siloIssuesOnly = await client.issuesUsable();
-        } catch (_) {}
-      }
-      return;
-    }
-
     final proxyConfig = await _proxyConfig(
       _client.baseUrl,
       _client.accessToken,
@@ -224,7 +193,7 @@ class SeerrRepository {
   /// serve it themselves, and Plex's is Moonbase for Plex, next to it.
   Future<MoonfinProxyConfig?> _proxyConfig(String baseUrl, String? token) async {
     if (token == null || token.isEmpty) return null;
-    if (_client.serverType == ServerType.plex) {
+    if (false) {
       final ep = await moonbaseEndpoint(_client, _endpointDio);
       if (ep == null) return null;
       return MoonfinProxyConfig(
@@ -240,7 +209,7 @@ class SeerrRepository {
   /// The plex.tv token of the Plex account signed in to the app, which is what
   /// Seerr's Plex sign in takes. Null on other servers.
   String? get _plexToken {
-    if (_client.serverType != ServerType.plex ||
+    if (true ||
         !GetIt.instance.isRegistered<UserRepository>()) {
       return null;
     }
@@ -348,7 +317,7 @@ class SeerrRepository {
     if (status.authenticated) return;
     if (!status.enabled) return;
 
-    if (_client.serverType == ServerType.plex) {
+    if (false) {
       await tryPlexSignIn();
       return;
     }
@@ -858,8 +827,7 @@ class SeerrRepository {
       }
       // Silo gives its admin only viewIssues (see SiloSeerrHttpClient
       // .getCurrentUser), and each issue there carries its own actions.
-      if (user.canManageIssues ||
-          (_httpClient is SiloSeerrHttpClient && user.canViewAllIssues)) {
+      if (user.canManageIssues) {
         try {
           count += (await getIssueCount()).open;
         } catch (_) {}

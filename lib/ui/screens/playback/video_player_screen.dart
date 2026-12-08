@@ -12,11 +12,6 @@ import 'package:moonfin_design/moonfin_design.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:moonfin_native_video/moonfin_native_video.dart';
 import 'package:playback_core/playback_core.dart';
-import 'package:playback_silo/playback_silo.dart'
-    show
-        siloEndedOnServerMessage,
-        siloPlaybackUnavailableMessage,
-        siloUpgradeRequiredMessage;
 import 'package:server_core/server_core.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
 import 'package:volume_controller/volume_controller.dart';
@@ -109,11 +104,7 @@ import '../../../playback/paused_background_exit.dart';
 import '../../../playback/rewind_subtitles.dart';
 import '../../../util/playback_track_selection.dart';
 import '../../widgets/syncplay/syncplay_player_button.dart';
-import '../../widgets/syncplay/watch_party_player_button.dart';
 import '../../../syncplay/syncplay_manager.dart';
-import '../../../watch_party/silo_watch_party_manager.dart';
-import '../watch_party/silo_watch_party_screen.dart';
-import '../../widgets/watch_party/watch_party_player_overlay.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../util/error_message.dart';
 import '../../../playback/media3_player_backend.dart';
@@ -224,10 +215,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   final _lifecycleHandler = GetIt.instance<PlaybackLifecycleHandler>();
   final _themeMusicService = GetIt.instance<ThemeMusicService>();
   final _screensaverController = GetIt.instance<ScreensaverController>();
-  final SiloWatchPartyManager? _watchParty =
-      GetIt.instance.isRegistered<SiloWatchPartyManager>()
-      ? GetIt.instance<SiloWatchPartyManager>()
-      : null;
   final SyncPlayManager? _syncPlayManager =
       GetIt.instance.isRegistered<SyncPlayManager>()
       ? GetIt.instance<SyncPlayManager>()
@@ -404,12 +391,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// A landscape lock the user tapped, which holds even while a folding phone
   /// is half open.
   bool _landscapeLockedByUser = false;
-  // The party's wait and countdown sit where the center controls would.
-  // The player often opens partway through the wait, so it starts from
-  // where the party is.
-  bool _partyHoldsStart = false;
-  bool get _partyHolding =>
-      _watchParty?.waitingSince != null || _watchParty?.countdownTo != null;
   double _playerVolume = 100.0;
   static const double _scrollWheelNotch = 40.0;
   double _scrollWheelAccumulated = 0.0;
@@ -429,8 +410,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         _state.isPaused &&
         !_isInPiP &&
         _castService.activeKind == null &&
-        _syncPlayManager?.state.enabled != true &&
-        _watchParty?.controlsPlayback != true,
+        _syncPlayManager?.state.enabled != true,
     close: () => unawaited(_exitPlayback()),
   );
   Timer? _tvTemporarySpeedHoldTimer;
@@ -974,9 +954,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       _syncCinemaSkip();
     });
     _syncPlayManager?.addListener(_onSyncPlayChanged);
-    _followingWatchParty = _watchParty?.controlsPlayback == true;
-    _partyHoldsStart = _partyHolding;
-    _watchParty?.addListener(_onWatchPartyChanged);
     _prefs.addListener(_onPlaybackPrefsChanged);
     _castChanges.addListener(_onCastChanged);
     _syncMediaQueuingPreference();
@@ -985,10 +962,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _startEndsAtTicker();
     setImmersive(true);
     if (PlatformDetection.isMobile) {
-      // In a Moonbase party a phone held upright shows the chat under the
-      // video, so the player doesn't lock it sideways.
-      _forcedLandscape =
-          _watchParty?.isMoonbase != true || _watchParty?.room == null;
+      _forcedLandscape = true;
       _applyMobileOrientations();
     } else if (!PlatformDetection.isTV) {
       SystemChrome.setPreferredOrientations([
@@ -1214,7 +1188,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (!_isMinimizing) _screensaverController.setPlaybackActive(false);
     _prefs.removeListener(_onPlaybackPrefsChanged);
     _syncPlayManager?.removeListener(_onSyncPlayChanged);
-    _watchParty?.removeListener(_onWatchPartyChanged);
     _castChanges.removeListener(_onCastChanged);
     if (_castOwnsTransport) _manager.setTransportInterceptor(null);
     // A minimized video keeps the autoplay setting this screen applied; the
@@ -1454,15 +1427,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       );
       return;
     }
-    // Silo's fixed refusals come from playback_silo in English.
-    final l10n = AppLocalizations.of(context);
-    final siloText = switch (error) {
-      siloPlaybackUnavailableMessage => l10n.siloPlaybackUnavailable,
-      siloUpgradeRequiredMessage => l10n.siloPlaybackUpdateRequired,
-      siloEndedOnServerMessage => l10n.siloPlaybackEndedOnServer,
-      _ => null,
-    };
-    _showThrottledPlaybackError(siloText ?? error);
+    _showThrottledPlaybackError(error);
   }
 
   Future<void> _refreshRemoteVolume() async {
@@ -2497,41 +2462,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   void _onSyncPlayChanged() {
     if (mounted) setState(() {});
-  }
-
-  bool _followingWatchParty = false;
-
-  /// A Watch Party that leaves playing (the host went back to the lobby, the
-  /// item finished, the party ended) takes its members back to the room
-  /// instead of leaving them on a stopped player.
-  void _onWatchPartyChanged() {
-    final party = _watchParty;
-    if (party == null || !mounted) return;
-    final holding = _partyHolding;
-    if (holding != _partyHoldsStart) {
-      setState(() => _partyHoldsStart = holding);
-    }
-    if (party.controlsPlayback) {
-      if (!_followingWatchParty) setState(() => _followingWatchParty = true);
-      return;
-    }
-    if (!_followingWatchParty) return;
-    setState(() => _followingWatchParty = false);
-    final navigator = Navigator.of(context, rootNavigator: true);
-    unawaited(
-      _exitPlayback().then((_) async {
-        // Once the player's route is gone: is a room screen underneath?
-        await Future<void>.delayed(const Duration(milliseconds: 600));
-        if (party.roomScreensOpen > 0 || !navigator.mounted) return;
-        unawaited(
-          navigator.push(
-            MaterialPageRoute<void>(
-              builder: (_) => const SiloWatchPartyScreen(),
-            ),
-          ),
-        );
-      }),
-    );
   }
 
   void _suppressSeekPrompts({
@@ -3631,7 +3561,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (_isOsdLocked) return false;
     if (!_state.isPlaying) return false;
     if (_syncPlayManager?.state.enabled == true) return false;
-    if (_watchParty?.controlsPlayback == true) return false;
     return true;
   }
 
@@ -4555,8 +4484,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                                   // re-sent by HdrOverlayCapture.
                                   _buildTopOverlay(context),
                                   if (!PlatformDetection.useLeanbackUi &&
-                                      !_transportDocked &&
-                                      !_partyHoldsStart)
+                                      !_transportDocked)
                                     Positioned.fill(
                                       top:
                                           DeviceHinge.laptopFoldY(context) ?? 0,
@@ -4594,12 +4522,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                           child: _buildSubtitleLoadingIndicator(
                             standalone: true,
                           ),
-                        ),
-                      if (_followingWatchParty)
-                        WatchPartyPlayerOverlay(
-                          bottomInset: _controlsVisible
-                              ? _bottomOverlayHeight ?? 0
-                              : 0,
                         ),
                       _buildBufferingIndicator(),
                       _buildVolumeOverlay(),
@@ -6434,12 +6356,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           if (shows(OsdButton.syncPlay) &&
               _syncPlayManager?.state.enabled == true)
             OsdButton.syncPlay: SyncPlayPlayerButton(
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-            )
-          else if (shows(OsdButton.syncPlay) &&
-              _watchParty?.controlsPlayback == true)
-            OsdButton.syncPlay: WatchPartyPlayerButton(
               size: secondaryIconSize,
               extent: secondaryExtent,
             ),
@@ -8341,7 +8257,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       mounted &&
       !_manager.bringupState.phase.isInProgress &&
       _syncPlayManager?.state.enabled != true &&
-      _watchParty?.controlsPlayback != true &&
       !_castOwnsTransport;
 
   void _showQueue() {
@@ -8374,7 +8289,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               canNavigate: _canNavigateQueue,
               navigationChanges: Listenable.merge([
                 _syncPlayManager,
-                _watchParty,
                 _castService.activeKindNotifier,
               ]),
               onSelect: (index) async {
@@ -8410,9 +8324,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   bool _canBrowseEpisodes(dynamic item) => canBrowseEpisodes(
     item,
     offline: _manager.isOfflinePlayback,
-    inSyncPlay:
-        _syncPlayManager?.state.enabled == true ||
-        _watchParty?.controlsPlayback == true,
+    inSyncPlay: _syncPlayManager?.state.enabled == true,
   );
 
   void _showEpisodes() {

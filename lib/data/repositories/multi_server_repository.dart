@@ -8,8 +8,6 @@ import 'package:server_core/server_core.dart';
 import '../../auth/models/server.dart';
 import '../../auth/repositories/session_repository.dart';
 import '../../auth/models/user.dart';
-import '../../auth/services/silo_household.dart';
-import '../../auth/services/silo_token_storage.dart';
 import '../../auth/store/authentication_store.dart';
 import '../../auth/store/credential_store.dart';
 import '../../preference/preference_constants.dart';
@@ -138,7 +136,6 @@ class MultiServerRepository {
     final activeName = activeUser?.name.toLowerCase();
 
     final sessions = <ServerUserSession>[];
-    final siloTokens = SiloTokenStorage(_authStore);
 
     for (final server in servers) {
       try {
@@ -152,7 +149,7 @@ class MultiServerRepository {
             activeServerId != null &&
             server.id != activeServerId &&
             (server.serverType == ServerType.jellyfin ||
-                server.serverType == ServerType.emby);
+                false);
         if (server.id == activeServerId &&
             activeUser != null &&
             activeUser.accessToken.isNotEmpty) {
@@ -173,14 +170,7 @@ class MultiServerRepository {
         final useFallback = chosenUser == null;
         if (useFallback) {
           final token = await _credentialStore.getToken(server.id);
-          // Another Silo server: its most recently used profile that needs
-          // no PIN now, not whichever profile was stored first.
-          final candidates = server.serverType == ServerType.silo
-              ? [
-                  ?SiloHousehold.profileForOtherServer(users, siloTokens),
-                ]
-              : users;
-          for (final user in candidates) {
+          for (final user in users) {
             final userToken = token ?? user.accessToken;
             if (userToken.isNotEmpty) {
               accessToken = userToken;
@@ -212,13 +202,7 @@ class MultiServerRepository {
           serverType: server.serverType,
           baseUrl: server.address,
         );
-        // A Silo profile restores its account's pair and profile. Setting the
-        // stored access token would drop the active session's refresh token.
-        siloTokens.putLogin(
-          client: client,
-          user: chosenUser,
-          accessToken: accessToken,
-        );
+        client.accessToken = accessToken;
         client.userId = chosenUser.id;
 
         sessions.add(

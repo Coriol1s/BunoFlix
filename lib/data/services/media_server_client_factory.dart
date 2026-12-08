@@ -3,10 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
-import 'package:server_emby/server_emby.dart';
 import 'package:server_jellyfin/server_jellyfin.dart';
-import 'package:server_plex/server_plex.dart';
-import 'package:server_silo/server_silo.dart';
 
 import '../../preference/user_preferences.dart';
 import '../../util/platform_detection.dart';
@@ -15,7 +12,6 @@ import '../offline/connectivity_aware_media_server_client.dart';
 import '../offline/offline_catalog.dart';
 import '../repositories/offline_repository.dart';
 import 'pending_rating_store.dart';
-import 'plex_games_api.dart';
 import 'storage_path_service.dart';
 
 class MediaServerClientFactory {
@@ -167,24 +163,6 @@ class MediaServerClientFactory {
               ),
           ],
         );
-      case ServerType.emby:
-        return EmbyMediaServerClient(
-          baseUrl: baseUrl,
-          deviceInfo: deviceInfo,
-        );
-      case ServerType.plex:
-        return PlexMediaServerClient(
-          baseUrl: baseUrl,
-          deviceInfo: deviceInfo,
-          gamesApi: plexMoonbaseGamesApi,
-          configStore: _plexConfigStore(serverId),
-        );
-      case ServerType.silo:
-        return SiloMediaServerClient(
-          baseUrl: baseUrl,
-          deviceInfo: deviceInfo,
-          platform: _siloDevicePlatform(),
-        );
     }
   }
 
@@ -198,40 +176,4 @@ class MediaServerClientFactory {
     }
     _clients.clear();
   }
-}
-
-/// Keeps each Plex user's configuration in this device's preferences, under
-/// [serverId].
-PlexUserConfigurationStore _plexConfigStore(String serverId) {
-  UserPreferences? prefs() => GetIt.instance.isRegistered<UserPreferences>()
-      ? GetIt.instance<UserPreferences>()
-      : null;
-  return (
-    read: (userId) {
-      final json = prefs()?.get(
-        UserPreferences.plexUserConfiguration(serverId, userId),
-      );
-      if (json == null || json.isEmpty) return null;
-      return jsonDecode(json) as Map<String, dynamic>;
-    },
-    write: (userId, json) async => prefs()?.set(
-      UserPreferences.plexUserConfiguration(serverId, userId),
-      jsonEncode(json),
-    ),
-  );
-}
-
-/// The platform Silo records for this device (`X-Silo-Device-Platform`),
-/// named the same way as the client name in `lib/di/injection.dart`.
-String _siloDevicePlatform() {
-  if (PlatformDetection.isAppleTV) return 'tvOS';
-  if (PlatformDetection.isWeb) return 'Web';
-  if (PlatformDetection.isAndroid) {
-    return PlatformDetection.isTV ? 'Android TV' : 'Android';
-  }
-  if (PlatformDetection.isIOS) return 'iOS';
-  if (PlatformDetection.isMacOS) return 'macOS';
-  if (PlatformDetection.isWindows) return 'Windows';
-  if (PlatformDetection.isLinux) return 'Linux';
-  return 'Unknown';
 }

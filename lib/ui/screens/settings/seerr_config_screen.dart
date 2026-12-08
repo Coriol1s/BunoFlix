@@ -547,8 +547,7 @@ class _SeerrConfigScreenState extends State<SeerrConfigScreen> {
             statusLoading: _statusLoading,
             plex:
                 GetIt.instance.isRegistered<MediaServerClient>() &&
-                GetIt.instance<MediaServerClient>().serverType ==
-                    ServerType.plex,
+                false,
             onSignIn: _signInToSeerr,
             onSignOut: _signOutFromSeerr,
             firstFocusNode: _accountCardFocusNode,

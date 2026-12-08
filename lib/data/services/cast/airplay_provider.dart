@@ -1,14 +1,10 @@
 import 'package:get_it/get_it.dart';
 import 'package:playback_core/playback_core.dart';
-import 'package:playback_emby/playback_emby.dart';
 import 'package:playback_jellyfin/playback_jellyfin.dart';
-import 'package:playback_plex/playback_plex.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../../l10n/current_app_localizations.dart';
 import '../../../util/platform_detection.dart';
-import '../../../playback/silo_playback_environment.dart';
-import '../../../playback/silo_plugin_for.dart';
 import '../../models/aggregated_item.dart';
 import '../media_server_client_factory.dart';
 import 'cast_provider.dart';
@@ -40,14 +36,6 @@ class AirPlayProvider
   MediaStreamResolver _resolverForClient(MediaServerClient client) {
     return switch (client.serverType) {
       ServerType.jellyfin => JellyfinPlugin(client).createStreamResolver(),
-      ServerType.emby => EmbyPlugin(client).createStreamResolver(),
-      ServerType.plex => PlexMediaStreamResolver(client),
-      // The Apple TV loads the stream itself.
-      ServerType.silo => siloPluginFor(
-        client,
-        environment: () =>
-            siloReceiverEnvironment('airplay', manufacturer: 'Apple'),
-      ).createStreamResolver(),
     };
   }
 
@@ -139,13 +127,7 @@ class AirPlayProvider
     );
 
     await _native.showAirPlayRoutePicker();
-    _serverPlayback = castNeedsSessionReports(client)
-        ? CastServerPlayback(
-            service: siloPluginFor(client).createPlaySessionService(),
-            item: item,
-            resolution: resolution,
-          )
-        : null;
+    _serverPlayback = null;
   }
 
   @override

@@ -63,13 +63,6 @@ Future<ServerProbeResult?> probeServerPublicInfo(Dio dio, String baseUrl) async 
       : baseUrl;
 
   DioException? lastError;
-  try {
-    final silo = await _probeSilo(dio, base);
-    if (silo != null) return silo;
-  } on DioException catch (e) {
-    if (_hostLevelFailures.contains(e.type)) rethrow;
-    lastError = e;
-  }
   for (final path in _publicInfoPaths) {
     try {
       final result = await _probePath(dio, base, path);
@@ -80,76 +73,6 @@ Future<ServerProbeResult?> probeServerPublicInfo(Dio dio, String baseUrl) async 
   }
   if (lastError != null) throw lastError;
   return null;
-}
-
-/// Probes [baseUrl] for Silo's native API only (`/api/v2/system/info`, then
-/// the identity, branding and setup extras). Returns null when the address
-/// answers but isn't a native Silo host. Connection failures are thrown.
-Future<ServerProbeResult?> probeSiloServer(Dio dio, String baseUrl) {
-  final base = baseUrl.endsWith('/')
-      ? baseUrl.substring(0, baseUrl.length - 1)
-      : baseUrl;
-  return _probeSilo(dio, base);
-}
-
-/// Whether the Jellyfin server at [baseUrl] is Silo's Jellyfin-compatible
-/// service. Silo's compat listener answers `/System/Info/Public` as
-/// "Jellyfin Server", but its `/Branding/Configuration` disclaimer names Silo
-/// ("Silo provides Jellyfin-compatible app support. ..."). A hint only: the
-/// caller confirms a native Silo host before offering it. Never throws.
-Future<bool> looksLikeSiloJellyfinCompat(Dio dio, String baseUrl) async {
-  final base = baseUrl.endsWith('/')
-      ? baseUrl.substring(0, baseUrl.length - 1)
-      : baseUrl;
-  final branding = await _tryGetJson(dio, '$base/Branding/Configuration');
-  final disclaimer = branding?['LoginDisclaimer'];
-  return disclaimer is String && disclaimer.toLowerCase().contains('silo');
-}
-
-Future<ServerProbeResult?> _probeSilo(Dio dio, String baseUrl) async {
-  (Response<dynamic>, String) fetched;
-  try {
-    fetched = await _getFollowingRedirects(
-      dio,
-      '$baseUrl$siloSystemInfoPath',
-    );
-  } on DioException catch (e) {
-    // A Silo that has moved on to a newer API answers the old namespace
-    // with a tombstone: say so instead of trying the address as Jellyfin.
-    if (isSiloClientUpgradeRequired(
-      e.response?.statusCode,
-      e.response?.data,
-    )) {
-      throw const SiloApiUnsupported();
-    }
-    rethrow;
-  }
-  final (response, requestUrl) = fetched;
-  if (!_isSuccess(response)) return null;
-
-  final systemInfo = asJsonMap(response.data);
-  if (!isSiloSystemInfo(systemInfo)) return null;
-
-  final resolvedBaseUrl = _stripSuffix(requestUrl, siloSystemInfoPath);
-
-  // Identity, branding and setup are best effort: the server is already
-  // identified, and adding it must not fail because a cosmetic call did.
-  final extras = await Future.wait([
-    _tryGetJson(dio, '$resolvedBaseUrl/api/v2/system/identity'),
-    _tryGetJson(dio, '$resolvedBaseUrl/api/v2/theme/branding'),
-    _tryGetJson(dio, '$resolvedBaseUrl/api/v2/system/setup'),
-  ]);
-
-  return ServerProbeResult(
-    info: siloPublicInfoToJellyfinShape(
-      systemInfo: systemInfo!,
-      identity: extras[0],
-      branding: extras[1],
-      setup: extras[2],
-    ),
-    serverType: ServerType.silo,
-    resolvedBaseUrl: resolvedBaseUrl,
-  );
 }
 
 Future<Map<String, dynamic>?> _tryGetJson(Dio dio, String url) async {

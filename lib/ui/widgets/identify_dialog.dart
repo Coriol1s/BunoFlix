@@ -365,7 +365,7 @@ class _IdentifyDialogState extends State<IdentifyDialog> {
       // A new Emby library has no providers turned on, so a search of only
       // the enabled ones finds nothing.
       'IncludeDisabledProviders':
-          GetIt.instance<MediaServerClient>().serverType == ServerType.emby,
+          false,
       'SearchProviderName': ?providerName,
     });
   }

@@ -24,8 +24,6 @@ import '../../util/platform_detection.dart';
 import '../screens/admin/admin_nav.dart';
 import '../screens/admin/admin_routes.dart';
 import '../../util/signed_in_server_features.dart';
-import '../screens/auth/emby_connect_screen.dart';
-import '../screens/auth/plex_sign_in_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/server_screen.dart';
 import '../screens/auth/server_select_screen.dart';
@@ -278,15 +276,6 @@ final appRouter = GoRouter(
       builder: (context, state) => const SetupWizardScreen(),
     ),
     GoRoute(
-      path: Destinations.embyConnect,
-      builder: (context, state) => const EmbyConnectScreen(),
-    ),
-    GoRoute(
-      path: Destinations.plexSignIn,
-      builder: (context, state) =>
-          PlexSignInScreen(address: state.uri.queryParameters['address']),
-    ),
-    GoRoute(
       path: Destinations.webDiagnostics,
       builder: (context, state) => WebDiagnosticsScreen(
         reason: state.uri.queryParameters['reason'],
@@ -309,7 +298,7 @@ final appRouter = GoRouter(
         final server = serverId == null
             ? null
             : GetIt.instance<ServerRepository>().getServer(serverId);
-        return server?.serverType == ServerType.plex
+        return false
             ? Destinations.plexSignIn
             : null;
       },
@@ -341,15 +330,6 @@ final appRouter = GoRouter(
         final session = GetIt.instance<SessionRepository>();
         return HomeScreen(key: ValueKey(session.activeUserId ?? ''));
       },
-    ),
-    GoRoute(
-      path: Destinations.watchParty,
-      builder: (context, state) => WatchPartyLinkScreen(
-        code: state.uri.queryParameters['code'],
-        serverId: state.uri.queryParameters['serverId'],
-        address: state.uri.queryParameters['address'],
-        switched: state.uri.queryParameters['userId'] != null,
-      ),
     ),
     GoRoute(
       path: Destinations.search,

@@ -25,10 +25,7 @@ import 'package:go_router/go_router.dart';
 import 'package:volume_controller/volume_controller.dart';
 import 'package:logger/logger.dart';
 import 'package:playback_core/playback_core.dart';
-import 'package:playback_silo/playback_silo.dart' show siloEndedOnServerMessage;
 import 'package:server_core/server_core.dart';
-import 'package:server_silo/server_silo.dart'
-    show SiloTokens, SiloUsersApi, siloAccessChangedEvent;
 
 import '../../data/models/aggregated_item.dart';
 import '../../data/services/carplay_service.dart';
@@ -41,17 +38,13 @@ import '../../data/services/topshelf_service.dart';
 import '../../data/services/tv_channels_service.dart';
 import '../../data/services/watch_next_service.dart';
 import '../../data/services/media_server_client_factory.dart';
-import '../services/silo_household.dart';
-import '../services/silo_token_storage.dart';
 import '../../data/services/achievements_service.dart';
 import '../../data/services/item_membership_service.dart';
 import '../../data/utils/merged_copies.dart';
-import '../../data/services/plex_tv_service.dart';
 import '../../data/services/plugin_sync_service.dart';
 import '../../data/services/push_messaging_service.dart';
 import '../../data/services/remote_search_session.dart';
 import '../../data/services/server_messages_service.dart';
-import '../../data/services/silo_playback_control_socket.dart';
 import '../../data/services/socket_handler.dart';
 import '../../playback/remote_media_notification_service.dart';
 import '../../data/services/user_data_sync.dart';
@@ -77,7 +70,6 @@ import '../models/server.dart';
 import '../models/user.dart';
 import 'server_repository.dart';
 import 'user_repository.dart';
-import '../../watch_party/silo_watch_party_manager.dart';
 import '../../preview/preview_mode.dart';
 
 enum SessionState { ready, restoring, switching }
@@ -143,9 +135,6 @@ class SessionRepository {
   int _accountChangesInProgress = 0;
   StreamSubscription<ServerWebSocketMessage>? _remoteCommandSubscription;
 
-  /// Silo's per-session control lane, for a Silo session playing from any
-  /// server. Made at the first sign-in.
-  SiloPlaybackControlSocket? _siloPlaybackControl;
   RemoteSearchSession? _remoteSearch;
   StreamSubscription<ServerWebSocketMessage>? _pluginEventSubscription;
   StreamSubscription<ServerWebSocketMessage>? _accessChangedSubscription;
@@ -173,7 +162,6 @@ class SessionRepository {
     GoRouter? router,
   }) : _router = router ?? appRouter;
 
-  late final _siloTokens = SiloTokenStorage(_authStore);
 
   final GoRouter _router;
 
@@ -327,15 +315,6 @@ class SessionRepository {
     }
     final user = users[userIndex];
 
-    // A PIN-locked Silo profile without a live proof can't act yet: whoever
-    // switches asks for the PIN first. At start-up this sends the
-    // person to the server's user grid, where tapping the profile asks.
-    if (_siloTokens.needsPin(user)) {
-      _logger.i('Silo profile $userId needs its PIN before it can be used');
-      _setState(SessionState.ready);
-      return false;
-    }
-
     final token = await _credentialStore.getToken(serverId);
     final accessToken = user.accessToken.isNotEmpty ? user.accessToken : token;
 
@@ -347,11 +326,7 @@ class SessionRepository {
       return false;
     }
 
-    // An address that never answers would hold startup for the whole probe,
-    // so the saved one is used past a short wait. The probe carries on and
-    // saves a better one for next time.
-    final address = await _bestPlexAddress(server)
-        .timeout(const Duration(seconds: 2), onTimeout: () => server.address);
+    final address = server.address;
     final client = _clientFactory.getClient(
       serverId: serverId,
       serverType: server.serverType,
@@ -360,16 +335,6 @@ class SessionRepository {
     // A client kept from an earlier session still has the old address.
     if (address != server.address) client.baseUrl = address;
 
-    // A Silo profile restores its account's token pair and profile, because
-    // the stored access token alone can't refresh.
-    _siloTokens.putLogin(
-      client: client,
-      user: user,
-      accessToken: accessToken,
-      onEnded: () => _onSiloLoginEnded(serverId, userId, user.name),
-    );
-    siloClientOf(client)?.onProfileProofRejected = () =>
-        _onSiloProofRejected(serverId, userId);
     client.userId = userId;
 
     // A stored token can be long dead, and everything past this point fires
@@ -393,7 +358,6 @@ class SessionRepository {
           _logger.w('Stored access token was rejected. Logging out.');
           // Point the teardown at this session so it removes the right
           // stored credentials.
-          _forgetUnrememberedPinOfActive();
           _activeServerId = serverId;
           _activeUserId = userId;
           await destroyCurrentSession(tokenKnownInvalid: true);
@@ -422,27 +386,15 @@ class SessionRepository {
       _socketHandler.connectTo(client);
     }
     _bindRemoteCommandHandling();
-    _bindSiloPlaybackControl();
     _bindCapabilityReporting(client);
     _bindPluginEventHandling(client);
-    _bindAccessChanges(client);
     userDataSync.bindTo(_socketHandler.events, userId: userId);
     _refreshCarBrowseTree(signedIn: true);
 
-    if (serverId != _activeServerId || userId != _activeUserId) {
-      _forgetUnrememberedPinOfActive();
-    }
     _activeServerId = serverId;
     _activeUserId = userId;
 
-    // A Silo profile records when it was last used: the account switcher
-    // sorts by it, and another server's rows read the most recent one.
-    var activeUser = user;
-    if (user.isSiloProfile) {
-      activeUser = user.copyWith(lastUsed: DateTime.now());
-      await _authStore.putUser(activeUser);
-    }
-    _userRepository.setCurrentUser(activeUser);
+    _userRepository.setCurrentUser(user);
     await _authPrefs.setLastServerId(serverId);
     await _authPrefs.setLastUserId(userId);
 
@@ -483,22 +435,6 @@ class SessionRepository {
     return true;
   }
 
-  /// The best address a Plex server answers at right now, saved when it
-  /// changed. Without an answer the saved one stays.
-  Future<String> _bestPlexAddress(Server server) async {
-    if (server.candidateAddresses.length < 2 ||
-        !GetIt.instance.isRegistered<PlexTvService>()) {
-      return server.address;
-    }
-    final best = await GetIt.instance<PlexTvService>().findReachableUri(
-      server.candidateAddresses,
-      server.id,
-    );
-    if (best == null || best == server.address) return server.address;
-    await _serverRepository.saveServer(server.copyWith(address: best));
-    return best;
-  }
-
   Future<void> _postLoginSync(
     MediaServerClient client,
     PrivateUser user,
@@ -522,7 +458,6 @@ class SessionRepository {
     )) {
       return;
     }
-    unawaited(_syncSiloHousehold(client, user, serverId));
 
     // The settings entry and the friends button stay hidden until this
     // answers. It doesn't wait for the settings sync, which on a first
@@ -583,8 +518,7 @@ class SessionRepository {
       // The avatar URLs carry this tag, so syncing it shows a picture changed
       // on another device. The client is shared by the server's users, so a
       // reply for someone else keeps the stored tag.
-      final imageTag =
-          client.serverType == ServerType.plex || serverUser.id != user.id
+      final imageTag = serverUser.id != user.id
           ? user.imageTag
           : serverUser.primaryImageTag;
       final imageTagChanged = (imageTag ?? '') != (user.imageTag ?? '');
@@ -632,51 +566,6 @@ class SessionRepository {
       }
     } catch (_) {}
     return true;
-  }
-
-  /// Reads the active Silo account's household again and stores it, so
-  /// profiles added, renamed, deleted or locked with a PIN on the web since
-  /// sign-in show in the user grid and the switcher. A login stored with the
-  /// main profile alone gets its other profiles this way. Best effort: the
-  /// next start tries again.
-  Future<void> _syncSiloHousehold(
-    MediaServerClient client,
-    PrivateUser user,
-    String serverId,
-  ) async {
-    final accountId = user.siloAccountId;
-    final silo = siloClientOf(client);
-    if (accountId == null || silo == null) return;
-    try {
-      final members = await (silo.usersApi as SiloUsersApi).getHousehold();
-      if (members.isEmpty) return;
-      await SiloHousehold(_authStore).store(
-        serverId: serverId,
-        accountId: accountId,
-        members: members,
-        accessToken: silo.session.accessToken ?? user.accessToken,
-      );
-    } catch (e) {
-      _logger.w('Reading the Silo household failed: $e');
-    }
-  }
-
-  /// Silo said the login's access changed: the libraries, rating limits or
-  /// permissions it decides may be different now. The Silo client has
-  /// already forgotten its reads. This reads the user again (a refused login
-  /// ends the session as at start) and reloads Home.
-  Future<void> _onSiloAccessChanged(MediaServerClient client) async {
-    final serverId = _activeServerId;
-    final userId = _activeUserId;
-    if (serverId == null || userId == null) return;
-    final user = _authStore
-        .getUsers(serverId)
-        .where((u) => u.id == userId)
-        .firstOrNull;
-    if (user == null) return;
-    if (await _refreshServerUser(client, user, serverId)) {
-      homeRefreshBus.requestNowOrAfterNavigation();
-    }
   }
 
   /// Called when the app moves to the background. After a grace period this
@@ -778,53 +667,6 @@ class SessionRepository {
     return false;
   }
 
-  /// Silo refused to renew the login of [userId] on [serverId] (revoked from
-  /// Silo's sessions page, or idle past the refresh token's expiry). If that
-  /// is still the active session, sign out the way a rejected token at
-  /// start-up does, and open the login screen with the name filled in.
-  ///
-  /// Jellyfin and Emby have no equivalent signal mid-session. Silo's refused
-  /// refresh is unambiguous, since only a 401 on the refresh ends a session.
-  void _onSiloLoginEnded(String serverId, String userId, String name) {
-    if (_activeServerId != serverId || _activeUserId != userId) return;
-    // Ended by the removal's own sign-out: removeServer finishes it and the
-    // app stays on server select.
-    if (_removingServerId == serverId) return;
-    _logger.w('Silo refused to renew the login. Signing out.');
-    unawaited(() async {
-      // The login was the whole account's: its other profiles can't act
-      // without it either.
-      await _removeSiloSiblings(serverId, userId);
-      await destroyCurrentSession(tokenKnownInvalid: true);
-      _router.go(
-        '${Destinations.login}?serverId=$serverId&username=${Uri.encodeComponent(name)}',
-      );
-    }());
-  }
-
-  /// Silo no longer takes the active profile's PIN proof (its PIN was set,
-  /// changed or reset elsewhere). The proof goes, and the server's profiles
-  /// open, where picking the profile asks for the PIN again.
-  void _onSiloProofRejected(String serverId, String userId) {
-    if (_activeServerId != serverId || _activeUserId != userId) return;
-    final user = _authStore
-        .getUsers(serverId)
-        .where((u) => u.id == userId)
-        .firstOrNull;
-    if (user == null) return;
-    _logger.w('Silo refused the profile\'s PIN proof. Asking for the PIN.');
-    unawaited(() async {
-      try {
-        await _siloTokens.forgetProfileToken(user);
-      } catch (e) {
-        _logger.w('Forgetting the refused PIN proof failed: $e');
-      }
-      final silo = _clientFactory.getClientIfExists(serverId);
-      if (silo != null) siloClientOf(silo)?.profileToken = null;
-      _router.go('${Destinations.server}?serverId=$serverId');
-    }());
-  }
-
   bool _hasOtherSignedInUser(String? serverId, String? userId) =>
       _authStore.getServers().any(
         (server) => _authStore.getUsers(server.id).any(
@@ -833,34 +675,6 @@ class SessionRepository {
               !(u.serverId == serverId && u.id == userId),
         ),
       );
-
-  /// The other stored profiles of [userId]'s Silo account on [serverId].
-  /// Empty for Jellyfin and Emby users and for a lone profile.
-  List<PrivateUser> _siloSiblings(String serverId, String? userId) {
-    final users = _authStore.getUsers(serverId);
-    final accountId = users
-        .where((u) => u.id == userId)
-        .firstOrNull
-        ?.siloAccountId;
-    if (accountId == null) return const [];
-    return [
-      for (final u in users)
-        if (u.siloAccountId == accountId && u.id != userId) u,
-    ];
-  }
-
-  Future<void> _removeSiloSiblings(String serverId, String userId) async {
-    for (final sibling in _siloSiblings(serverId, userId)) {
-      await _authStore.removeUser(serverId, sibling.id);
-    }
-  }
-
-  /// How many other profiles of the active user's Silo account are stored
-  /// here. "Sign out" takes them too.
-  int get activeSiloSiblingCount {
-    final serverId = _activeServerId;
-    return serverId == null ? 0 : _siloSiblings(serverId, _activeUserId).length;
-  }
 
   Future<bool> _pingsInTime(MediaServerClient client) async {
     try {
@@ -878,32 +692,6 @@ class SessionRepository {
     final getIt = GetIt.instance;
     if (!getIt.isRegistered<ConnectivityService>()) return;
     getIt<ConnectivityService>().reportServerUnanswered();
-  }
-
-  /// Leaving a Silo profile whose PIN is asked for every time locks it
-  /// again, however it is left: a switch, a sign-out or a rejected token.
-  void _forgetUnrememberedPinOfActive() {
-    final serverId = _activeServerId;
-    final userId = _activeUserId;
-    if (serverId == null || userId == null) return;
-    final user = _authStore
-        .getUsers(serverId)
-        .where((u) => u.id == userId)
-        .firstOrNull;
-    if (user != null) _siloTokens.forgetUnrememberedPin(user);
-  }
-
-  /// Signs the whole Silo account out on this device: every stored
-  /// profile of the active user's account goes, the login is ended on Silo
-  /// and its tokens are forgotten. For any other user it is the same as
-  /// [destroyCurrentSession].
-  Future<void> signOutSiloAccount() async {
-    final serverId = _activeServerId;
-    final userId = _activeUserId;
-    if (serverId != null && userId != null) {
-      await _removeSiloSiblings(serverId, userId);
-    }
-    await destroyCurrentSession();
   }
 
   /// [tokenKnownInvalid] is set when the server has already rejected the
@@ -936,7 +724,7 @@ class SessionRepository {
       // Read before the store entry goes. The sign-out above has already
       // ended the signed-in login.
       final logins = removed == null
-          ? const <(String, SiloTokens?)>[]
+          ? const <String>[]
           : _savedLogins(removed);
       await _serverRepository.deleteServer(serverId);
       if (removed != null && logins.isNotEmpty) {
@@ -950,44 +738,29 @@ class SessionRepository {
     }
   }
 
-  /// The logins saved for [server], each as its token and, for Silo, the
-  /// account's pair (its profiles share one). Jellyfin and Emby keep one
-  /// access token per user. Plex has no server-side sign-out. A token another
-  /// saved server still holds (the same server under a second address) is
-  /// left alone, so that entry stays signed in.
-  List<(String, SiloTokens?)> _savedLogins(Server server) {
-    final List<(String, SiloTokens?)> logins = switch (server.serverType) {
-      ServerType.silo => [
-        for (final accountId in _authStore.getSiloAccountIds(server.id))
-          if (_siloTokens.read(server.id, accountId) case final pair?)
-            (pair.refreshToken, pair),
-      ],
-      ServerType.jellyfin || ServerType.emby => [
-        for (final token in {
-          for (final user in _authStore.getUsers(server.id))
-            if (user.accessToken.isNotEmpty) user.accessToken,
-        })
-          (token, null),
-      ],
-      ServerType.plex => const [],
-    };
+  /// The access tokens saved for [server]. A token another saved server
+  /// still holds (the same server under a second address) is left alone, so
+  /// that entry stays signed in.
+  List<String> _savedLogins(Server server) {
+    final logins = <String>[
+      ...{
+        for (final user in _authStore.getUsers(server.id))
+          if (user.accessToken.isNotEmpty) user.accessToken,
+      },
+    ];
     if (logins.isEmpty) return logins;
     final elsewhere = _tokensElsewhere(server.id);
     return [
       for (final login in logins)
-        if (!elsewhere.contains(login.$1)) login,
+        if (!elsewhere.contains(login)) login,
     ];
   }
 
-  /// The tokens the saved servers other than [serverId] hold: each user's
-  /// access token and each Silo account's refresh token.
+  /// The tokens the saved servers other than [serverId] hold.
   Set<String> _tokensElsewhere(String serverId) => {
     for (final other in _authStore.getServers())
-      if (other.id != serverId) ...[
+      if (other.id != serverId)
         for (final user in _authStore.getUsers(other.id)) user.accessToken,
-        for (final accountId in _authStore.getSiloAccountIds(other.id))
-          ?_siloTokens.read(other.id, accountId)?.refreshToken,
-      ],
   }..remove('');
 
   /// Whether another saved server holds [userId]'s login on [serverId], so
@@ -998,24 +771,15 @@ class SessionRepository {
         .where((u) => u.id == userId)
         .firstOrNull;
     if (user == null) return false;
-    final accountId = user.siloAccountId;
-    final token = accountId == null
-        ? user.accessToken
-        : _siloTokens.read(serverId, accountId)?.refreshToken ?? '';
+    final token = user.accessToken;
     return token.isNotEmpty && _tokensElsewhere(serverId).contains(token);
   }
 
   /// Signs [logins] out on [server], each on a client of its own so nothing
   /// is saved back for the removed server. Best effort: a server that is off
   /// or slow only costs the wait, and the login stays valid there.
-  ///
-  /// The stored pair is gone by now, so the pair read before the removal is
-  /// set directly rather than through [SiloTokenStorage.putLogin].
-  Future<void> _endLogins(
-    Server server,
-    List<(String, SiloTokens?)> logins,
-  ) async {
-    Future<void> end((String, SiloTokens?) login) async {
+  Future<void> _endLogins(Server server, List<String> logins) async {
+    Future<void> end(String token) async {
       MediaServerClient? client;
       try {
         client = _clientFactory.createStandaloneClient(
@@ -1023,12 +787,7 @@ class SessionRepository {
           serverType: server.serverType,
           baseUrl: server.address,
         );
-        final (token, pair) = login;
-        if (pair != null) {
-          siloClientOf(client)!.session.setTokens(pair);
-        } else {
-          client.accessToken = token;
-        }
+        client.accessToken = token;
         await client.authApi.logout().timeout(logoutTimeout);
       } catch (e) {
         _logger.w('Ending a saved login of removed server ${server.id}: $e');
@@ -1049,7 +808,6 @@ class SessionRepository {
       );
 
   Future<void> _destroyCurrentSession({required bool tokenKnownInvalid}) async {
-    _forgetUnrememberedPinOfActive();
     await _stopPlaybackForSessionChange();
     _remoteVolumeGeneration++;
     _remoteNavigationGeneration++;
@@ -1075,11 +833,6 @@ class SessionRepository {
     _pluginSyncService.resetState();
     ItemMembershipService.instance.clearCache();
     forgetOpenedCopies();
-    if (GetIt.instance.isRegistered<SiloWatchPartyManager>()) {
-      GetIt.instance<SiloWatchPartyManager>().onSessionChanged(
-        signedOut: true,
-      );
-    }
     if (GetIt.instance.isRegistered<AchievementsService>()) {
       GetIt.instance<AchievementsService>().reset();
     }
@@ -1091,8 +844,6 @@ class SessionRepository {
     // one profile keeps it for the account's other stored profiles, and
     // only the last one ends it on Silo. The tokens go with that
     // last profile too (AuthenticationStore.removeUser).
-    final keepsSiloLogin =
-        serverId != null && _siloSiblings(serverId, userId).isNotEmpty;
     final signedOut = serverId == null
         ? null
         : _clientFactory.getClientIfExists(serverId);
@@ -1102,7 +853,7 @@ class SessionRepository {
         serverId != null &&
         userId != null &&
         _loginHeldElsewhere(serverId, userId);
-    if (!tokenKnownInvalid && !keepsSiloLogin && !heldElsewhere()) {
+    if (!tokenKnownInvalid && !heldElsewhere()) {
       try {
         // An unreachable server doesn't hold up the sign-out. Past the wait,
         // the login may stay valid there.
@@ -1114,7 +865,6 @@ class SessionRepository {
     _remoteCommandSubscription = null;
     // The lane outlives the sign-in: only a session on the server signed
     // out of loses it (its stop normally closes it already).
-    if (signedOut != null) _siloPlaybackControl?.forget(signedOut);
     _pluginEventSubscription?.cancel();
     _pluginEventSubscription = null;
     _accessChangedSubscription?.cancel();
@@ -1131,7 +881,7 @@ class SessionRepository {
       await _credentialStore.deleteToken(serverId);
       // A profile whose account stays signed in stays listed, so the user
       // grid still offers every profile of the account.
-      if (userId != null && !keepsSiloLogin) {
+      if (userId != null) {
         await _authStore.removeUser(serverId, userId);
       }
       _clientFactory.removeClient(serverId);
@@ -1211,69 +961,6 @@ class SessionRepository {
     );
   }
 
-  /// Silo sends an administrator's message, pause, resume and stop on a lane
-  /// of the playing session rather than on the events socket. It runs through
-  /// the same handling as a Jellyfin remote. Not tied to the events socket or
-  /// to the signed-in server: it is open only while a Silo session plays, on
-  /// the server that session is on, so a title from another signed-in server
-  /// gets its lane too.
-  void _bindSiloPlaybackControl() {
-    _siloPlaybackControl ??= SiloPlaybackControlSocket.forApp(
-      handle: (message) {
-        // In a watch party the room's controls take pause and resume, and a
-        // guest of a host-only room can't: say so rather than `completed`.
-        // Only that room's interceptor refuses; a cast or SyncPlay one
-        // carries the action on.
-        if (message is PlaystateMessage &&
-            message.command.toLowerCase() != 'stop' &&
-            GetIt.instance.isRegistered<PlaybackManager>() &&
-            GetIt.instance<PlaybackManager>().hasTransportInterceptor &&
-            GetIt.instance.isRegistered<SiloWatchPartyManager>() &&
-            GetIt.instance<SiloWatchPartyManager>().blocksTransport) {
-          throw StateError('Transport belongs to the watch party');
-        }
-        return _handleRemoteCommand(message);
-      },
-      terminate: (sessionId, reason) async {
-        if (!GetIt.instance.isRegistered<PlaybackManager>()) return;
-        // Like a remote Stop, it outdates any PlayNow still on its way.
-        _remoteNavigationGeneration++;
-        await GetIt.instance<PlaybackManager>().endSessionByServer(
-          sessionId,
-          reason == null
-              ? siloEndedOnServerMessage
-              : '$siloEndedOnServerMessage\n$reason',
-        );
-      },
-      // An admin's stop with a reason: the remote Stop runs as usual (sheets
-      // closed, player dismissed, position reported), then the reason is
-      // shown the way a server message is, so it lands with no player
-      // screen left to show it. In the foreground it shows in the app, so it
-      // doesn't depend on notification permission. Showing it doesn't hold
-      // up or fail the stop.
-      stopWithReason: (sessionId, reason) async {
-        await _handleRemoteCommand(const PlaystateMessage(command: 'Stop'));
-        unawaited(
-          _showRemoteMessage(
-            reason,
-            currentAppLocalizations().siloPlaybackStoppedOnServer,
-            inAppInForeground: true,
-          ).catchError((Object error) {
-            _logger.w('Showing a Silo stop reason failed: $error');
-          }),
-        );
-      },
-      // A replan clears the resolution until the new one is up, but the
-      // player still streams from its session.
-      playedHere: (sessionId) {
-        if (!GetIt.instance.isRegistered<PlaybackManager>()) return false;
-        final manager = GetIt.instance<PlaybackManager>();
-        return manager.currentResolution?.playSessionId == sessionId ||
-            manager.ownedPlaySessionId == sessionId;
-      },
-    );
-  }
-
   /// A server that restarts forgets every session it held, and the one it
   /// builds for the next request carries no capabilities, which is what makes
   /// it refuse remote control. Saying them again on each connect is what puts
@@ -1303,15 +990,6 @@ class SessionRepository {
               .catchError((_) {}),
         );
       } catch (_) {}
-    });
-  }
-
-  void _bindAccessChanges(MediaServerClient client) {
-    _accessChangedSubscription?.cancel();
-    _accessChangedSubscription = _socketHandler.events.listen((event) {
-      if (event is ServerEventMessage && event.type == siloAccessChangedEvent) {
-        unawaited(_onSiloAccessChanged(client));
-      }
     });
   }
 
@@ -1984,8 +1662,6 @@ class SessionRepository {
     _remoteKeys.releaseAll();
     _remoteSearch?.close();
     _remoteCommandSubscription?.cancel();
-    _siloPlaybackControl?.dispose();
-    _siloPlaybackControl = null;
     _pluginEventSubscription?.cancel();
     _accessChangedSubscription?.cancel();
     _stateController.close();

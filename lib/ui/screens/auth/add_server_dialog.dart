@@ -7,17 +7,14 @@ import 'package:server_core/server_core.dart';
 
 import '../../../auth/models/server.dart';
 import '../../../auth/repositories/server_repository.dart';
-import '../../../data/services/plex_tv_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../preference/user_preferences.dart';
 import '../../../util/focus/dpad_keys.dart';
 import '../../../util/platform_detection.dart';
-import '../../../util/silo_failure_message.dart';
 import '../../widgets/allow_self_signed_dialog.dart';
 import '../../widgets/client_certificate_dialog.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/server_type_icon.dart';
-import '../../widgets/silo_native_offer_dialog.dart';
 
 /// Where the server screen goes once [AddServerDialog] closes.
 sealed class AddServerOutcome {
@@ -28,17 +25,6 @@ class AddServerSaved extends AddServerOutcome {
   const AddServerSaved(this.serverId);
 
   final String serverId;
-}
-
-/// The Plex sign-in, with [address] when the one typed in was a Plex server.
-class AddServerPlexSignIn extends AddServerOutcome {
-  const AddServerPlexSignIn([this.address]);
-
-  final String? address;
-}
-
-class AddServerEmbyConnect extends AddServerOutcome {
-  const AddServerEmbyConnect();
 }
 
 /// Opens [AddServerDialog] centered on every platform. An address already in
@@ -78,25 +64,10 @@ const _warningText = Color(0xFFFFD27A);
     tile: const Color(0x29AA5CC3),
     glyph: const Color(0xFFC88BE0),
   ),
-  ServerType.emby => (
-    tile: const Color(0x2452B54B),
-    glyph: const Color(0xFF7BD175),
-  ),
-  ServerType.plex => (
-    tile: const Color(0x24E5A00D),
-    glyph: const Color(0xFFF2BC45),
-  ),
-  ServerType.silo => (
-    tile: const Color(0x245EC7BC),
-    glyph: const Color(0xFF5EC7BC),
-  ),
 };
 
 String _brand(ServerType type) => switch (type) {
   ServerType.jellyfin => 'Jellyfin',
-  ServerType.emby => 'Emby',
-  ServerType.plex => 'Plex',
-  ServerType.silo => 'Silo',
 };
 
 ButtonStyle _primaryStyle({bool compact = false}) {
@@ -419,11 +390,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
     });
 
     try {
-      final server = await widget.serverRepo.addServer(
-        address,
-        offerSiloNative: (offer) async =>
-            mounted && await confirmSiloNativeServer(context, offer),
-      );
+      final server = await widget.serverRepo.addServer(address);
       if (!mounted) return;
       if (server != null) {
         setState(() {
@@ -435,25 +402,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
         _focusLater(_continueFocus);
         return;
       }
-      // Only Jellyfin, Emby and Silo answer that probe, so a Plex server goes
-      // to its plex.tv sign-in.
-      final plexUri = GetIt.instance.isRegistered<PlexTvService>()
-          ? await GetIt.instance<PlexTvService>().findServerAt(address)
-          : null;
-      if (!mounted) return;
-      if (plexUri != null) {
-        _close(AddServerPlexSignIn(plexUri));
-        return;
-      }
       final failure = widget.serverRepo.lastFailure;
-      final unsupportedSilo = failure?.unsupportedSilo;
-      if (unsupportedSilo != null) {
-        _siloUpdateMessage = SiloUpdateRequired.of(
-          unsupportedSilo,
-        ).message(widget.l10n);
-        _fail(_Failure.siloUpdate);
-        return;
-      }
       final clientCert = failure?.clientCertCandidate;
       if (clientCert != null) {
         _clientCertAddress = clientCert;
@@ -696,8 +645,6 @@ class _AddServerDialogState extends State<AddServerDialog> {
 
   Widget _chooseStep(AppLocalizations l10n) {
     final accent = AppColorScheme.accent;
-    final plex = _serverTint(ServerType.plex);
-    final emby = _serverTint(ServerType.emby);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -715,30 +662,6 @@ class _AddServerDialogState extends State<AddServerDialog> {
           title: l10n.serverAddress,
           subtitle: l10n.addServerAddressChoice,
           onTap: () => _goTo(_Step.address),
-        ),
-        const SizedBox(height: 10),
-        _ChoiceCard(
-          tileColor: plex.tile,
-          icon: ServerTypeIcon(
-            serverType: ServerType.plex,
-            size: 22,
-            color: plex.glyph,
-          ),
-          title: l10n.signInWithPlex,
-          subtitle: l10n.addServerPlexChoice,
-          onTap: () => _close(const AddServerPlexSignIn()),
-        ),
-        const SizedBox(height: 10),
-        _ChoiceCard(
-          tileColor: emby.tile,
-          icon: ServerTypeIcon(
-            serverType: ServerType.emby,
-            size: 24,
-            color: emby.glyph,
-          ),
-          title: l10n.embyConnect,
-          subtitle: l10n.embyConnectSignInSubtitle,
-          onTap: () => _close(const AddServerEmbyConnect()),
         ),
       ],
     );

@@ -29,7 +29,6 @@ import '../../../util/focus/dpad_keys.dart';
 import '../../../util/pin_code_util.dart';
 import '../../../util/platform_detection.dart';
 import '../../../util/server_url.dart';
-import '../../../util/silo_failure_message.dart';
 import '../../../util/web_diagnostics_failure.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/allow_self_signed_dialog.dart';
@@ -37,7 +36,6 @@ import '../../widgets/client_certificate_dialog.dart';
 import '../../widgets/login_scaffold.dart';
 import '../../widgets/pin_entry_dialog.dart';
 import '../../widgets/sign_in_qr_code.dart';
-import 'silo_password_change_dialog.dart';
 
 final _kAccent = AppColorScheme.accent;
 
@@ -173,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
   /// way for the old code neither signs in nor schedules another.
   int _quickConnectGeneration = 0;
 
-  bool get _isSilo => _server?.serverType == ServerType.silo;
+  bool get _isSilo => false;
 
   bool get _hasUsername => widget.prefillUsername != null;
   bool get _hasPassword => widget.hasPassword;
@@ -466,11 +464,6 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       final l10n = AppLocalizations.of(context);
-      final siloFailure = SiloFailure.of(e);
-      if (siloFailure != null) {
-        setState(() => _errorMessage = siloFailure.message(l10n));
-        return;
-      }
       final isQcDisabled = status == 401 ||
           detail.toLowerCase().contains('disabled') ||
           detail.toLowerCase().contains('quickconnect is disabled') ||
@@ -567,20 +560,13 @@ class _LoginScreenState extends State<LoginScreen> {
       secret: secret,
     );
     if (!mounted) return;
-    if (authResult case SiloChooseProfile(:final serverId)) {
-      _openProfileChoice(serverId);
-      return;
-    }
     if (authResult is! Authenticated) {
       final l10n = AppLocalizations.of(context);
       setState(() {
         _quickConnectEnded = true;
         _errorMessage = switch (authResult) {
           SignInForbidden() => l10n.loginForbidden,
-          SiloCodeSignInPasswordChangeRequired() =>
-            l10n.siloCodeSignInPasswordChangeRequired,
           ServerUnavailable() => l10n.serverUnavailable,
-          SiloRequestRefused(:final failure) => failure.message(l10n),
           ApiClientError(:final error) => error,
           _ => l10n.loginFailed,
         };
@@ -779,14 +765,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// A Silo account with several household profiles (or a PIN-locked one)
-  /// signed in: its profiles are stored as the server's users, so the
-  /// server's user grid is the "who's watching" picker.
-  void _openProfileChoice(String serverId) {
-    setState(() => _isLoading = false);
-    context.go('${Destinations.server}?serverId=$serverId');
-  }
-
   Future<void> _login() async {
     // The sign in button goes dead once this is running, but the flag only
     // reaches it on the next build, and the password field submits straight
@@ -812,29 +790,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!mounted) return;
 
-      if (result case SiloPasswordChangeRequired(
-        :final minimumLength,
-        :final maximumBytes,
-      )) {
-        final outcome = await SiloPasswordChangeDialog.show(
-          context,
-          minimumLength: minimumLength,
-          maximumBytes: maximumBytes,
-          temporaryPassword: _passwordController.text,
-          onSubmit: _authRepo.changeRequiredSiloPassword,
-          onCancel: _authRepo.cancelRequiredSiloPasswordChange,
-        );
-        if (!mounted) return;
-        if (outcome == null) {
-          // Canceling ended the login, so go back to the form.
-          setState(() => _isLoading = false);
-          return;
-        }
-        // From here on the new password is the one that signs in (and the
-        // one handed on after sign-in, for Seerr).
-        _passwordController.text = outcome.newPassword;
-        result = outcome.state;
-      }
 
       final l10n = AppLocalizations.of(context);
       switch (result) {
@@ -884,18 +839,10 @@ class _LoginScreenState extends State<LoginScreen> {
           _finishLoginWithError(l10n.loginForbidden);
         case ServerUnavailable():
           _finishLoginWithError(l10n.serverUnavailable);
-        case SiloRequestRefused(:final failure):
-          _finishLoginWithError(failure.message(l10n));
-        case SiloChooseProfile(:final serverId):
-          _openProfileChoice(serverId);
         case UntrustedCertificate():
           _showUntrustedCertificate();
         case ClientCertificateRequired():
           unawaited(_showClientCertificateRequired());
-        case SiloPasswordChangeUnavailable():
-          _finishLoginWithError(l10n.siloPasswordChangeUnavailable);
-        case SiloPasswordChangedSignInAgain():
-          _finishLoginWithError(l10n.siloPasswordChangedSignInAgain);
         default:
           _finishLoginWithError(l10n.loginFailed);
       }

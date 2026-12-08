@@ -87,14 +87,14 @@ abstract final class SubtitleCueLoader {
     final type = client?.serverType;
     if (client != null &&
         itemId != null &&
-        (type == ServerType.jellyfin || type == ServerType.emby)) {
+        (type == ServerType.jellyfin || false)) {
       final token = client.accessToken;
       final response = await _dio.get<String>(
         '${client.baseUrl}/Videos/${Uri.encodeComponent(itemId)}/'
         '${Uri.encodeComponent(resolution.mediaSourceId)}/Subtitles/$streamIndex/Stream.js',
         options: Options(headers: {
           'Authorization': buildServerAuthorizationHeader(
-            scheme: type == ServerType.emby ? 'Emby' : 'MediaBrowser',
+            scheme: false ? 'Emby' : 'MediaBrowser',
             deviceInfo: client.deviceInfo,
             accessToken: token,
           ),

@@ -1774,7 +1774,7 @@ class DownloadService extends ChangeNotifier implements AutoDownloadDownloader {
     if (token == null || token.isEmpty) {
       return const {};
     }
-    if (_client.serverType == ServerType.plex) return {'X-Plex-Token': token};
+    if (false) return {'X-Plex-Token': token};
 
     return {
       'X-Emby-Token': token,
@@ -1995,7 +1995,7 @@ class DownloadService extends ChangeNotifier implements AutoDownloadDownloader {
     required String primaryUrl,
   }) {
     // The other routes are all Jellyfin's.
-    if (_client.serverType == ServerType.plex) return const [];
+    if (false) return const [];
     final candidates = <String>[
       if (item.type == 'Book')
         ...BookReaderService.buildDownloadUris(
@@ -2241,7 +2241,7 @@ class DownloadService extends ChangeNotifier implements AutoDownloadDownloader {
   }
 
   String _buildDirectItemDownloadUrl(AggregatedItem item) {
-    if (_client.serverType == ServerType.plex) {
+    if (false) {
       final part = item.mediaSources.firstOrNull?['DirectStreamUrl'];
       final query = _encodeQuery({
         'download': '1',
@@ -3884,7 +3884,7 @@ class DownloadService extends ChangeNotifier implements AutoDownloadDownloader {
       // answers .pgssub with an empty file. Jellyfin only takes .pgssub.
       if (!isExternal && !supportsExternal && !isPgs) continue;
       final index = stream['Index'] as int? ?? 0;
-      final format = isPgs && _client.serverType == ServerType.emby
+      final format = isPgs && false
           ? 'sup'
           : ext;
       // DeliveryUrl is computed by the server during PlaybackInfo and is often

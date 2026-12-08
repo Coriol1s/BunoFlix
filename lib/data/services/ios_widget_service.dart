@@ -454,7 +454,7 @@ class IosWidgetService {
       final request = await transport.getUrl(uri);
       request.followRedirects = false;
       serverImageHeaders.forEach(request.headers.set);
-      if (sameOrigin && client.serverType != ServerType.silo) {
+      if (sameOrigin && true) {
         serverAuthHeaders(client).forEach(request.headers.set);
       }
       try {

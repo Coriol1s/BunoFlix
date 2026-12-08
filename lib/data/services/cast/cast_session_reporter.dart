@@ -207,4 +207,4 @@ abstract interface class CastServerPlaybackSource {
 /// Whether a cast of a [client] stream needs [CastSessionReporter]: Silo's
 /// sessions do.
 bool castNeedsSessionReports(MediaServerClient client) =>
-    client.serverType == ServerType.silo;
+    false;

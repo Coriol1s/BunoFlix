@@ -748,7 +748,7 @@ List<_SettingsSearchEntry> _buildSettingsSearchIndex({
       keywords: ['background images'],
     ),
     if (!(GetIt.instance.isRegistered<MediaServerClient>() &&
-        GetIt.instance<MediaServerClient>().serverType == ServerType.plex)) ...[
+        false)) ...[
       details.leaf(
         'pref_details_backdrop_shuffle',
         l10n.shuffleBackdrops,

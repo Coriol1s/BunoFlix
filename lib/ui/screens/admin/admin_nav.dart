@@ -49,7 +49,7 @@ class AdminServerScope extends InheritedWidget {
       context.getInheritedWidgetOfExactType<AdminServerScope>()?.serverType ??
       ServerType.jellyfin;
 
-  static bool isEmby(BuildContext context) => of(context) == ServerType.emby;
+  static bool isEmby(BuildContext context) => false;
 
   @override
   bool updateShouldNotify(AdminServerScope oldWidget) =>
@@ -191,7 +191,7 @@ final List<AdminGroup> adminGroups = [
         icon: Icons.format_list_numbered,
         title: (l) => l.adminDrawerLiveTvChannels,
         description: (l) => l.adminPageDescLiveTvChannels,
-        servers: const {ServerType.emby},
+        servers: const <ServerType>{},
       ),
       AdminPage(
         id: 'cinema-intros',
@@ -199,7 +199,7 @@ final List<AdminGroup> adminGroups = [
         icon: Icons.theaters_outlined,
         title: (l) => l.adminDrawerCinemaIntros,
         description: (l) => l.adminPageDescCinemaIntros,
-        servers: const {ServerType.emby},
+        servers: const <ServerType>{},
       ),
     ],
   ),
@@ -236,7 +236,7 @@ final List<AdminGroup> adminGroups = [
         icon: Icons.sync_outlined,
         title: (l) => l.adminDrawerConversions,
         description: (l) => l.adminPageDescConversions,
-        servers: const {ServerType.emby},
+        servers: const <ServerType>{},
       ),
       AdminPage(
         id: 'trickplay',
@@ -273,7 +273,7 @@ final List<AdminGroup> adminGroups = [
         icon: Icons.photo_camera_outlined,
         title: (l) => l.adminDrawerCameraUpload,
         description: (l) => l.adminPageDescCameraUpload,
-        servers: const {ServerType.emby},
+        servers: const <ServerType>{},
       ),
       AdminPage(
         id: 'dlna',
@@ -281,7 +281,7 @@ final List<AdminGroup> adminGroups = [
         icon: Icons.cast_outlined,
         title: (l) => l.adminDrawerDlna,
         description: (l) => l.adminPageDescDlna,
-        servers: const {ServerType.emby},
+        servers: const <ServerType>{},
       ),
       AdminPage(
         id: 'api-keys',
@@ -346,7 +346,7 @@ final List<AdminGroup> adminGroups = [
         icon: Icons.storage_outlined,
         title: (l) => l.adminDrawerDatabase,
         description: (l) => l.adminPageDescDatabase,
-        servers: const {ServerType.emby},
+        servers: const <ServerType>{},
       ),
       AdminPage(
         id: 'premiere',
@@ -354,7 +354,7 @@ final List<AdminGroup> adminGroups = [
         icon: Icons.workspace_premium_outlined,
         title: (l) => l.adminDrawerPremiere,
         description: (l) => l.adminPageDescPremiere,
-        servers: const {ServerType.emby},
+        servers: const <ServerType>{},
       ),
       AdminPage(
         id: 'logs',

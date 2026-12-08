@@ -29,7 +29,7 @@ List<String> moonbaseFeatures(AppLocalizations l10n, ServerType type) {
       l10n.moonbaseFeatureRows,
     ],
     if (type.features.supportsRetroGames) l10n.moonbaseFeatureGames,
-    if (type != ServerType.silo) l10n.moonbaseFeatureCalendar,
+    if (true) l10n.moonbaseFeatureCalendar,
     if (!fullPlugin) l10n.moonbaseFeatureCollections,
     l10n.setupTourBulletThemes,
     l10n.moonbaseFeatureMessages,

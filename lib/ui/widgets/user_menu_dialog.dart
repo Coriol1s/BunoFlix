@@ -13,7 +13,6 @@ import '../../auth/models/user.dart';
 import '../../auth/repositories/server_repository.dart';
 import '../../auth/repositories/session_repository.dart';
 import '../../auth/repositories/user_repository.dart';
-import '../../auth/services/silo_household.dart';
 import '../../auth/store/authentication_store.dart';
 import '../../data/services/media_server_client_factory.dart';
 import '../../l10n/app_localizations.dart';
@@ -22,10 +21,8 @@ import '../../data/services/profile_picture_service.dart';
 import '../../data/services/server_pin_service.dart';
 import '../../util/platform_detection.dart';
 import '../../util/signed_in_server_features.dart';
-import '../../util/silo_failure_message.dart';
 import '../navigation/destinations.dart';
 import 'adaptive/adaptive_dialog.dart';
-import '../screens/auth/silo_profile_unlock.dart';
 import '../screens/settings/settings_side_panel.dart';
 import 'navigation_layout.dart';
 import 'overlay_sheet.dart';
@@ -242,7 +239,6 @@ class _AccountDialogState extends State<_AccountDialog> {
       final active = _accounts.indexWhere(_isActive);
       _selected = active < 0 ? 0 : active;
     });
-    _refreshSiloAvatars();
     if (_accounts.isNotEmpty && !PlatformDetection.useMobileUi) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _carouselFocus.requestFocus();
@@ -261,39 +257,9 @@ class _AccountDialogState extends State<_AccountDialog> {
         account.user.id == _activeUserId;
   }
 
-  /// Records the avatars of the other Silo accounts shown, then redraws with
-  /// them.
-  void _refreshSiloAvatars() {
-    if (!GetIt.instance.isRegistered<MediaServerClientFactory>()) return;
-    final clients = GetIt.instance<MediaServerClientFactory>();
-    final servers = {
-      for (final account in _accounts)
-        if (account.server.serverType == ServerType.silo)
-          account.server.id: account.server,
-    };
-    for (final server in servers.values) {
-      refreshSiloAvatars(clients, _authStore, server).then((recorded) {
-        if (recorded && mounted) setState(() {});
-      });
-    }
-  }
-
   String? _avatarUrl(_StoredAccount account) {
     final apiKey = account.user.accessToken;
     if (apiKey.isEmpty) return null;
-
-    // Plex keeps every account's avatar on plex.tv, so no client is needed.
-    if (account.server.serverType == ServerType.plex) {
-      return 'https://plex.tv/users/${account.user.id}/avatar';
-    }
-    if (!account.server.serverType.hasJellyfinUserImagePath) {
-      if (!GetIt.instance.isRegistered<MediaServerClientFactory>()) return null;
-      return siloProfileImageUrl(
-        GetIt.instance<MediaServerClientFactory>(),
-        serverId: account.server.id,
-        userId: account.user.id,
-      );
-    }
 
     final base =
         '${account.server.address}/Users/${account.user.id}/Images/Primary?quality=90&maxHeight=180&${account.server.serverType.tokenQueryParam}=$apiKey';
@@ -350,17 +316,6 @@ class _AccountDialogState extends State<_AccountDialog> {
       if (!verified) return;
     }
 
-    // A Silo profile locked with a PIN asks for it first.
-    if (account.user.siloHasPin) {
-      if (!mounted) return;
-      final unlocked = await unlockSiloProfileIfNeeded(
-        context,
-        server: account.server,
-        user: account.user,
-      );
-      if (!unlocked || !mounted) return;
-    }
-
     final ok = await _sessionRepo.switchCurrentSession(
       serverId: account.server.id,
       userId: account.user.id,
@@ -380,13 +335,11 @@ class _AccountDialogState extends State<_AccountDialog> {
     );
   }
 
-  /// Signs the active user out. For a Silo profile that is the whole
-  /// account: every stored profile of it goes and its login ends, whichever
-  /// profile is in use.
+  /// Signs the active user out.
   Future<void> _signOutCurrent() async {
     if (_busy) return;
     setState(() => _busy = true);
-    await _sessionRepo.signOutSiloAccount();
+    await _sessionRepo.destroyCurrentSession();
 
     if (!mounted) return;
     Navigator.of(context).pop();
@@ -397,8 +350,7 @@ class _AccountDialogState extends State<_AccountDialog> {
     if (_busy) return;
     setState(() => _busy = true);
 
-    // A Silo household's login ends on Silo too, not only on this device.
-    await _sessionRepo.signOutSiloAccount();
+    await _sessionRepo.destroyCurrentSession();
     await _serverRepo.loadStoredServers();
     final serverIds = _serverRepo.servers.map((s) => s.id).toList();
     for (final id in serverIds) {
@@ -475,9 +427,6 @@ class _AccountDialogState extends State<_AccountDialog> {
   List<Widget> _buildActions({required bool compact}) {
     final l10n = AppLocalizations.of(context);
     final focusColor = Theme.of(context).colorScheme.primary;
-    final activeIsSilo =
-        GetIt.instance.isRegistered<MediaServerClient>() &&
-        GetIt.instance<MediaServerClient>().serverType == ServerType.silo;
     // The bottom navbar hub has these already.
     final showAppActions =
         !PlatformDetection.isTV && !NavigationLayout.usesBottomNavbar;
@@ -502,8 +451,7 @@ class _AccountDialogState extends State<_AccountDialog> {
       if (!PlatformDetection.isWeb)
         action(l10n.selectServer, _changeServer, icon: Icons.home),
       action(l10n.signOut, _signOutCurrent),
-      // A lone Silo household is already all signed out by "Sign out".
-      if (_accounts.length > 1 + _sessionRepo.activeSiloSiblingCount)
+      if (_accounts.length > 1)
         action(l10n.signOutAllUsers, _signOutAll, danger: true),
       if (showAppActions) ...[
         action(l10n.settings, () async {
@@ -512,7 +460,7 @@ class _AccountDialogState extends State<_AccountDialog> {
           await SettingsPanel.open(context, const SettingsSidePanel());
         }),
         action(
-          activeIsSilo ? l10n.siloApproveSignIn : l10n.quickConnect,
+          l10n.quickConnect,
           () => Navigator.of(context).pop(_AccountDialogAction.quickConnect),
         ),
         if (activeServerSupports((f) => f.supportsRemoteControl))
@@ -693,7 +641,7 @@ Future<void> showQuickConnectCodeDialog(BuildContext context) async {
   final l10n = AppLocalizations.of(context);
   final client = GetIt.instance<MediaServerClient>();
   // Silo calls it approving a sign-in, with the code another device shows.
-  final silo = client.serverType == ServerType.silo;
+  const silo = false;
   final code = await _promptQuickConnectCode(context, silo: silo);
   if (code == null || code.isEmpty || !context.mounted) return;
 
@@ -733,8 +681,6 @@ Future<void> showQuickConnectCodeDialog(BuildContext context) async {
 }
 
 String _quickConnectErrorMessage(DioException e, AppLocalizations l10n) {
-  final siloFailure = SiloFailure.of(e);
-  if (siloFailure != null) return siloFailure.message(l10n);
   final status = e.response?.statusCode;
   final data = e.response?.data;
   final serverMessage = data is String

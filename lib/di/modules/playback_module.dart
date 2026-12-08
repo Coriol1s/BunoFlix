@@ -4,8 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:playback_core/playback_core.dart';
 import 'package:playback_jellyfin/playback_jellyfin.dart';
-import 'package:playback_emby/playback_emby.dart';
-import 'package:playback_plex/playback_plex.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../data/models/aggregated_item.dart';
@@ -41,16 +39,12 @@ import '../../playback/media_kit_player_backend.dart';
 import '../../playback/media3_player_backend.dart';
 import '../../playback/offline_stream_resolver.dart';
 import '../../playback/playback_profile_diagnostics.dart';
-import '../../playback/silo_playback_environment.dart';
 import '../../playback/server_shuffle_queue.dart';
-import '../../playback/silo_plugin_for.dart';
 import '../../playback/sleep_timer_controller.dart';
 import '../../platform/pip_service.dart';
 import '../../preference/preference_constants.dart';
 import '../../preference/user_preferences.dart';
 import '../../syncplay/syncplay_manager.dart';
-import '../../watch_party/silo_watch_party_manager.dart';
-import '../../watch_party/watch_party_rooms_service.dart';
 import '../../util/platform_detection.dart';
 import '../../util/episode_playability.dart';
 import '../../util/season_queue_context.dart';
@@ -729,16 +723,6 @@ void registerPlaybackModule() {
   _getIt.registerLazySingleton<SyncPlayManager>(
     () => SyncPlayManager(_getIt<PlaybackManager>(), _getIt<UserPreferences>()),
   );
-  _getIt.registerLazySingleton<SiloWatchPartyManager>(
-    () => SiloWatchPartyManager(_getIt<PlaybackManager>()),
-  );
-  _getIt.registerLazySingleton<WatchPartyRoomsService>(
-    () => WatchPartyRoomsService(
-      _getIt<SiloWatchPartyManager>(),
-      _getIt<UserPreferences>(),
-      _getIt<SyncPlayManager>(),
-    ),
-  );
 
   _getIt.registerLazySingleton<AudiobookBookmarksService>(
     () => AudiobookBookmarksService(),
@@ -800,18 +784,6 @@ void setActiveStreamResolver(MediaServerClient client) {
       final p = JellyfinPlugin(client);
       return (p.createStreamResolver(), p.createPlaySessionService());
     }(),
-    ServerType.emby => () {
-      final p = EmbyPlugin(client);
-      return (p.createStreamResolver(), p.createPlaySessionService());
-    }(),
-    ServerType.plex => (
-      PlexMediaStreamResolver(client),
-      PlexPlaySessionService(client),
-    ),
-    ServerType.silo => () {
-      final p = siloPluginFor(client, environment: siloPlaybackEnvironment);
-      return (p.createStreamResolver(), p.createPlaySessionService());
-    }(),
   };
 
   // Local-first: completed downloads play from disk instead of streaming,
@@ -865,25 +837,6 @@ void _onItemStopped(
       removeWatched.onDownloadStopped(item, position);
     }
     removeWatched.onItemStopped(item.id);
-  }
-  // Plex sends no user data events, so the new resume point and watched state
-  // have to be asked for. Plex items don't name their server, so one without
-  // an id belongs to the active client.
-  if (!_getIt.isRegistered<MediaServerClientFactory>() ||
-      !_getIt.isRegistered<MediaServerClient>()) {
-    return;
-  }
-  final client = _getIt<MediaServerClientFactory>().clientForServerOrActive(
-    item.serverId,
-  );
-  if (client.serverType == ServerType.plex) {
-    unawaited(
-      userDataSync.refreshFromServer(client, [
-        item.id,
-        ?item.seasonId,
-        ?item.seriesId,
-      ]),
-    );
   }
 }
 
