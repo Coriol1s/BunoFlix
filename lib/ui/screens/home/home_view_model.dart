@@ -18,6 +18,7 @@ import '../../../data/models/home_row.dart';
 import '../../../data/repositories/multi_server_repository.dart';
 import '../../../data/repositories/user_views_repository.dart';
 import '../../../data/utils/latest_media_row_normalizer.dart';
+import '../../../personal/buno_config.dart';
 import '../../../personal/buno_ranker.dart';
 import '../../../data/services/connectivity_service.dart';
 import '../../../data/services/home_row_cache_store.dart';
@@ -423,6 +424,7 @@ class HomeViewModel extends ChangeNotifier {
         }
       }
 
+      await BunoConfig.i.load();
       final activeConfigs = _prefs.activeHomeSectionConfigs;
       final fallbackUsed = activeConfigs.isEmpty;
       final baseConfigs = fallbackUsed

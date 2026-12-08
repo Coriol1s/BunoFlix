@@ -93,9 +93,17 @@ class _ServicesScreenState extends State<_ServicesScreen> {
                   const _CalendarSettingsScreen(),
                 ),
               ),
+            _TvSettingsListTile(
+              autofocus: !seerrShown && !calendarShown,
+              leading: const Icon(Icons.auto_awesome),
+              title: const Text('BunoFlix recommendations'),
+              subtitle: const Text('API keys, Trakt sign-in and tuning'),
+              onTap: () =>
+                  context.pushSettingsScreen(const BunoSettingsScreen()),
+            ),
             if (achievements.available)
               _TvSettingsListTile(
-                autofocus: !seerrShown && !calendarShown,
+                autofocus: false,
                 leading: const Icon(
                   Icons.military_tech,
                   color: Color(0xFFFFC107),

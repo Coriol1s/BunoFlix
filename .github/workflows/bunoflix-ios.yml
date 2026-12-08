@@ -45,7 +45,7 @@ jobs:
 
       - name: Build unsigned IPA
         run: |
-          flutter build ipa --release --no-codesign --dart-define=TMDB_API_KEY=${{ secrets.TMDB_API_KEY }} --dart-define=TRAKT_CLIENT_ID=${{ secrets.TRAKT_CLIENT_ID }} --dart-define=TRAKT_USER=${{ secrets.TRAKT_USER }}
+          flutter build ipa --release --no-codesign
           APP_PATH=$(find build/ios/archive -type d -path '*/Products/Applications/*.app' | head -1)
           echo "App bundle: $APP_PATH"
           TMPDIR=$(mktemp -d)

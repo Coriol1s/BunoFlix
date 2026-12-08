@@ -9,6 +9,7 @@ import 'package:server_core/server_core.dart';
 import '../../l10n/current_app_localizations.dart';
 import '../../preference/home_section_config.dart';
 import '../../util/platform_detection.dart';
+import '../../personal/buno_config.dart';
 import '../../personal/buno_ranker.dart';
 import 'moonbase_endpoint.dart';
 
@@ -226,7 +227,10 @@ class CustomExternalListsService {
     final params = rowConfig['params'] as Map<String, dynamic>? ?? {};
 
     if (source == null || type == null) return [];
-    if (source == BunoRanker.source) return BunoRanker.rows(type);
+    if (source == BunoRanker.source) {
+      await BunoConfig.i.load();
+      return BunoRanker.rows(type);
+    }
 
     final client = GetIt.instance.isRegistered<MediaServerClient>()
         ? GetIt.instance<MediaServerClient>()

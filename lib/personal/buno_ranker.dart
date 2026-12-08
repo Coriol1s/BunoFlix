@@ -5,22 +5,24 @@ import 'package:server_core/server_core.dart';
 
 import '../data/services/custom_external_lists_service.dart';
 import '../preference/home_section_config.dart';
+import 'buno_config.dart';
 
 /// BunoFlix's own recommendation rows, built from TMDb and the Jellyfin watch
 /// history. The key is baked in at build time (`--dart-define=TMDB_API_KEY=`).
 class BunoRanker {
   BunoRanker._();
 
-  static const _key = String.fromEnvironment('TMDB_API_KEY');
+  static BunoConfig get _c => BunoConfig.i;
+  static String get _key => _c.tmdbKey.trim();
   static const source = 'bunoflix';
   static const trendingIndia = 'trending_india';
   static const similarWatched = 'similar_watched';
 
-  static const _traktId = String.fromEnvironment('TRAKT_CLIENT_ID');
-  static const _traktUser = String.fromEnvironment('TRAKT_USER');
-  static bool get _trakt => _traktId.isNotEmpty && _traktUser.isNotEmpty;
+  static bool get _trakt => _c.traktSignedIn && _c.traktClientId.isNotEmpty;
 
-  static bool get enabled => _key.isNotEmpty;
+  static bool get enabled => _c.hasTmdb;
+
+  static void clearCache() => _memo.clear();
 
   static final _dio = Dio(
     BaseOptions(
@@ -33,8 +35,8 @@ class BunoRanker {
 
   /// The default rows, added to Home when a TMDb key is present.
   static List<HomeSectionConfig> defaultRows() => [
-        _row(trendingIndia, 'Trending in India'),
-        _row(similarWatched, 'Similar to what you watched'),
+        if (_c.rowTrending) _row(trendingIndia, 'Trending in India'),
+        if (_c.rowSimilar) _row(similarWatched, 'Similar to what you watched'),
       ];
 
   static HomeSectionConfig _row(String type, String title) =>
@@ -66,8 +68,8 @@ class BunoRanker {
   }
 
   static Future<List<ImdbExternalListItem>> _trendingIndia() async {
-    final movies = await _discover('movie');
-    final shows = await _discover('tv');
+    final movies = _c.showMovies ? await _discover('movie') : <ImdbExternalListItem>[];
+    final shows = _c.showShows ? await _discover('tv') : <ImdbExternalListItem>[];
     final out = <ImdbExternalListItem>[];
     for (var i = 0; i < 20; i++) {
       if (i < movies.length) out.add(movies[i]);
@@ -79,9 +81,9 @@ class BunoRanker {
   static Future<List<ImdbExternalListItem>> _discover(String kind) async {
     final r = await _dio.get('/discover/$kind', queryParameters: {
       'api_key': _key,
-      'with_origin_country': 'IN',
+      'with_origin_country': _c.originCountry,
       'sort_by': 'popularity.desc',
-      'vote_count.gte': 20,
+      'vote_count.gte': _c.minVotes,
       'include_adult': false,
     });
     return _parse(r.data['results'] as List? ?? const [], kind);
@@ -90,13 +92,11 @@ class BunoRanker {
   /// Watched titles (newest first) as (kind, tmdbId, lastWatched), from Trakt.
   static Future<List<(String, String, DateTime)>> _traktWatched() async {
     final out = <(String, String, DateTime)>[];
+    await _c.traktEnsureFresh();
     for (final kind in const ['movies', 'shows']) {
       final r = await Dio().get(
-        'https://api.trakt.tv/users/$_traktUser/watched/$kind',
-        options: Options(headers: {
-          'trakt-api-version': '2',
-          'trakt-api-key': _traktId,
-        }),
+        'https://api.trakt.tv/users/me/watched/$kind',
+        options: Options(headers: _c.traktHeaders()),
       );
       for (final e in (r.data as List? ?? const [])) {
         final node = e[kind == 'movies' ? 'movie' : 'show'] as Map? ?? const {};
@@ -118,13 +118,14 @@ class BunoRanker {
       try {
         for (final w in await _traktWatched()) {
           played.add('${w.$1}:${w.$2}');
-          if (seeds.length < 12) seeds.add((w.$1, w.$2));
+          if (seeds.length < _c.seeds) seeds.add((w.$1, w.$2));
         }
       } catch (e) {
         debugPrint('[BunoRanker] Trakt failed: $e');
       }
     }
-    if (GetIt.instance.isRegistered<MediaServerClient>()) {
+    if (_c.useJellyfinHistory &&
+        GetIt.instance.isRegistered<MediaServerClient>()) {
       final client = GetIt.instance<MediaServerClient>();
       final res = await client.itemsApi.getItems(
         sortBy: 'DatePlayed',
@@ -141,7 +142,7 @@ class BunoRanker {
         if (tmdb == null || tmdb.isEmpty) continue;
         final kind = raw['Type'] == 'Series' ? 'tv' : 'movie';
         played.add('$kind:$tmdb');
-        if (!_trakt && seeds.length < 12) seeds.add((kind, tmdb));
+        if (!_trakt && seeds.length < _c.seeds) seeds.add((kind, tmdb));
       }
     }
     if (seeds.isEmpty) return const [];
@@ -149,7 +150,7 @@ class BunoRanker {
     final byKey = <String, ImdbExternalListItem>{};
     for (var s = 0; s < seeds.length; s++) {
       final (kind, id) = seeds[s];
-      final weight = 1.0 - s * 0.05; // newer watches count more
+      final weight = (1.0 - s * _c.recencyDecay).clamp(0.05, 1.0); // newer watches count more
       try {
         final r = await _dio.get('/$kind/$id/recommendations',
             queryParameters: {'api_key': _key});
@@ -160,11 +161,11 @@ class BunoRanker {
           final k = '$kind:${it.tmdbId}';
           if (played.contains(k)) continue;
           final lang = (raws[i]['original_language'] ?? '').toString();
-          final bonus = lang == 'hi' ? 0.5 : 0.0;
+          final bonus = lang == 'hi' ? _c.hindiBoost : 0.0;
           scores[k] = (scores[k] ?? 0) +
               weight +
               bonus +
-              ((it.rating ?? 0) / 20.0);
+              ((it.rating ?? 0) / 20.0) * _c.ratingWeight;
           byKey[k] = it;
         }
       } catch (e) {
