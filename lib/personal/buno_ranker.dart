@@ -459,7 +459,7 @@ class BunoRanker {
 
   static List<ImdbExternalListItem> _finish(
     List<_Cand> xs, {
-    List<String> reserveLangs = const [],
+    Iterable<String> reserveLangs = const [],
     double share = 0,
   }) {
     var items = xs.take(_c.rowLimit).toList();
