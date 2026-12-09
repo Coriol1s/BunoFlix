@@ -33,6 +33,7 @@ import 'seerr_discover_view_model.dart';
 import 'seerr_media_detail_view_model.dart';
 import 'book_browse_view_model.dart';
 import '../models/upcoming_episode_info.dart';
+import '../../personal/buno_ranker.dart';
 import '../services/upcoming_episode_service.dart';
 
 enum CollectionSortOption {
@@ -2792,6 +2793,14 @@ class ItemDetailViewModel extends ChangeNotifier {
     try {
       final item = _item;
       if (item != null && (item.type == 'Movie' || item.type == 'Series')) {
+        // BunoFlix's own ranking first: TMDb's picks for this title, ordered by
+        // what the model has learned about your taste.
+        final buno = await _bunoSimilar(item);
+        if (buno.isNotEmpty) {
+          _similar = buno;
+          _similarSource = SimilarSource.tmdb;
+          return;
+        }
         try {
           final prefs = GetIt.instance<UserPreferences>();
           final sourceSetting = similarItemsSource(
@@ -2870,6 +2879,35 @@ class ItemDetailViewModel extends ChangeNotifier {
 
   /// Moonfin Recommends: Moonbase scores the library when it says it can, and
   /// otherwise this device does.
+  Future<List<AggregatedItem>> _bunoSimilar(AggregatedItem item) async {
+    try {
+      if (!BunoRanker.enabled) return const [];
+      final tmdb = item.tmdbId;
+      if (tmdb == null || tmdb.isEmpty) return const [];
+      final kind = item.type == 'Series' ? 'tv' : 'movie';
+      final rows = await BunoRanker.rows(
+        BunoRanker.because,
+        record: false,
+        params: {'key': '$kind:$tmdb', 'name': item.name},
+      );
+      if (rows.isEmpty) return const [];
+      final cards = [
+        for (final r in rows.take(_similarLimit))
+          AggregatedItem(
+            id: r.imdbId.isNotEmpty ? r.imdbId : r.tmdbId,
+            serverId: 'seerr',
+            rawData: {...r.cardData},
+          ),
+      ];
+      return await GetIt.instance<RowDataSource>()
+          .withLibraryCopies(_serverId ?? _client.baseUrl, cards)
+          .timeout(const Duration(seconds: 8), onTimeout: () => cards);
+    } catch (e) {
+      debugPrint('[ItemDetailViewModel] BunoFlix similar failed: $e');
+      return const [];
+    }
+  }
+
   Future<List<AggregatedItem>> _moonfinSimilar(AggregatedItem item) async {
     if (GetIt.instance.isRegistered<PluginSyncService>()) {
       final pluginSync = GetIt.instance<PluginSyncService>();
