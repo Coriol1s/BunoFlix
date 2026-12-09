@@ -6418,7 +6418,9 @@ class _ContentRowsState extends State<_ContentRows>
                     playedPercentage: hideWatchProgress ? null : item.playedPercentage,
                     watchedBehavior: watchedBehavior,
                     itemType: item.type,
-                    seerrMediaType: showMediaTypeBadges ? item.seerrMediaType : null,
+                    seerrMediaType: showMediaTypeBadges && item.rawData['BunoRow'] != true
+                        ? item.seerrMediaType
+                        : null,
                     seerrStatus: item.seerrStatus,
                     fitImage: hasWideProgramImage(item),
                     isGenreFallback: (row.rowType == HomeRowType.genres && row.id == 'genres') &&

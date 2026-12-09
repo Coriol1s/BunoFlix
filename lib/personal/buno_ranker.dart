@@ -461,6 +461,7 @@ class BunoRanker {
   /// is kept, so only new titles cost a lookup.
   static Future<(List<(String, String, DateTime)>, Set<String>)>
       _simklHistory() async {
+    await _c.simklEnsureFresh().timeout(const Duration(seconds: 12));
     final r = await BunoConfig.simklDio.get(
       '/sync/all-items/anime',
       queryParameters: {'extended': 'full', ..._c.simklQuery()},

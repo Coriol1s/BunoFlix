@@ -206,7 +206,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     try {
       final start = await _c.simklStartPin();
       setState(() => _simklCode = '${start['user_code']}');
-      final url = '${start['verification_url'] ?? 'https://simkl.com/pin/'}';
+      final url =
+          '${start['verification_uri_complete'] ?? start['verification_uri'] ?? 'https://simkl.com/pin'}';
       unawaited(launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication));
       final ok = await _c.simklPollPin(start, () => _cancelSimkl);
       if (!mounted) return;

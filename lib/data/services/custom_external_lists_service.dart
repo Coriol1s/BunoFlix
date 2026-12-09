@@ -69,6 +69,7 @@ class ImdbExternalListItem {
         'Overview': overview ?? '',
         'Genres': genres,
         'RunTimeTicks': runTimeTicks,
+        'BunoRow': true,
         if (reason != null && reason!.isNotEmpty) 'BunoReason': reason,
         if (rank != null) 'BunoRank': rank,
         if (mood != null) 'BunoMood': mood,

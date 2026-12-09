@@ -27,6 +27,8 @@ class BunoConfig {
   String traktUser = ''; // only for display
   String simklClientId = '';
   String simklAccess = '';
+  String simklRefresh = '';
+  int simklExpiresAt = 0;
   String mlUrl = '';
   String mlToken = '';
   String autoUser = '';
@@ -168,6 +170,8 @@ class BunoConfig {
     traktAccess = await s('traktAccess');
     simklClientId = await s('simklClientId');
     simklAccess = await s('simklAccess');
+    simklRefresh = await s('simklRefresh');
+    simklExpiresAt = int.tryParse(await s('simklExpiresAt')) ?? 0;
     mlToken = await s('mlToken');
     traktRefresh = await s('traktRefresh');
     traktExpiresAt = int.tryParse(await s('traktExpiresAt')) ?? 0;
@@ -254,6 +258,8 @@ class BunoConfig {
     await w('traktAccess', traktAccess);
     await w('simklClientId', simklClientId.trim());
     await w('simklAccess', simklAccess);
+    await w('simklRefresh', simklRefresh);
+    await w('simklExpiresAt', simklExpiresAt == 0 ? '' : '$simklExpiresAt');
     await w('mlToken', mlToken.trim());
     await w('traktRefresh', traktRefresh);
     await w('traktExpiresAt', traktExpiresAt == 0 ? '' : '$traktExpiresAt');
@@ -385,11 +391,20 @@ class BunoConfig {
         if (simklAccess.isNotEmpty) 'Authorization': 'Bearer $simklAccess',
       };
 
-  /// Starts sign-in. Returns the code to show and the page to open.
+  static Options get _form => Options(
+        contentType: Headers.formUrlEncodedContentType,
+        validateStatus: (_) => true,
+      );
+
+  /// Starts sign-in with Simkl's OAuth 2.0 device flow. Returns the code to
+  /// show and the page to open.
   Future<Map<String, dynamic>> simklStartPin() async {
-    final r = await simklDio.get('/oauth/pin', queryParameters: simklQuery());
+    final r = await simklDio.post('/oauth2/device',
+        data: {'client_id': simklClientId.trim(), 'scope': 'media:read'},
+        options: _form);
     if (r.statusCode != 200 || r.data is! Map || r.data['user_code'] == null) {
-      throw Exception('Simkl said ${r.statusCode}. Check the client ID.');
+      throw Exception(
+          'Simkl said ${r.statusCode}: ${r.data is Map ? (r.data['message'] ?? r.data['error']) : r.data}');
     }
     return Map<String, dynamic>.from(r.data as Map);
   }
@@ -399,26 +414,63 @@ class BunoConfig {
     Map<String, dynamic> start,
     bool Function() cancelled,
   ) async {
-    final interval = (start['interval'] as num?)?.toInt() ?? 5;
+    var interval = (start['interval'] as num?)?.toInt() ?? 5;
     final deadline = DateTime.now()
         .add(Duration(seconds: (start['expires_in'] as num?)?.toInt() ?? 900));
     while (DateTime.now().isBefore(deadline) && !cancelled()) {
       await Future<void>.delayed(Duration(seconds: interval));
-      final r = await simklDio.get('/oauth/pin/${start['user_code']}',
-          queryParameters: simklQuery());
+      final r = await simklDio.post('/oauth2/token',
+          data: {
+            'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+            'client_id': simklClientId.trim(),
+            'device_code': start['device_code'],
+          },
+          options: _form);
       if (r.statusCode == 200 &&
           r.data is Map &&
           (r.data['access_token'] ?? '').toString().isNotEmpty) {
-        simklAccess = '${r.data['access_token']}';
+        _storeSimkl(Map<String, dynamic>.from(r.data as Map));
         await save();
         return true;
       }
+      final err = r.data is Map ? '${r.data['error']}' : '';
+      if (err == 'slow_down') interval += 5;
+      if (err == 'expired_token' || r.statusCode == 401) return false;
     }
     return false;
   }
 
+  void _storeSimkl(Map<String, dynamic> t) {
+    simklAccess = '${t['access_token']}';
+    if ((t['refresh_token'] ?? '').toString().isNotEmpty) {
+      simklRefresh = '${t['refresh_token']}';
+    }
+    simklExpiresAt = DateTime.now().millisecondsSinceEpoch ~/ 1000 +
+        ((t['expires_in'] as num?)?.toInt() ?? 604800);
+  }
+
+  /// The access token lasts seven days, so renew it before it lapses.
+  Future<void> simklEnsureFresh() async {
+    if (!simklSignedIn || simklRefresh.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (simklExpiresAt - now > 3600) return;
+    final r = await simklDio.post('/oauth2/token',
+        data: {
+          'grant_type': 'refresh_token',
+          'client_id': simklClientId.trim(),
+          'refresh_token': simklRefresh,
+        },
+        options: _form);
+    if (r.statusCode == 200 && r.data is Map) {
+      _storeSimkl(Map<String, dynamic>.from(r.data as Map));
+      await save();
+    }
+  }
+
   Future<void> simklSignOut() async {
     simklAccess = '';
+    simklRefresh = '';
+    simklExpiresAt = 0;
     await save();
   }
 

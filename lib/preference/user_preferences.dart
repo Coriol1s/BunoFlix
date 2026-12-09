@@ -1654,7 +1654,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final posterSize = EnumPreference(
     key: 'poster_size',
-    defaultValue: PosterSize.medium,
+    defaultValue: PosterSize.large,
     values: PosterSize.values,
   );
 
@@ -1690,9 +1690,9 @@ class UserPreferences extends ChangeNotifier {
 
   static final homeRowsStyle = EnumPreference(
     key: 'pref_home_rows_style',
-    defaultValue: PlatformDetection.useMobileUi
-        ? HomeRowsStyle.v1
-        : (PlatformDetection.isTV ? HomeRowsStyle.carousel : HomeRowsStyle.v2),
+    defaultValue: PlatformDetection.isTV
+        ? HomeRowsStyle.carousel
+        : HomeRowsStyle.v2,
     values: HomeRowsStyle.values,
   );
 
