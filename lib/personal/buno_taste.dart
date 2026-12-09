@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
@@ -20,6 +21,7 @@ class BunoTaste {
 
   static const _prefKey = 'buno.taste.v1';
   static const _langKey = 'buno.taste.langs.v1';
+  static const _metaKey = 'buno.taste.meta.v1';
   static const _dpId = 'bunoflix-taste';
   static const _dpClient = 'bunoflix';
   static const _maxEntries = 500;
@@ -33,6 +35,27 @@ class BunoTaste {
 
   /// Original language of titles, looked up from TMDb once and kept.
   final Map<String, String> langs = {};
+
+  /// Title of each key, so a row can say "Because you watched X".
+  final Map<String, String> titles = {};
+
+  /// Keys known to be anime (animation originally in Japanese).
+  final Set<String> anime = {};
+
+  /// The seeds the last "Similar" run used, newest first, for the
+  /// "Because you watched" rows.
+  List<String> seedKeys = [];
+
+  // --- The learned ranking model -------------------------------------------
+  // A small online logistic regression. Each title shown is described by a few
+  // tokens (language, genres, decade, rating band ...). Opening a title nudges
+  // the weights of its tokens up, "Not interested" nudges them down hard, and a
+  // title shown again and again without being opened nudges them down gently.
+  // The weights are saved with the taste log, so they sync like it does.
+  final Map<String, double> w = {};
+  int wn = 0;
+  final Map<String, String> feats = {};
+  final Set<String> learned = {};
 
   bool _loaded = false;
   Future<void>? _loading;
@@ -48,6 +71,13 @@ class BunoTaste {
       final raw = sp.getString(_prefKey);
       if (raw != null && raw.isNotEmpty) {
         _merge(jsonDecode(raw) as Map<String, dynamic>);
+      }
+      final meta = sp.getString(_metaKey);
+      if (meta != null && meta.isNotEmpty) {
+        final m = jsonDecode(meta) as Map<String, dynamic>;
+        (m['titles'] as Map? ?? const {}).forEach((k, v) => titles['$k'] = '$v');
+        anime.addAll([for (final a in m['anime'] as List? ?? const []) '$a']);
+        seedKeys = [for (final a in m['seeds'] as List? ?? const []) '$a'];
       }
       final l = sp.getString(_langKey);
       if (l != null && l.isNotEmpty) {
@@ -80,6 +110,7 @@ class BunoTaste {
     final k = keyFor(item);
     if (k == null) return;
     opened[k] = DateTime.now().millisecondsSinceEpoch;
+    if (learned.add('+$k')) _learn(k, 1, 1.0);
     _changed();
   }
 
@@ -87,6 +118,7 @@ class BunoTaste {
     final k = keyFor(item);
     if (k == null) return;
     dismissed[k] = DateTime.now().millisecondsSinceEpoch;
+    if (learned.add('-$k')) _learn(k, 0, 2.0);
     _changed();
   }
 
@@ -100,6 +132,73 @@ class BunoTaste {
       shown[k] = (shown[k] ?? 0) + 1;
       any = true;
     }
+    if (any) _changed();
+  }
+
+  double _z(Iterable<String> tokens) {
+    var z = w['_b'] ?? 0;
+    for (final t in tokens) {
+      z += w[t] ?? 0;
+    }
+    return z;
+  }
+
+  /// Remembers what [key] looked like when it was shown, so a later open or
+  /// dismissal can teach the model about it.
+  void observe(String key, List<String> tokens) {
+    feats[key] = tokens.join(' ');
+    while (feats.length > 600) {
+      feats.remove(feats.keys.first);
+    }
+  }
+
+  /// How much the model likes a title with [tokens], about -0.7 to +0.7. It
+  /// stays at zero until it has seen a few signals and grows with more.
+  double modelBoost(List<String> tokens) {
+    if (wn < 5) return 0;
+    final p = 1 / (1 + math.exp(-_z(tokens)));
+    final conf = math.min(1.0, wn / 40);
+    return (p - 0.5) * 1.4 * conf;
+  }
+
+  void _learn(String key, double y, double rate) {
+    final s = feats[key];
+    if (s == null || s.isEmpty) return;
+    final tokens = s.split(' ');
+    final p = 1 / (1 + math.exp(-_z(tokens)));
+    final g = (y - p) * rate * 0.3;
+    w['_b'] = (w['_b'] ?? 0) + g * 0.3;
+    for (final t in tokens) {
+      final cur = w[t] ?? 0;
+      w[t] = math.max(-3.0, math.min(3.0, cur + g - 0.002 * cur));
+    }
+    wn++;
+    if (w.length > 900) {
+      final keep = w.entries.toList()
+        ..sort((a, b) => b.value.abs().compareTo(a.value.abs()));
+      final kept = Map<String, double>.fromEntries(keep.take(700));
+      w
+        ..clear()
+        ..addAll(kept);
+    }
+    while (learned.length > 1500) {
+      learned.remove(learned.first);
+    }
+  }
+
+  /// Titles shown three times or more and never opened count as a mild no.
+  void maintain() {
+    var any = false;
+    shown.forEach((k, n) {
+      if (n >= 3 &&
+          !opened.containsKey(k) &&
+          !dismissed.containsKey(k) &&
+          feats.containsKey(k) &&
+          learned.add('n$k')) {
+        _learn(k, 0, 0.4);
+        any = true;
+      }
+    });
     if (any) _changed();
   }
 
@@ -118,13 +217,17 @@ class BunoTaste {
   }
 
   String get summary =>
-      'Taste log: ${opened.length} opened, ${dismissed.length} not interested, ${shown.length} shown.';
+      'Taste log: ${opened.length} opened, ${dismissed.length} not interested, ${shown.length} shown. Model: $wn lessons learned.';
 
   Map<String, dynamic> _toJson() => {
         'v': 1,
         'opened': opened,
         'dismissed': dismissed,
         'shown': shown,
+        'w': w,
+        'wn': wn,
+        'feats': feats,
+        'learned': learned.toList(),
       };
 
   /// Folds [j] into this log. Returns whether anything here changed.
@@ -144,6 +247,22 @@ class BunoTaste {
       });
     }
 
+    // The model: the copy that has learned more wins.
+    final rwn = j['wn'];
+    if (rwn is num && rwn.toInt() > wn && j['w'] is Map) {
+      w.clear();
+      (j['w'] as Map).forEach((k, v) {
+        if (v is num) w['$k'] = v.toDouble();
+      });
+      wn = rwn.toInt();
+      changed = true;
+    }
+    if (j['feats'] is Map) {
+      (j['feats'] as Map).forEach((k, v) => feats.putIfAbsent('$k', () => '$v'));
+    }
+    if (j['learned'] is List) {
+      learned.addAll([for (final x in j['learned'] as List) '$x']);
+    }
     fold('opened', opened);
     fold('dismissed', dismissed);
     fold('shown', shown);
@@ -178,6 +297,13 @@ class BunoTaste {
     try {
       final sp = await SharedPreferences.getInstance();
       await sp.setString(_langKey, jsonEncode(langs));
+      await sp.setString(
+          _metaKey,
+          jsonEncode({
+            'titles': titles,
+            'anime': anime.toList(),
+            'seeds': seedKeys,
+          }));
     } catch (_) {}
   }
 
@@ -243,6 +369,10 @@ class BunoTaste {
     opened.clear();
     dismissed.clear();
     shown.clear();
+    w.clear();
+    wn = 0;
+    feats.clear();
+    learned.clear();
     await _saveLocal();
     await _push(mergeFirst: false);
   }

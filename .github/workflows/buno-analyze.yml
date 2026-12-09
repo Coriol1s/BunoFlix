@@ -29,6 +29,9 @@ jobs:
             lib/ui/screens/home/home_screen.dart \
             lib/ui/screens/home/home_view_model.dart \
             lib/ui/widgets/focus/context_action.dart \
+            lib/ui/screens/settings/panel/about_category_screen.dart \
+            lib/ui/widgets/playback/player_loading_overlay.dart \
+            lib/ui/widgets/playback/loading_animation_widget.dart \
             lib/data/services/custom_external_lists_service.dart \
             lib/data/services/row_data_source.dart 2>&1 | tee analyze.txt
           if grep -E "^\s+error •" analyze.txt; then exit 1; fi

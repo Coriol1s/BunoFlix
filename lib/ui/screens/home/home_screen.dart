@@ -22,6 +22,7 @@ import 'package:server_core/server_core.dart' hide ImageType;
 import 'package:window_manager/window_manager.dart';
 
 import '../../../data/models/aggregated_item.dart';
+import '../../../personal/buno_widgets.dart';
 import '../../../personal/buno_taste.dart';
 import '../../../data/models/aggregated_library.dart';
 import '../../../data/models/home_row.dart';
@@ -6329,6 +6330,10 @@ class _ContentRowsState extends State<_ContentRows>
             final userRating = item.rawData['UserRating'] as String? ?? '';
             if (showUserRatings && userRating.isNotEmpty) {
               cardSubtitle = userRating;
+            } else if ((item.rawData['BunoReason'] as String?)?.isNotEmpty ==
+                true) {
+              // BunoFlix says why it picked the title.
+              cardSubtitle = item.rawData['BunoReason'] as String;
             } else {
               cardSubtitle = (canUseExpandedV2Card &&
                       effectiveV2Focused &&
@@ -6365,7 +6370,10 @@ class _ContentRowsState extends State<_ContentRows>
                         ? _buildWatchingNowOverlays(item, l10n)
                         : (isSeerrGenreCard
                             ? [Positioned.fill(child: SeerrGenreLabel(name: item.name))]
-                            : mergedServerCountOverlays(context, item)),
+                            : [
+                                ...mergedServerCountOverlays(context, item),
+                                ...bunoRankOverlay(item.rawData),
+                              ]),
                     imageUnderlays: [
                       if (glide != null &&
                           canUseExpandedV2Card &&

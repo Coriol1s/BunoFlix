@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
@@ -20,12 +22,22 @@ class BunoRanker {
   static const source = 'bunoflix';
   static const trendingIndia = 'trending_india';
   static const similarWatched = 'similar_watched';
+  static const because = 'because';
+  static const top10 = 'top10_india';
+  static const newHindi = 'new_hindi';
+  static const gems = 'hidden_gems';
+  static const animeNew = 'anime_new';
+  static const animeForYou = 'anime_for_you';
+  static const watchlist = 'trakt_watchlist';
 
   static bool get _trakt => _c.traktSignedIn && _c.traktClientId.isNotEmpty;
 
   static bool get enabled => _c.hasTmdb;
 
-  static void clearCache() => _memo.clear();
+  static void clearCache() {
+    _memo.clear();
+    _histMemo = null;
+  }
 
   static final _dio = Dio(
     BaseOptions(
@@ -45,14 +57,42 @@ class BunoRanker {
   /// The default rows, added to Home when a TMDb key is present.
   static List<HomeSectionConfig> defaultRows() => [
         if (_c.rowTrending) _row(trendingIndia, 'Trending in India'),
+        if (_c.rowTop10) _row(top10, 'Top 10 in India today'),
         if (_c.rowSimilar) _row(similarWatched, 'Similar to what you watched'),
+        if (_c.rowBecause) ..._becauseRows(),
+        if (_c.rowNewHindi) _row(newHindi, 'New in Hindi'),
+        if (_c.rowAnimeNew) _row(animeNew, 'Trending new anime'),
+        if (_c.rowAnimeForYou) _row(animeForYou, 'Anime for you'),
+        if (_c.rowGems) _row(gems, 'Hidden gems'),
+        if (_c.rowWatchlist && _trakt) _row(watchlist, 'Your Trakt watchlist'),
       ];
 
-  static HomeSectionConfig _row(String type, String title) =>
+  /// One row per recent watch, named from the seeds the last run remembered.
+  static List<HomeSectionConfig> _becauseRows() {
+    final t = BunoTaste.i;
+    final out = <HomeSectionConfig>[];
+    for (final k in t.seedKeys) {
+      if (out.length >= 3) break;
+      final name = t.titles[k];
+      if (name == null || name.isEmpty) continue;
+      if (t.anime.contains(k) || t.dismissed.containsKey(k)) continue;
+      out.add(_row(because, 'Because you watched $name',
+          params: {'key': k, 'name': name}, id: 'because-$k'));
+    }
+    return out;
+  }
+
+  static HomeSectionConfig _row(
+    String type,
+    String title, {
+    Map<String, dynamic> params = const {},
+    String? id,
+  }) =>
       HomeSectionConfig.pluginDynamic(
         serverId: 'custom',
-        pluginSection: 'bunoflix-$type',
-        pluginAdditionalData: '{"source":"$source","type":"$type","params":{}}',
+        pluginSection: 'bunoflix-${id ?? type}',
+        pluginAdditionalData:
+            jsonEncode({'source': source, 'type': type, 'params': params}),
         pluginDisplayText: title,
         pluginSource: HomeSectionPluginSource.custom,
       );
@@ -61,10 +101,14 @@ class BunoRanker {
     String type, {
     bool force = false,
     bool record = true,
+    Map<String, dynamic> params = const {},
   }) async {
     if (!enabled) return const [];
     await BunoTaste.i.load();
-    final hit = _memo[type];
+    BunoTaste.i.maintain();
+    if (force) _histMemo = null;
+    final mk = type == because ? 'because:${params['key']}' : type;
+    final hit = _memo[mk];
     if (!force &&
         hit != null &&
         DateTime.now().difference(hit.$1) < const Duration(hours: 1)) {
@@ -72,15 +116,23 @@ class BunoRanker {
     }
     final sw = Stopwatch()..start();
     try {
-      final items = await (type == similarWatched
-              ? _similar()
-              : _trendingIndia())
-          .timeout(const Duration(seconds: 35));
+      final Future<List<ImdbExternalListItem>> run = switch (type) {
+        similarWatched => _similar(),
+        because => _because('${params['key']}', '${params['name']}'),
+        top10 => _top10(),
+        newHindi => _newHindi(),
+        gems => _gems(),
+        animeNew => _animeNew(),
+        animeForYou => _animeForYou(),
+        watchlist => _watchlist(),
+        _ => _trendingIndia(),
+      };
+      final items = await run.timeout(const Duration(seconds: 35));
       debugPrint(
-          '[BunoRanker] $type ok: ${items.length} items in ${sw.elapsedMilliseconds}ms');
+          '[BunoRanker] $mk ok: ${items.length} items in ${sw.elapsedMilliseconds}ms');
       if (items.isNotEmpty) {
-        _memo[type] = (DateTime.now(), items);
-        if (record) {
+        _memo[mk] = (DateTime.now(), items);
+        if (record && type != top10 && type != watchlist) {
           BunoTaste.i.recordShown([
             for (final it in items)
               '${it.type == 'Series' ? 'tv' : 'movie'}:${it.tmdbId}',
@@ -90,8 +142,8 @@ class BunoRanker {
       return items;
     } catch (e) {
       debugPrint(
-          '[BunoRanker] $type gave up after ${sw.elapsedMilliseconds}ms');
-      debugPrint('[BunoRanker] $type failed: $e');
+          '[BunoRanker] $mk gave up after ${sw.elapsedMilliseconds}ms');
+      debugPrint('[BunoRanker] $mk failed: $e');
       return hit?.$2 ?? const [];
     }
   }
@@ -110,7 +162,7 @@ class BunoRanker {
     }
     final kept = all.where(_passes).toList();
     for (final x in kept) {
-      x.score = _taste(x) + BunoTaste.i.ignoredPenalty('${x.kind}:${x.id}');
+      x.score = _score(x);
     }
     if (_c.trendingSort == 0) {
       // Keep TMDb's popularity order, nudged by taste.
@@ -180,7 +232,9 @@ class BunoRanker {
   static Future<void> _loadLangs(List<(String, String)> items) async {
     final todo = [
       for (final s in items)
-        if (!_langCache.containsKey('${s.$1}:${s.$2}')) s,
+        if (!_langCache.containsKey('${s.$1}:${s.$2}') ||
+            !BunoTaste.i.titles.containsKey('${s.$1}:${s.$2}'))
+          s,
     ];
     for (var i = 0; i < todo.length; i += 10) {
       await Future.wait([
@@ -189,8 +243,17 @@ class BunoRanker {
             try {
               final d = await _dio.get('/${s.$1}/${s.$2}',
                   queryParameters: {'api_key': _key});
-              _langCache['${s.$1}:${s.$2}'] =
+              final key = '${s.$1}:${s.$2}';
+              final lang =
                   (d.data['original_language'] ?? '?').toString().toLowerCase();
+              _langCache[key] = lang;
+              BunoTaste.i.titles[key] =
+                  (d.data['title'] ?? d.data['name'] ?? '').toString();
+              final gids = [
+                for (final g in (d.data['genres'] as List? ?? const []))
+                  (g as Map)['id']
+              ];
+              if (lang == 'ja' && gids.contains(16)) BunoTaste.i.anime.add(key);
             } catch (_) {}
           }(),
       ]);
@@ -198,9 +261,44 @@ class BunoRanker {
     }
   }
 
-  static Future<List<ImdbExternalListItem>> _similar() async {
+  static const _langNames = {
+    'hi': 'Hindi',
+    'ta': 'Tamil',
+    'te': 'Telugu',
+    'ml': 'Malayalam',
+    'kn': 'Kannada',
+    'bn': 'Bengali',
+    'mr': 'Marathi',
+    'pa': 'Punjabi',
+    'ko': 'Korean',
+    'ja': 'Japanese',
+  };
+
+  static _Hist? _histMemo;
+  static DateTime? _histAt;
+
+  /// What you have watched, read from Trakt and Jellyfin. Kept for ten minutes
+  /// so every row built in one Home load shares one read.
+  static Future<_Hist> _history() async {
+    final m = _histMemo;
+    final at = _histAt;
+    if (m != null &&
+        at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 10)) {
+      return m;
+    }
+    final h = await _loadHistory();
+    _histMemo = h;
+    _histAt = DateTime.now();
+    return h;
+  }
+
+  static Future<_Hist> _loadHistory() async {
     final played = <String>{};
-    var seeds = <(String, String)>[];
+    final trakt = <(String, String)>[];
+    final jfOnly = <(String, String)>[];
+    final loved = <String>{};
+    final avoid = <String>{};
     var traktInfo = _trakt ? 'signed in' : 'not signed in';
     var jellyfinCount = 0;
     if (_trakt) {
@@ -209,57 +307,131 @@ class BunoRanker {
         traktInfo = '${watched.length} watched titles read';
         for (final w in watched) {
           played.add('${w.$1}:${w.$2}');
-          seeds.add((w.$1, w.$2));
+          trakt.add((w.$1, w.$2));
         }
       } catch (e) {
         traktInfo = 'FAILED: $e';
         debugPrint('[BunoRanker] Trakt failed: $e');
       }
+      try {
+        final r = await _traktRatings();
+        loved.addAll(r.$1);
+        avoid.addAll(r.$2);
+      } catch (e) {
+        debugPrint('[BunoRanker] Trakt ratings failed: $e');
+      }
+      try {
+        avoid.addAll(await _traktDropped());
+      } catch (e) {
+        debugPrint('[BunoRanker] Trakt dropped failed: $e');
+      }
     }
-    // If Trakt gave nothing (failed or empty), Jellyfin history seeds the row.
-    final traktSeedCount = seeds.length;
+    // Jellyfin plays count alongside Trakt, with titles Trakt has not seen
+    // first because they are usually the freshest.
     if (_c.useJellyfinHistory &&
         GetIt.instance.isRegistered<MediaServerClient>()) {
-      final client = GetIt.instance<MediaServerClient>();
-      final res = await client.itemsApi
-          .getItems(
-        sortBy: 'DatePlayed',
-        sortOrder: 'Descending',
-        filters: const ['IsPlayed'],
-        includeItemTypes: const ['Movie', 'Series'],
-        recursive: true,
-        limit: 60,
-        fields: 'ProviderIds',
-      )
-          .timeout(const Duration(seconds: 15));
-      for (final raw in (res['Items'] as List? ?? const [])) {
-        jellyfinCount++;
-        final ids = raw['ProviderIds'] as Map? ?? const {};
-        final tmdb = (ids['Tmdb'] ?? ids['tmdb'])?.toString();
-        if (tmdb == null || tmdb.isEmpty) continue;
-        final kind = raw['Type'] == 'Series' ? 'tv' : 'movie';
-        if (played.add('$kind:$tmdb') && traktSeedCount == 0) {
-          seeds.add((kind, tmdb));
+      try {
+        final client = GetIt.instance<MediaServerClient>();
+        final res = await client.itemsApi
+            .getItems(
+              sortBy: 'DatePlayed',
+              sortOrder: 'Descending',
+              filters: const ['IsPlayed'],
+              includeItemTypes: const ['Movie', 'Series'],
+              recursive: true,
+              limit: 60,
+              fields: 'ProviderIds',
+            )
+            .timeout(const Duration(seconds: 15));
+        for (final raw in (res['Items'] as List? ?? const [])) {
+          jellyfinCount++;
+          final ids = raw['ProviderIds'] as Map? ?? const {};
+          final tmdb = (ids['Tmdb'] ?? ids['tmdb'])?.toString();
+          if (tmdb == null || tmdb.isEmpty) continue;
+          final kind = raw['Type'] == 'Series' ? 'tv' : 'movie';
+          if (played.add('$kind:$tmdb')) jfOnly.add((kind, tmdb));
+        }
+      } catch (e) {
+        debugPrint('[BunoRanker] Jellyfin history failed: $e');
+      }
+    }
+    return _Hist(trakt, jfOnly, played, traktInfo, jellyfinCount, loved, avoid);
+  }
+
+  /// Titles you rated 9 or 10 (loved) and 4 or less (to avoid) on Trakt.
+  static Future<(Set<String>, Set<String>)> _traktRatings() async {
+    final loved = <String>{};
+    final avoid = <String>{};
+    for (final kind in const ['movies', 'shows']) {
+      final r = await _traktDio.get(
+        'https://api.trakt.tv/users/me/ratings/$kind',
+        options: Options(headers: _c.traktHeaders()),
+      );
+      for (final e in (r.data as List? ?? const [])) {
+        final node = e[kind == 'movies' ? 'movie' : 'show'] as Map? ?? const {};
+        final tmdb = (node['ids'] as Map?)?['tmdb']?.toString();
+        if (tmdb == null || tmdb == 'null') continue;
+        final rating = (e['rating'] as num?)?.toInt() ?? 0;
+        final k = '${kind == 'movies' ? 'movie' : 'tv'}:$tmdb';
+        if (rating >= 9) {
+          loved.add(k);
+        } else if (rating > 0 && rating <= 4) {
+          avoid.add(k);
         }
       }
     }
+    return (loved, avoid);
+  }
+
+  /// Shows you told Trakt you dropped.
+  static Future<Set<String>> _traktDropped() async {
+    final r = await _traktDio.get(
+      'https://api.trakt.tv/users/hidden/dropped',
+      queryParameters: {'type': 'show', 'limit': 100},
+      options: Options(headers: _c.traktHeaders()),
+    );
+    final out = <String>{};
+    for (final e in (r.data as List? ?? const [])) {
+      final tmdb = ((e['show'] as Map?)?['ids'] as Map?)?['tmdb']?.toString();
+      if (tmdb != null && tmdb != 'null') out.add('tv:$tmdb');
+    }
+    return out;
+  }
+
+  static Future<List<ImdbExternalListItem>> _similar() async {
+    final h = await _history();
+    final played = h.played;
+    final recentOrder = <(String, String)>[...h.jfOnly.take(15), ...h.trakt];
+    var seeds = [
+      for (final s in recentOrder)
+        if (!h.avoid.contains('${s.$1}:${s.$2}')) s,
+    ];
+    final traktInfo = h.traktInfo;
+    final jellyfinCount = h.jellyfinCount;
     if (!_c.showMovies) seeds = [for (final s in seeds) if (s.$1 != 'movie') s];
     if (!_c.showShows) seeds = [for (final s in seeds) if (s.$1 != 'tv') s];
     if (_c.seedOrder == 1) seeds.shuffle();
     // Titles you opened from Home lead the seeds: opening one is a stronger
-    // signal than anything the watch history says about it.
+    // signal than anything the watch history says about it. Titles you rated
+    // 9 or 10 on Trakt come next, so older favourites still steer the row.
     final openedSeeds = <(String, String)>[
       for (final k in BunoTaste.i.recentlyOpened(6))
-        if (k.contains(':'))
-          (k.split(':').first, k.split(':').last),
-    ].where((s) =>
-        (s.$1 == 'movie' ? _c.showMovies : _c.showShows) &&
-        !BunoTaste.i.dismissed.containsKey('${s.$1}:${s.$2}')).toList();
-    if (openedSeeds.isNotEmpty) {
+        if (k.contains(':')) (k.split(':').first, k.split(':').last),
+    ]
+        .where((s) =>
+            (s.$1 == 'movie' ? _c.showMovies : _c.showShows) &&
+            !BunoTaste.i.dismissed.containsKey('${s.$1}:${s.$2}'))
+        .toList();
+    final lovedSeeds = [
+      for (final s in seeds)
+        if (h.loved.contains('${s.$1}:${s.$2}') && !openedSeeds.contains(s)) s,
+    ].take(4).toList();
+    if (openedSeeds.isNotEmpty || lovedSeeds.isNotEmpty) {
       seeds = [
         ...openedSeeds,
+        ...lovedSeeds,
         for (final s in seeds)
-          if (!openedSeeds.contains(s)) s,
+          if (!openedSeeds.contains(s) && !lovedSeeds.contains(s)) s,
       ];
     }
     final seedsAvailable = seeds.length;
@@ -303,8 +475,13 @@ class BunoRanker {
     }
     final seedLangs = <String, int>{};
     try {
-      await _loadLangs(seeds).timeout(const Duration(seconds: 10));
+      await _loadLangs([...seeds, ...recentOrder.take(12)])
+          .timeout(const Duration(seconds: 10));
     } catch (_) {}
+    BunoTaste.i.seedKeys = [
+      for (final s in recentOrder.take(12)) '${s.$1}:${s.$2}',
+    ];
+    unawaited(BunoTaste.i.saveLangs());
     for (final s in seeds) {
       final lang = _langCache['${s.$1}:${s.$2}'] ?? '?';
       seedLangs[lang] = (seedLangs[lang] ?? 0) + 1;
@@ -313,6 +490,7 @@ class BunoRanker {
     final scores = <String, double>{};
     final agree = <String, int>{};
     final byKey = <String, _Cand>{};
+    final bestSeed = <String, (double, String)>{};
     final paths = [
       if (_c.recSource != 1) 'recommendations',
       if (_c.recSource != 0) 'similar',
@@ -358,6 +536,10 @@ class BunoRanker {
             scores[k] = (scores[k] ?? 0) + weight;
             agree[k] = (agree[k] ?? 0) + 1;
             byKey[k] = it;
+            final best = bestSeed[k];
+            if (best == null || weight > best.$1) {
+              bestSeed[k] = (weight, '${seeds[s].$1}:${seeds[s].$2}');
+            }
           }
         }
       }
@@ -392,7 +574,8 @@ class BunoRanker {
               'include_adult': false,
               'with_original_language': boostLangs.join('|'),
               if (topGenres.isNotEmpty) 'with_genres': topGenres.join('|'),
-            }).then((r) => (kind, _parse(r.data['results'] as List? ?? const [], kind))),
+            }).then((r) =>
+                (kind, _parse(r.data['results'] as List? ?? const [], kind))),
         ]);
         for (final (kind, items) in found) {
           for (final it in items.take(_c.perSeedCap)) {
@@ -400,6 +583,7 @@ class BunoRanker {
             if (played.contains(k) || !_passes(it) || byKey.containsKey(k)) {
               continue;
             }
+            it.reason = 'Popular in ${_langNames[it.lang] ?? 'your languages'}';
             byKey[k] = it;
             scores[k] = 0.5;
             agree[k] = math.max(_c.minSeedsAgree, 1);
@@ -409,27 +593,477 @@ class BunoRanker {
         debugPrint('[BunoRanker] language candidates failed: $e');
       }
     }
-    final out = <_Cand>[];
+    // Same creators, cast and themes as the titles you watched.
+    var creatorAdded = 0;
+    try {
+      final found =
+          await _creatorCands(seeds).timeout(const Duration(seconds: 12));
+      for (final (_, items, why) in found) {
+        for (final it in items.take(_c.perSeedCap)) {
+          final k = '${it.kind}:${it.id}';
+          if (played.contains(k) || !_passes(it) || byKey.containsKey(k)) {
+            continue;
+          }
+          it.reason = why;
+          byKey[k] = it;
+          scores[k] = 0.45;
+          agree[k] = math.max(_c.minSeedsAgree, 1);
+          creatorAdded++;
+        }
+      }
+    } catch (e) {
+      debugPrint('[BunoRanker] creator candidates failed: $e');
+    }
+    // "Must be suggested by N seeds" is a preference, not a wall: when it
+    // leaves the row short, the best single-seed titles fill it up.
+    final strict = <_Cand>[];
+    final loose = <_Cand>[];
     for (final e in byKey.entries) {
-      if ((agree[e.key] ?? 0) < _c.minSeedsAgree) continue;
-      e.value.score = scores[e.key]! +
-          _taste(e.value) +
-          BunoTaste.i.ignoredPenalty(e.key);
-      out.add(e.value);
+      final c = e.value;
+      final seedKey = bestSeed[e.key]?.$2;
+      final seedTitle = seedKey == null ? null : BunoTaste.i.titles[seedKey];
+      if (c.reason == null && seedTitle != null && seedTitle.isNotEmpty) {
+        c.reason = 'Because you watched $seedTitle';
+      }
+      c.score = scores[e.key]! + _score(c);
+      if ((agree[e.key] ?? 0) >= _c.minSeedsAgree) {
+        strict.add(c);
+      } else {
+        loose.add(c);
+      }
+    }
+    final out = <_Cand>[...strict];
+    if (out.length < _c.rowLimit) {
+      loose.sort((a, b) => b.score.compareTo(a.score));
+      out.addAll(loose.take(_c.rowLimit - out.length));
     }
     out.sort((a, b) => b.score.compareTo(a.score));
     final langMix = seedLangs.entries.map((e) => '${e.key} ${e.value}').join(', ');
     lastSimilarReport =
-        'Trakt: $traktInfo. Jellyfin history: $jellyfinCount. '
+        'Trakt: $traktInfo. Jellyfin history: $jellyfinCount (${h.jfOnly.length} not on Trakt). '
+        'Rated 9+: ${h.loved.length}, to avoid: ${h.avoid.length}. '
         'Seeds used: ${seeds.length} of $seedsAvailable (languages: ${langMix.isEmpty ? 'unknown' : langMix}). '
-        'Candidates: ${out.length}, of which ${out.where((x) => boostLangs.contains(x.lang)).length} in boosted languages.';
+        'Candidates: ${out.length} (${strict.length} agreed, $creatorAdded from creators/themes), '
+        'of which ${out.where((x) => boostLangs.contains(x.lang)).length} in boosted languages.';
     return _finish(out, reserveLangs: boostLangs, share: effShare);
+  }
+
+  /// Candidates that share a creator, an actor or a theme with at least two of
+  /// the seeds, each with the reason it was picked.
+  static Future<List<(String, List<_Cand>, String)>> _creatorCands(
+      List<(String, String)> seeds) async {
+    final people = <int, int>{};
+    final peopleName = <int, String>{};
+    final kws = <int, int>{};
+    final kwName = <int, String>{};
+    await Future.wait([
+      for (final s in seeds.take(12))
+        () async {
+          try {
+            final d = await _dio.get('/${s.$1}/${s.$2}', queryParameters: {
+              'api_key': _key,
+              'append_to_response': 'credits,keywords',
+            });
+            final data = d.data as Map;
+            final ids = <int>{};
+            void addPerson(dynamic c) {
+              final m = c as Map;
+              final id = m['id'];
+              if (id is int) {
+                ids.add(id);
+                peopleName[id] = '${m['name']}';
+              }
+            }
+
+            for (final c in (data['created_by'] as List? ?? const [])) {
+              addPerson(c);
+            }
+            final credits = data['credits'] as Map?;
+            for (final c in (credits?['crew'] as List? ?? const [])) {
+              if ((c as Map)['job'] == 'Director') addPerson(c);
+            }
+            for (final c in (credits?['cast'] as List? ?? const []).take(3)) {
+              addPerson(c);
+            }
+            for (final id in ids) {
+              people[id] = (people[id] ?? 0) + 1;
+            }
+            final kwNode = data['keywords'] as Map?;
+            final kwList =
+                (kwNode?['results'] ?? kwNode?['keywords']) as List? ?? const [];
+            for (final k in kwList.take(12)) {
+              final m = k as Map;
+              final id = m['id'];
+              if (id is int) {
+                kws[id] = (kws[id] ?? 0) + 1;
+                kwName[id] = '${m['name']}';
+              }
+            }
+          } catch (_) {}
+        }(),
+    ]);
+    final topPeople = (people.entries.where((e) => e.value >= 2).toList()
+          ..sort((a, b) => b.value.compareTo(a.value)))
+        .take(2)
+        .map((e) => e.key)
+        .toList();
+    final topKws = (kws.entries.where((e) => e.value >= 3).toList()
+          ..sort((a, b) => b.value.compareTo(a.value)))
+        .take(2)
+        .map((e) => e.key)
+        .toList();
+    final kinds = [
+      if (_c.showMovies) 'movie',
+      if (_c.showShows) 'tv',
+    ];
+    final jobs = <Future<(String, List<_Cand>, String)>>[];
+    for (final kind in kinds) {
+      for (final id in topPeople) {
+        jobs.add(_disc(kind, {
+          'with_people': '$id',
+          'sort_by': 'popularity.desc',
+          'vote_count.gte': 50,
+        }).then((l) => (kind, l, 'More from ${peopleName[id]}')).catchError(
+            (_) => (kind, <_Cand>[], '')));
+      }
+      for (final id in topKws) {
+        jobs.add(_disc(kind, {
+          'with_keywords': '$id',
+          'sort_by': 'popularity.desc',
+          'vote_count.gte': 100,
+        }).then((l) => (kind, l, 'Themes you like: ${kwName[id]}')).catchError(
+            (_) => (kind, <_Cand>[], '')));
+      }
+    }
+    return Future.wait(jobs);
+  }
+
+  static Future<List<_Cand>> _disc(String kind, Map<String, dynamic> q) async {
+    final r = await _dio.get('/discover/$kind', queryParameters: {
+      'api_key': _key,
+      'include_adult': false,
+      ...q,
+    });
+    return _parse(r.data['results'] as List? ?? const [], kind);
+  }
+
+  static String _today() => DateTime.now().toIso8601String().substring(0, 10);
+  static String _ago(int days) => DateTime.now()
+      .subtract(Duration(days: days))
+      .toIso8601String()
+      .substring(0, 10);
+  static bool _isAnime(_Cand x) => x.lang == 'ja' && x.genreIds.contains(16);
+
+  static Future<List<_Cand>> _recsFor(String kind, String id) async {
+    final out = <_Cand>[];
+    for (final path in const ['recommendations', 'similar']) {
+      try {
+        final r = await _dio.get('/$kind/$id/$path',
+            queryParameters: {'api_key': _key});
+        out.addAll(_parse(r.data['results'] as List? ?? const [], kind)
+            .take(_c.perSeedCap));
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  /// Recommendations for one title: the "Because you watched X" rows.
+  static Future<List<ImdbExternalListItem>> _because(
+      String key, String name) async {
+    final parts = key.split(':');
+    if (parts.length != 2) return const [];
+    final h = await _history();
+    final recs = await _recsFor(parts[0], parts[1]);
+    final seen = <String>{};
+    final out = <_Cand>[];
+    var pos = 0;
+    for (final x in recs) {
+      final k = '${x.kind}:${x.id}';
+      if (!seen.add(k) || k == key) continue;
+      if (h.played.contains(k) || !_passes(x)) continue;
+      x.score = 1.0 - pos * 0.015 + _score(x);
+      x.reason = 'Because you watched $name';
+      out.add(x);
+      pos++;
+    }
+    out.sort((a, b) => b.score.compareTo(a.score));
+    return _finish(out);
+  }
+
+  /// The ten most popular titles from the country right now, numbered.
+  static Future<List<ImdbExternalListItem>> _top10() async {
+    final both = await Future.wait([
+      _c.showMovies ? _discover('movie') : Future.value(<_Cand>[]),
+      _c.showShows ? _discover('tv') : Future.value(<_Cand>[]),
+    ]);
+    final kept = [...both[0], ...both[1]].where(_passes).toList()
+      ..sort((a, b) => b.popularity.compareTo(a.popularity));
+    final top = kept.take(10).toList();
+    return [
+      for (var i = 0; i < top.length; i++) top[i].item..rank = i + 1,
+    ];
+  }
+
+  /// Recent releases in the boosted languages.
+  static Future<List<ImdbExternalListItem>> _newHindi() async {
+    final h = await _history();
+    final langs = BunoConfig.csv(_c.boostLangs);
+    final lang = langs.isEmpty ? 'hi' : langs.join('|');
+    final res = await Future.wait([
+      if (_c.showMovies)
+        _disc('movie', {
+          'with_original_language': lang,
+          'sort_by': 'popularity.desc',
+          'primary_release_date.gte': _ago(150),
+          'primary_release_date.lte': _today(),
+          'vote_count.gte': 3,
+        }),
+      if (_c.showShows)
+        _disc('tv', {
+          'with_original_language': lang,
+          'sort_by': 'popularity.desc',
+          'first_air_date.gte': _ago(150),
+          'first_air_date.lte': _today(),
+          'vote_count.gte': 3,
+        }),
+    ]);
+    final all = <_Cand>[
+      for (final l in res)
+        for (final x in l)
+          if (!h.played.contains('${x.kind}:${x.id}') && _passes(x)) x,
+    ];
+    for (final x in all) {
+      x.score = _score(x) + math.log(x.popularity + 1) * 0.1;
+    }
+    all.sort((a, b) => b.score.compareTo(a.score));
+    return _finish(all);
+  }
+
+  /// Well rated titles few people have rated.
+  static Future<List<ImdbExternalListItem>> _gems() async {
+    final h = await _history();
+    final langs = {...BunoConfig.csv(_c.boostLangs), 'en'}.join('|');
+    final jobs = <Future<List<_Cand>>>[
+      for (final kind in [
+        if (_c.showMovies) 'movie',
+        if (_c.showShows) 'tv',
+      ])
+        for (final page in const [1, 2])
+          _disc(kind, {
+            'with_original_language': langs,
+            'sort_by': 'vote_average.desc',
+            'vote_average.gte': 7.3,
+            'vote_count.gte': 150,
+            'vote_count.lte': 3000,
+            'page': page,
+          }).catchError((_) => <_Cand>[]),
+    ];
+    final seen = <String>{};
+    final all = <_Cand>[];
+    for (final l in await Future.wait(jobs)) {
+      for (final x in l) {
+        final k = '${x.kind}:${x.id}';
+        if (!seen.add(k) || h.played.contains(k) || !_passes(x)) continue;
+        x.score = _score(x) + (x.vote - 7) * 0.3;
+        x.reason = 'Rated ${x.vote.toStringAsFixed(1)} · under the radar';
+        all.add(x);
+      }
+    }
+    all.sort((a, b) => b.score.compareTo(a.score));
+    return _finish(all);
+  }
+
+  /// New and currently airing anime.
+  static Future<List<ImdbExternalListItem>> _animeNew() async {
+    final h = await _history();
+    final res = await Future.wait([
+      _disc('tv', {
+        'with_original_language': 'ja',
+        'with_genres': '16',
+        'sort_by': 'popularity.desc',
+        'first_air_date.gte': _ago(120),
+        'first_air_date.lte': _today(),
+        'vote_count.gte': 2,
+      }),
+      _disc('tv', {
+        'with_original_language': 'ja',
+        'with_genres': '16',
+        'sort_by': 'popularity.desc',
+        'air_date.gte': _ago(21),
+        'air_date.lte': _today(),
+        'vote_count.gte': 50,
+      }).catchError((_) => <_Cand>[]),
+    ]);
+    final seen = <String>{};
+    final all = <_Cand>[];
+    for (var i = 0; i < res.length; i++) {
+      for (final x in res[i]) {
+        final k = 'tv:${x.id}';
+        if (!seen.add(k) || h.played.contains(k)) continue;
+        if (BunoTaste.i.dismissed.containsKey(k) || h.avoid.contains(k)) continue;
+        x.reason = i == 0 ? 'New this season' : 'Airing now';
+        x.score = math.log(x.popularity + 1) + _score(x) * 0.5;
+        all.add(x);
+      }
+    }
+    all.sort((a, b) => b.score.compareTo(a.score));
+    return _finish(all);
+  }
+
+  /// Anime recommended from the anime you have watched.
+  static Future<List<ImdbExternalListItem>> _animeForYou() async {
+    final h = await _history();
+    final order = [
+      for (final s in [...h.jfOnly, ...h.trakt])
+        if (!h.avoid.contains('${s.$1}:${s.$2}')) s,
+    ];
+    final window = order.take(120).toList();
+    try {
+      await _loadLangs(window).timeout(const Duration(seconds: 15));
+    } catch (_) {}
+    final animeSeeds = [
+      for (final s in window)
+        if (BunoTaste.i.anime.contains('${s.$1}:${s.$2}')) s,
+    ].take(8).toList();
+    unawaited(BunoTaste.i.saveLangs());
+    final scores = <String, double>{};
+    final byKey = <String, _Cand>{};
+    final results =
+        await Future.wait([for (final s in animeSeeds) _recsFor(s.$1, s.$2)]);
+    for (var i = 0; i < animeSeeds.length; i++) {
+      final seedKey = '${animeSeeds[i].$1}:${animeSeeds[i].$2}';
+      final seedTitle = BunoTaste.i.titles[seedKey] ?? '';
+      final weight = 1.0 - i * 0.08;
+      for (final x in results[i]) {
+        final k = '${x.kind}:${x.id}';
+        if (!_isAnime(x) || h.played.contains(k) || !_passes(x)) continue;
+        scores[k] = (scores[k] ?? 0) + weight;
+        if (!byKey.containsKey(k)) {
+          x.reason =
+              seedTitle.isEmpty ? null : 'Because you watched $seedTitle';
+          byKey[k] = x;
+        }
+      }
+    }
+    // Not enough watched anime to go on: fill with well-loved ones.
+    if (byKey.length < _c.rowLimit) {
+      try {
+        final pop = await _disc('tv', {
+          'with_original_language': 'ja',
+          'with_genres': '16',
+          'sort_by': 'vote_average.desc',
+          'vote_count.gte': 300,
+        });
+        for (final x in pop) {
+          final k = 'tv:${x.id}';
+          if (byKey.containsKey(k) || h.played.contains(k) || !_passes(x)) {
+            continue;
+          }
+          x.reason = 'Highly rated anime';
+          byKey[k] = x;
+          scores[k] = 0.3;
+        }
+      } catch (_) {}
+    }
+    final out = byKey.values.toList();
+    for (final x in out) {
+      x.score = scores['${x.kind}:${x.id}']! + _score(x) * 0.3;
+    }
+    out.sort((a, b) => b.score.compareTo(a.score));
+    return _finish(out);
+  }
+
+  /// Your Trakt watchlist, newest additions first.
+  static Future<List<ImdbExternalListItem>> _watchlist() async {
+    await _c.traktEnsureFresh().timeout(const Duration(seconds: 12));
+    final entries = <(String, String, DateTime)>[];
+    for (final kind in const ['movies', 'shows']) {
+      final r = await _traktDio.get(
+        'https://api.trakt.tv/users/me/watchlist/$kind',
+        options: Options(headers: _c.traktHeaders()),
+      );
+      for (final e in (r.data as List? ?? const [])) {
+        final node = e[kind == 'movies' ? 'movie' : 'show'] as Map? ?? const {};
+        final tmdb = (node['ids'] as Map?)?['tmdb']?.toString();
+        if (tmdb == null || tmdb == 'null') continue;
+        entries.add((
+          kind == 'movies' ? 'movie' : 'tv',
+          tmdb,
+          DateTime.tryParse('${e['listed_at']}') ??
+              DateTime.fromMillisecondsSinceEpoch(0),
+        ));
+      }
+    }
+    entries.sort((a, b) => b.$3.compareTo(a.$3));
+    final picked = entries.take(_c.rowLimit).toList();
+    final out = <ImdbExternalListItem?>[];
+    for (var i = 0; i < picked.length; i += 10) {
+      out.addAll(await Future.wait([
+        for (final e in picked.skip(i).take(10))
+          () async {
+            try {
+              final d = await _dio.get('/${e.$1}/${e.$2}',
+                  queryParameters: {'api_key': _key});
+              final r = d.data as Map;
+              final date =
+                  '${r['release_date'] ?? r['first_air_date'] ?? ''}';
+              return ImdbExternalListItem(
+                imdbId: '',
+                tmdbId: e.$2,
+                title: '${r['title'] ?? r['name'] ?? 'Unknown'}',
+                posterUrl: r['poster_path'] as String?,
+                backdropUrl: r['backdrop_path'] as String?,
+                year: date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null,
+                type: e.$1 == 'tv' ? 'Series' : 'Movie',
+                popularity: (r['popularity'] as num?)?.toDouble(),
+                rating: (r['vote_average'] as num?)?.toDouble(),
+                overview: r['overview'] as String?,
+                reason: 'On your Trakt watchlist',
+              );
+            } catch (_) {
+              return null;
+            }
+          }(),
+      ]));
+    }
+    return [for (final x in out) if (x != null) x];
+  }
+
+  /// Adds a title (key like 'tv:123') to the Trakt watchlist.
+  static Future<bool> traktWatchlistAdd(String key) async {
+    if (!_trakt) return false;
+    final p = key.split(':');
+    final id = p.length == 2 ? int.tryParse(p[1]) : null;
+    if (id == null) return false;
+    try {
+      await _c.traktEnsureFresh();
+      final r = await _traktDio.post(
+        'https://api.trakt.tv/sync/watchlist',
+        data: jsonEncode({
+          (p[0] == 'tv' ? 'shows' : 'movies'): [
+            {
+              'ids': {'tmdb': id}
+            }
+          ],
+        }),
+        options: Options(
+          headers: {..._c.traktHeaders(), 'Content-Type': 'application/json'},
+          validateStatus: (_) => true,
+        ),
+      );
+      _memo.remove(watchlist);
+      return (r.statusCode ?? 500) < 300;
+    } catch (e) {
+      debugPrint('[BunoRanker] watchlist add failed: $e');
+      return false;
+    }
   }
 
   /// Hard filters shared by every row.
   static bool _passes(_Cand x) {
     final c = _c;
     if (BunoTaste.i.dismissed.containsKey('${x.kind}:${x.id}')) return false;
+    if (_histMemo?.avoid.contains('${x.kind}:${x.id}') ?? false) return false;
     if (BunoConfig.csv(c.excludeLangs).contains(x.lang)) return false;
     final ex = BunoConfig.csv(c.excludeGenres);
     if (x.genreIds.any((g) => ex.contains('$g'))) return false;
@@ -439,6 +1073,26 @@ class BunoRanker {
     }
     return true;
   }
+
+  /// What the learned model looks at for a title.
+  static List<String> _tokens(_Cand x) {
+    final pop = x.popularity <= 0 ? 0 : math.log(x.popularity + 1).floor();
+    return [
+      'l:${x.lang}',
+      'k:${x.kind}',
+      for (final g in x.genreIds) 'g:$g',
+      for (final g in x.genreIds) 'lg:${x.lang}:$g',
+      if (x.year != null) 'd:${(x.year! ~/ 10) * 10}',
+      'v:${x.vote.floor()}',
+      'p:$pop',
+    ];
+  }
+
+  /// The sliders' score, plus what the model has learned from your clicks.
+  static double _score(_Cand x) =>
+      _taste(x) +
+      BunoTaste.i.ignoredPenalty('${x.kind}:${x.id}') +
+      BunoTaste.i.modelBoost(_tokens(x));
 
   /// Soft score from language, genre, rating and popularity levers.
   static double _taste(_Cand x) {
@@ -476,6 +1130,10 @@ class BunoRanker {
       items = chosen.toList()..sort((a, b) => b.score.compareTo(a.score));
     }
     if (_c.shuffle) items.shuffle();
+    for (final x in items) {
+      BunoTaste.i.observe('${x.kind}:${x.id}', _tokens(x));
+      x.item.reason = x.reason;
+    }
     return [for (final x in items) x.item];
   }
 
@@ -536,4 +1194,18 @@ class _Cand {
   final int? year;
   final ImdbExternalListItem item;
   double score = 0;
+  String? reason;
+}
+
+/// What was read of your watch history for this Home load.
+class _Hist {
+  _Hist(this.trakt, this.jfOnly, this.played, this.traktInfo, this.jellyfinCount,
+      this.loved, this.avoid);
+  final List<(String, String)> trakt;
+  final List<(String, String)> jfOnly;
+  final Set<String> played;
+  final String traktInfo;
+  final int jellyfinCount;
+  final Set<String> loved;
+  final Set<String> avoid;
 }

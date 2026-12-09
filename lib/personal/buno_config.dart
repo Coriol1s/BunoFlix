@@ -55,6 +55,13 @@ class BunoConfig {
   bool showShows = true;
   bool rowTrending = true;
   bool rowSimilar = true;
+  bool rowBecause = true;
+  bool rowTop10 = true;
+  bool rowNewHindi = true;
+  bool rowGems = true;
+  bool rowAnimeNew = true;
+  bool rowAnimeForYou = true;
+  bool rowWatchlist = true;
   bool useJellyfinHistory = true;
   // More levers
   String boostLangs = 'hi'; // csv of ISO 639-1 codes, boosted by hindiBoost
@@ -179,6 +186,13 @@ class BunoConfig {
     showShows = sp.getBool('${_p}showShows') ?? showShows;
     rowTrending = sp.getBool('${_p}rowTrending') ?? rowTrending;
     rowSimilar = sp.getBool('${_p}rowSimilar') ?? rowSimilar;
+    rowBecause = sp.getBool('${_p}rowBecause') ?? rowBecause;
+    rowTop10 = sp.getBool('${_p}rowTop10') ?? rowTop10;
+    rowNewHindi = sp.getBool('${_p}rowNewHindi') ?? rowNewHindi;
+    rowGems = sp.getBool('${_p}rowGems') ?? rowGems;
+    rowAnimeNew = sp.getBool('${_p}rowAnimeNew') ?? rowAnimeNew;
+    rowAnimeForYou = sp.getBool('${_p}rowAnimeForYou') ?? rowAnimeForYou;
+    rowWatchlist = sp.getBool('${_p}rowWatchlist') ?? rowWatchlist;
     useJellyfinHistory =
         sp.getBool('${_p}useJellyfinHistory') ?? useJellyfinHistory;
     String? g(String k) => sp.getString('$_p$k');
@@ -253,6 +267,13 @@ class BunoConfig {
     await sp.setBool('${_p}showShows', showShows);
     await sp.setBool('${_p}rowTrending', rowTrending);
     await sp.setBool('${_p}rowSimilar', rowSimilar);
+    await sp.setBool('${_p}rowBecause', rowBecause);
+    await sp.setBool('${_p}rowTop10', rowTop10);
+    await sp.setBool('${_p}rowNewHindi', rowNewHindi);
+    await sp.setBool('${_p}rowGems', rowGems);
+    await sp.setBool('${_p}rowAnimeNew', rowAnimeNew);
+    await sp.setBool('${_p}rowAnimeForYou', rowAnimeForYou);
+    await sp.setBool('${_p}rowWatchlist', rowWatchlist);
     await sp.setBool('${_p}useJellyfinHistory', useJellyfinHistory);
     await sp.setString('${_p}boostLangs', boostLangs);
     await sp.setString('${_p}excludeLangs', excludeLangs);

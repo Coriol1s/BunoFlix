@@ -7,6 +7,8 @@ import 'package:playback_core/playback_core.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../../auth/repositories/user_repository.dart';
+import '../../../personal/buno_config.dart';
+import '../../../personal/buno_ranker.dart';
 import '../../../personal/buno_taste.dart';
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/offline/connectivity_aware_media_server_client.dart';
@@ -566,6 +568,28 @@ List<ItemContextAction> contextActionsFor(
       onSelect: () async {
         if (!context.mounted) return;
         context.push(Destinations.item(item.seriesId!, serverId: item.serverId));
+      },
+    ));
+  }
+
+  // Adds the title to the Trakt watchlist, which also shows as a Home row.
+  if (BunoTaste.keyFor(item) != null &&
+      BunoConfig.i.traktSignedIn &&
+      item.serverId != 'seerr') {
+    actions.add(ItemContextAction(
+      icon: Icons.bookmark_add_outlined,
+      label: 'Add to Trakt watchlist',
+      onSelect: () async {
+        final ok = await BunoRanker.traktWatchlistAdd(BunoTaste.keyFor(item)!);
+        if (context.mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              content: Text(ok
+                  ? 'Added to your Trakt watchlist.'
+                  : 'Could not reach Trakt. Try again in a moment.'),
+            ),
+          );
+        }
       },
     ));
   }

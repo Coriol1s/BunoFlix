@@ -97,12 +97,6 @@ class _AboutCategoryScreen extends StatelessWidget {
                   title: l10n.settingsJoinTheDiscord,
                 ),
               ),
-              _TvSettingsListTile(
-                leading: const Icon(Icons.favorite),
-                title: Text(l10n.settingsSupportMoonfin),
-                subtitle: Text(l10n.settingsSupportMoonfinSubtitle),
-                onTap: () => showSupportDialog(context),
-              ),
             ],
           ),
           _SectionHeader(l10n.settingsLegal),

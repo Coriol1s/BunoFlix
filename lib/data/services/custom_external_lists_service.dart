@@ -33,6 +33,12 @@ class ImdbExternalListItem {
   final List<String> genres;
   final int? runTimeTicks;
 
+  /// Why BunoFlix picked the title ("Because you watched X"), shown on its card.
+  String? reason;
+
+  /// Position in a Top 10 row, drawn as a big number over the poster.
+  int? rank;
+
   ImdbExternalListItem({
     required this.imdbId,
     this.tmdbId = '',
@@ -48,6 +54,8 @@ class ImdbExternalListItem {
     this.overview,
     this.genres = const [],
     this.runTimeTicks,
+    this.reason,
+    this.rank,
   });
 
   /// What a Home card reads for the title, in the shape a library item carries it.
@@ -57,6 +65,8 @@ class ImdbExternalListItem {
         'Overview': overview ?? '',
         'Genres': genres,
         'RunTimeTicks': runTimeTicks,
+        if (reason != null && reason!.isNotEmpty) 'BunoReason': reason,
+        if (rank != null) 'BunoRank': rank,
         'PosterPath': posterUrl ?? '',
         'BackdropPath': backdropUrl ?? '',
         'ProductionYear': year,
@@ -83,6 +93,8 @@ class ImdbExternalListItem {
         'overview': overview,
         'genres': genres,
         'runTimeTicks': runTimeTicks,
+        'reason': reason,
+        'rank': rank,
       };
 
   factory ImdbExternalListItem.fromJson(Map<String, dynamic> json) =>
@@ -101,6 +113,8 @@ class ImdbExternalListItem {
         overview: json['overview'] as String?,
         genres: [for (final genre in json['genres'] as List? ?? const []) genre.toString()],
         runTimeTicks: (json['runTimeTicks'] as num?)?.toInt(),
+        reason: json['reason'] as String?,
+        rank: (json['rank'] as num?)?.toInt(),
       );
 }
 
@@ -229,7 +243,7 @@ class CustomExternalListsService {
     if (source == null || type == null) return [];
     if (source == BunoRanker.source) {
       await BunoConfig.i.load();
-      final fresh = await BunoRanker.rows(type, force: forceRefresh)
+      final fresh = await BunoRanker.rows(type, force: forceRefresh, params: params)
           .timeout(const Duration(seconds: 40), onTimeout: () => const []);
       if (fresh.isNotEmpty) {
         try {

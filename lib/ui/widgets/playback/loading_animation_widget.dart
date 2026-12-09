@@ -409,7 +409,7 @@ class _SpinnerPainter extends CustomPainter {
     final gradient = SweepGradient(
       startAngle: 0.0,
       endAngle: sweepAngle,
-      colors: const [Color(0x00AA5CC3), Color(0xFFAA5CC3), Color(0xFF2D6BFF)],
+      colors: const [Color(0x00E5484D), Color(0xFFE5484D), Color(0xFF2D6BFF)],
       stops: const [0.0, 0.45, 1.0],
       transform: GradientRotation(startAngle),
     );
@@ -533,7 +533,7 @@ class RunnerPainter extends CustomPainter {
 
     // Moonfin signature brand colors: Cyan lead limbs & torso, Purple trail limbs, White head
     const moonfinCyan = Color(0xFF2D6BFF);
-    const moonfinPurple = Color(0xFFAA5CC3);
+    const moonfinPurple = Color(0xFFE5484D);
     const headColor = Colors.white;
 
     final leadLimbPaint = Paint()

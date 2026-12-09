@@ -20,6 +20,7 @@ import '../../../data/repositories/user_views_repository.dart';
 import '../../../data/utils/latest_media_row_normalizer.dart';
 import '../../../personal/buno_config.dart';
 import '../../../personal/buno_ranker.dart';
+import '../../../personal/buno_taste.dart';
 import '../../../data/services/connectivity_service.dart';
 import '../../../data/services/home_row_cache_store.dart';
 import '../../../data/services/ios_widget_service.dart';
@@ -427,6 +428,10 @@ class HomeViewModel extends ChangeNotifier {
       await BunoConfig.i.load().timeout(
         const Duration(seconds: 10),
         onTimeout: () => debugPrint('[Home] BunoConfig.load timed out'),
+      );
+      await BunoTaste.i.load().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => debugPrint('[Home] BunoTaste.load timed out'),
       );
       final activeConfigs = _prefs.activeHomeSectionConfigs;
       final fallbackUsed = activeConfigs.isEmpty;
