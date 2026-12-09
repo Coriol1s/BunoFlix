@@ -7088,6 +7088,7 @@ class _ContentRowsState extends State<_ContentRows>
 
   /// Opens [item]'s details, first asking which server when several hold it.
   void _openItem(AggregatedItem item) {
+    HapticFeedback.selectionClick();
     BunoTaste.i.recordOpen(item);
     _openPickedItem(item);
   }
