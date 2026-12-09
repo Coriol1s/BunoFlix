@@ -22,6 +22,7 @@ import 'package:server_core/server_core.dart' hide ImageType;
 import 'package:window_manager/window_manager.dart';
 
 import '../../../data/models/aggregated_item.dart';
+import '../../../personal/buno_taste.dart';
 import '../../../data/models/aggregated_library.dart';
 import '../../../data/models/home_row.dart';
 import '../../../data/repositories/mdblist_repository.dart';
@@ -7078,7 +7079,12 @@ class _ContentRowsState extends State<_ContentRows>
   }
 
   /// Opens [item]'s details, first asking which server when several hold it.
-  void _openItem(AggregatedItem item) => openPickedCopy(
+  void _openItem(AggregatedItem item) {
+    BunoTaste.i.recordOpen(item);
+    _openPickedItem(item);
+  }
+
+  void _openPickedItem(AggregatedItem item) => openPickedCopy(
     context,
     item,
     (copy) => context.push(

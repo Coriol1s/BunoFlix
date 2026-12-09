@@ -8,6 +8,7 @@ import 'package:server_core/server_core.dart';
 import '../data/services/custom_external_lists_service.dart';
 import '../preference/home_section_config.dart';
 import 'buno_config.dart';
+import 'buno_taste.dart';
 
 /// BunoFlix's own recommendation rows, built from TMDb and the Jellyfin watch
 /// history. The key is baked in at build time (`--dart-define=TMDB_API_KEY=`).
@@ -59,8 +60,10 @@ class BunoRanker {
   static Future<List<ImdbExternalListItem>> rows(
     String type, {
     bool force = false,
+    bool record = true,
   }) async {
     if (!enabled) return const [];
+    await BunoTaste.i.load();
     final hit = _memo[type];
     if (!force &&
         hit != null &&
@@ -75,7 +78,15 @@ class BunoRanker {
           .timeout(const Duration(seconds: 35));
       debugPrint(
           '[BunoRanker] $type ok: ${items.length} items in ${sw.elapsedMilliseconds}ms');
-      if (items.isNotEmpty) _memo[type] = (DateTime.now(), items);
+      if (items.isNotEmpty) {
+        _memo[type] = (DateTime.now(), items);
+        if (record) {
+          BunoTaste.i.recordShown([
+            for (final it in items)
+              '${it.type == 'Series' ? 'tv' : 'movie'}:${it.tmdbId}',
+          ]);
+        }
+      }
       return items;
     } catch (e) {
       debugPrint(
@@ -99,7 +110,7 @@ class BunoRanker {
     }
     final kept = all.where(_passes).toList();
     for (final x in kept) {
-      x.score = _taste(x);
+      x.score = _taste(x) + BunoTaste.i.ignoredPenalty('${x.kind}:${x.id}');
     }
     if (_c.trendingSort == 0) {
       // Keep TMDb's popularity order, nudged by taste.
@@ -163,7 +174,7 @@ class BunoRanker {
   /// What the last "Similar" run used, so the settings Test button can show
   /// why the row looks the way it does.
   static String lastSimilarReport = '';
-  static final _langCache = <String, String>{};
+  static Map<String, String> get _langCache => BunoTaste.i.langs;
 
   /// Fills [_langCache] with the original language of each (kind, tmdbId).
   static Future<void> _loadLangs(List<(String, String)> items) async {
@@ -183,6 +194,7 @@ class BunoRanker {
             } catch (_) {}
           }(),
       ]);
+      await BunoTaste.i.saveLangs();
     }
   }
 
@@ -234,18 +246,43 @@ class BunoRanker {
     if (!_c.showMovies) seeds = [for (final s in seeds) if (s.$1 != 'movie') s];
     if (!_c.showShows) seeds = [for (final s in seeds) if (s.$1 != 'tv') s];
     if (_c.seedOrder == 1) seeds.shuffle();
+    // Titles you opened from Home lead the seeds: opening one is a stronger
+    // signal than anything the watch history says about it.
+    final openedSeeds = <(String, String)>[
+      for (final k in BunoTaste.i.recentlyOpened(6))
+        if (k.contains(':'))
+          (k.split(':').first, k.split(':').last),
+    ].where((s) =>
+        (s.$1 == 'movie' ? _c.showMovies : _c.showShows) &&
+        !BunoTaste.i.dismissed.containsKey('${s.$1}:${s.$2}')).toList();
+    if (openedSeeds.isNotEmpty) {
+      seeds = [
+        ...openedSeeds,
+        for (final s in seeds)
+          if (!openedSeeds.contains(s)) s,
+      ];
+    }
     final seedsAvailable = seeds.length;
+    var effShare = _c.hindiShare;
     // Taking only the newest watches would let a run of English titles hide
     // your Hindi history. Look further back and keep a share of the seeds in
     // the boosted languages.
     final seedBoost = BunoConfig.csv(_c.boostLangs);
     if (seedBoost.isNotEmpty && _c.hindiShare > 0 && seeds.length > _c.seeds) {
       try {
-        final window = seeds.take(_c.seeds * 5).toList();
+        final window = seeds.take(_c.seeds * 8).toList();
         await _loadLangs(window).timeout(const Duration(seconds: 15));
         bool isBoost((String, String) s) =>
             seedBoost.contains(_langCache['${s.$1}:${s.$2}']);
-        final want = (_c.seeds * _c.hindiShare).round();
+        // Follow what you actually watch: if half of the history is Hindi,
+        // about half of the seeds are, whatever the slider says.
+        final known =
+            window.where((s) => _langCache.containsKey('${s.$1}:${s.$2}'));
+        if (known.isNotEmpty) {
+          final hist = known.where(isBoost).length / known.length;
+          effShare = math.max(_c.hindiShare, math.min(0.7, hist));
+        }
+        final want = (_c.seeds * effShare).round();
         final chosen = <(String, String)>{
           ...window.where(isBoost).take(want),
         };
@@ -375,7 +412,9 @@ class BunoRanker {
     final out = <_Cand>[];
     for (final e in byKey.entries) {
       if ((agree[e.key] ?? 0) < _c.minSeedsAgree) continue;
-      e.value.score = scores[e.key]! + _taste(e.value);
+      e.value.score = scores[e.key]! +
+          _taste(e.value) +
+          BunoTaste.i.ignoredPenalty(e.key);
       out.add(e.value);
     }
     out.sort((a, b) => b.score.compareTo(a.score));
@@ -384,12 +423,13 @@ class BunoRanker {
         'Trakt: $traktInfo. Jellyfin history: $jellyfinCount. '
         'Seeds used: ${seeds.length} of $seedsAvailable (languages: ${langMix.isEmpty ? 'unknown' : langMix}). '
         'Candidates: ${out.length}, of which ${out.where((x) => boostLangs.contains(x.lang)).length} in boosted languages.';
-    return _finish(out, reserveLangs: boostLangs, share: _c.hindiShare);
+    return _finish(out, reserveLangs: boostLangs, share: effShare);
   }
 
   /// Hard filters shared by every row.
   static bool _passes(_Cand x) {
     final c = _c;
+    if (BunoTaste.i.dismissed.containsKey('${x.kind}:${x.id}')) return false;
     if (BunoConfig.csv(c.excludeLangs).contains(x.lang)) return false;
     final ex = BunoConfig.csv(c.excludeGenres);
     if (x.genreIds.any((g) => ex.contains('$g'))) return false;
@@ -449,6 +489,7 @@ class BunoRanker {
       final vote = (r['vote_average'] as num?)?.toDouble() ?? 0;
       final pop = (r['popularity'] as num?)?.toDouble() ?? 0;
       out.add(_Cand(
+        kind: kind,
         id: id,
         lang: (r['original_language'] ?? '').toString().toLowerCase(),
         genreIds: [for (final g in (r['genre_ids'] as List? ?? const [])) g as int],
@@ -477,6 +518,7 @@ class BunoRanker {
 
 class _Cand {
   _Cand({
+    required this.kind,
     required this.id,
     required this.lang,
     required this.genreIds,
@@ -487,7 +529,7 @@ class _Cand {
     required this.date,
     required this.item,
   });
-  final String id, lang, date;
+  final String kind, id, lang, date;
   final List<int> genreIds;
   final double vote, popularity;
   final int votes;

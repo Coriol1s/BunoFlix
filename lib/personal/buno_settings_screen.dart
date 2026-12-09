@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'buno_config.dart';
 import 'buno_net.dart';
 import 'buno_ranker.dart';
+import 'buno_taste.dart';
 
 /// Keys, Trakt sign-in and recommendation tuning, all in one place.
 class BunoSettingsScreen extends StatefulWidget {
@@ -237,11 +238,11 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     await _save();
     setState(() => _status = 'Testing...');
     try {
-      final a = await BunoRanker.rows(BunoRanker.trendingIndia, force: true);
-      final b = await BunoRanker.rows(BunoRanker.similarWatched, force: true);
+      final a = await BunoRanker.rows(BunoRanker.trendingIndia, force: true, record: false);
+      final b = await BunoRanker.rows(BunoRanker.similarWatched, force: true, record: false);
       if (mounted) {
         setState(() => _status =
-            'Trending in India: ${a.length} titles. Similar to what you watched: ${b.length} titles.\n${BunoRanker.lastSimilarReport}');
+            'Trending in India: ${a.length} titles. Similar to what you watched: ${b.length} titles.\n${BunoRanker.lastSimilarReport}\n${BunoTaste.i.summary}');
       }
     } catch (e) {
       if (mounted) setState(() => _status = '$e');
@@ -557,6 +558,15 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                         child: const Text('Save')),
                     OutlinedButton(
                         onPressed: _test, child: const Text('Save and test')),
+                    OutlinedButton(
+                        onPressed: () async {
+                          await BunoTaste.i.clear();
+                          if (mounted) {
+                            setState(() => _status =
+                                'Learned taste cleared on this device and on the server.');
+                          }
+                        },
+                        child: const Text('Reset learned taste')),
                   ]),
                 ),
                 if (_status != null)

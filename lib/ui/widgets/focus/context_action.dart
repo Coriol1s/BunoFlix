@@ -7,6 +7,7 @@ import 'package:playback_core/playback_core.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../../auth/repositories/user_repository.dart';
+import '../../../personal/buno_taste.dart';
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/offline/connectivity_aware_media_server_client.dart';
 import '../../../data/offline/offline_catalog.dart';
@@ -565,6 +566,26 @@ List<ItemContextAction> contextActionsFor(
       onSelect: () async {
         if (!context.mounted) return;
         context.push(Destinations.item(item.seriesId!, serverId: item.serverId));
+      },
+    ));
+  }
+
+  // Tells BunoFlix's own recommendation rows to stop suggesting this title.
+  if (BunoTaste.keyFor(item) != null) {
+    actions.add(ItemContextAction(
+      icon: Icons.visibility_off_outlined,
+      label: 'Not interested',
+      onSelect: () async {
+        BunoTaste.i.recordDismiss(item);
+        if (context.mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Hidden from recommendations. It goes away on the next refresh.'),
+            ),
+          );
+        }
+        onChanged?.call();
       },
     ));
   }
