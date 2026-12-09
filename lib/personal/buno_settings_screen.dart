@@ -676,6 +676,13 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                         onPressed: _test, child: const Text('Save and test')),
                     OutlinedButton(
                         onPressed: () async {
+                          setState(() => _status = 'Syncing taste...');
+                          final r = await BunoTaste.i.syncNow();
+                          if (mounted) setState(() => _status = r);
+                        },
+                        child: const Text('Sync taste now')),
+                    OutlinedButton(
+                        onPressed: () async {
                           await BunoTaste.i.clear();
                           if (mounted) {
                             setState(() => _status =

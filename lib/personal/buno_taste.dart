@@ -343,9 +343,28 @@ class BunoTaste {
     }
   }
 
-  Future<void> _push({bool mergeFirst = true}) async {
+  /// Saves now and reads it back; returns a short human-readable result.
+  Future<String> syncNow() async {
+    if (_client == null) return 'Not signed in to Jellyfin in the app.';
+    final err = await _push(mergeFirst: false);
+    if (err != null) return 'Save failed: $err';
+    try {
+      final dp = await _client!.displayPreferencesApi
+          .getDisplayPreferences(_dpId, client: _dpClient)
+          .timeout(const Duration(seconds: 10));
+      final raw = dp.customPrefs['taste'];
+      if (raw == null || raw.isEmpty) {
+        return 'Saved without error, but Jellyfin returned nothing when read back.';
+      }
+      return 'Saved to Jellyfin (${raw.length} bytes). Opened ${opened.length}, dismissed ${dismissed.length}, shown ${shown.length}.';
+    } catch (e) {
+      return 'Saved, but reading back failed: $e';
+    }
+  }
+
+  Future<String?> _push({bool mergeFirst = true}) async {
     final client = _client;
-    if (client == null) return;
+    if (client == null) return 'no client';
     try {
       // Merge first, so a copy saved from another device is not overwritten.
       if (mergeFirst) await syncFromServer(force: true);
@@ -365,8 +384,10 @@ class BunoTaste {
             client: _dpClient,
           )
           .timeout(const Duration(seconds: 10));
+      return null;
     } catch (e) {
       debugPrint('[BunoTaste] push failed: $e');
+      return '$e';
     }
   }
 
