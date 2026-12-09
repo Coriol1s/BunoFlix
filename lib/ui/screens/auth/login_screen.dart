@@ -11,6 +11,7 @@ import 'package:moonfin_design/moonfin_design.dart';
 import 'package:server_core/server_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../personal/buno_config.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../util/error_message.dart';
 import '../../../auth/models/login_state.dart';
@@ -802,6 +803,11 @@ class _LoginScreenState extends State<LoginScreen> {
           );
           if (!mounted) return;
           if (switched) {
+            unawaited(BunoConfig.i.rememberLogin(
+              address: _server!.address,
+              username: username,
+              password: _passwordController.text,
+            ));
             final passed = await _passesPinCheck(
               result.userId,
               canResetPin: _passwordController.text.isNotEmpty,

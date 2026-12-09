@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -104,10 +105,48 @@ class BunoConfig {
   bool get hasTmdb => tmdbKey.isNotEmpty;
   bool get traktSignedIn => traktAccess.isNotEmpty;
 
+  /// Called after a manual sign-in. Keeps the credentials so the next launch
+  /// can sign in without asking, which is what Automatic sign-in does, but
+  /// without having to fill it in by hand first. An already saved different
+  /// account is left alone.
+  Future<void> rememberLogin({
+    required String address,
+    required String username,
+    required String password,
+  }) async {
+    try {
+      if (username.trim().isEmpty || password.isEmpty) return;
+      await load();
+      if (autoUser.isNotEmpty && autoUser != username.trim()) return;
+      autoUser = username.trim();
+      autoPass = password;
+      if (jellyfinVpn.isEmpty && jellyfinFunnel.isEmpty) {
+        jellyfinFunnel = trimUrl(address);
+      }
+      await save();
+    } catch (e) {
+      debugPrint('[BunoConfig] could not remember login: $e');
+    }
+  }
+
   Future<void> load() async {
     if (_loaded) return;
     final sp = await SharedPreferences.getInstance();
-    Future<String> s(String k) async => await _secure.read(key: '$_p$k') ?? '';
+    // The keychain can be empty or unreachable when the app runs inside
+    // LiveContainer, which lost the saved password and the Trakt token on
+    // every launch. Each secret is also kept in the app's own preferences and
+    // read from there when the keychain has nothing.
+    Future<String> s(String k) async {
+      String? v;
+      try {
+        v = await _secure.read(key: '$_p$k');
+      } catch (e) {
+        debugPrint('[BunoConfig] keychain read failed for $k: $e');
+      }
+      if (v != null && v.isNotEmpty) return v;
+      return sp.getString('${_p}sec.$k') ?? '';
+    }
+
     tmdbKey = await s('tmdbKey');
     traktClientId = await s('traktClientId');
     traktClientSecret = await s('traktClientSecret');
@@ -166,9 +205,22 @@ class BunoConfig {
 
   Future<void> save() async {
     final sp = await SharedPreferences.getInstance();
-    Future<void> w(String k, String v) => v.isEmpty
-        ? _secure.delete(key: '$_p$k')
-        : _secure.write(key: '$_p$k', value: v);
+    Future<void> w(String k, String v) async {
+      if (v.isEmpty) {
+        await sp.remove('${_p}sec.$k');
+      } else {
+        await sp.setString('${_p}sec.$k', v);
+      }
+      try {
+        if (v.isEmpty) {
+          await _secure.delete(key: '$_p$k');
+        } else {
+          await _secure.write(key: '$_p$k', value: v);
+        }
+      } catch (e) {
+        debugPrint('[BunoConfig] keychain write failed for $k: $e');
+      }
+    }
     await w('tmdbKey', tmdbKey.trim());
     await w('traktClientId', traktClientId.trim());
     await w('traktClientSecret', traktClientSecret.trim());
