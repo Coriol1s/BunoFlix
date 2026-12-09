@@ -229,7 +229,7 @@ class CustomExternalListsService {
     if (source == null || type == null) return [];
     if (source == BunoRanker.source) {
       await BunoConfig.i.load();
-      final fresh = await BunoRanker.rows(type)
+      final fresh = await BunoRanker.rows(type, force: forceRefresh)
           .timeout(const Duration(seconds: 40), onTimeout: () => const []);
       if (fresh.isNotEmpty) {
         try {

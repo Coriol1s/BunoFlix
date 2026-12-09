@@ -1082,9 +1082,12 @@ class HomeViewModel extends ChangeNotifier {
         getIt<UserViewsRepository>().invalidateViews();
       }
     }
+    // Pulling Home down (or tapping Home) asks for fresh rows, so the
+    // BunoFlix rows must not be answered from their one-hour cache.
     await load(
       preserveExisting: preserveExisting,
       newSectionsOnly: newSectionsOnly,
+      forceRefresh: newMediaBar,
     );
   }
 

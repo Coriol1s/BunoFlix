@@ -56,10 +56,14 @@ class BunoRanker {
         pluginSource: HomeSectionPluginSource.custom,
       );
 
-  static Future<List<ImdbExternalListItem>> rows(String type) async {
+  static Future<List<ImdbExternalListItem>> rows(
+    String type, {
+    bool force = false,
+  }) async {
     if (!enabled) return const [];
     final hit = _memo[type];
-    if (hit != null &&
+    if (!force &&
+        hit != null &&
         DateTime.now().difference(hit.$1) < const Duration(hours: 1)) {
       return hit.$2;
     }
