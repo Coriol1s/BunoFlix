@@ -81,10 +81,12 @@ class _BunoHealthScreenState extends State<BunoHealthScreen> {
       final y = mv['year'];
       return '${mv['title'] ?? m['title'] ?? 'Unknown'}${y != null ? ' ($y)' : ''}';
     }
-    final show = (m['series'] as Map?)?['title'] ??
-        (m['episode'] is Map ? ((m['episode'] as Map)['series'] as Map?)?['title'] : null) ??
+    final epMap = m['episode'];
+    final inner = epMap is Map ? epMap['series'] : null;
+    final show = (m['series'] is Map ? (m['series'] as Map)['title'] : null) ??
+        (inner is Map ? inner['title'] : null) ??
         m['seriesTitle'];
-    final ep = m['episode'] is Map ? m['episode'] as Map : m;
+    final ep = epMap is Map ? epMap : m;
     final s = ep['seasonNumber'];
     final e = ep['episodeNumber'];
     final tag = s != null && e != null
