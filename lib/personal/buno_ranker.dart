@@ -296,6 +296,8 @@ class BunoRanker {
   static Future<_Hist> _loadHistory() async {
     final played = <String>{};
     final trakt = <(String, String)>[];
+    final dated = <(String, String, DateTime)>[];
+    var simklInfo = _c.simklSignedIn ? 'signed in' : 'not signed in';
     final jfOnly = <(String, String)>[];
     final loved = <String>{};
     final avoid = <String>{};
@@ -307,7 +309,7 @@ class BunoRanker {
         traktInfo = '${watched.length} watched titles read';
         for (final w in watched) {
           played.add('${w.$1}:${w.$2}');
-          trakt.add((w.$1, w.$2));
+          dated.add(w);
         }
       } catch (e) {
         traktInfo = 'FAILED: $e';
@@ -326,6 +328,22 @@ class BunoRanker {
         debugPrint('[BunoRanker] Trakt dropped failed: $e');
       }
     }
+    // Anime watched on Crunchyroll and elsewhere, through Simkl.
+    if (_c.simklSignedIn) {
+      try {
+        final r = await _simklHistory();
+        simklInfo = '${r.$1.length} anime read';
+        for (final w in r.$1) {
+          if (played.add('${w.$1}:${w.$2}')) dated.add(w);
+        }
+        avoid.addAll(r.$2);
+      } catch (e) {
+        simklInfo = 'FAILED: $e';
+        debugPrint('[BunoRanker] Simkl failed: $e');
+      }
+    }
+    dated.sort((a, b) => b.$3.compareTo(a.$3));
+    trakt.addAll([for (final w in dated) (w.$1, w.$2)]);
     // Jellyfin plays count alongside Trakt, with titles Trakt has not seen
     // first because they are usually the freshest.
     if (_c.useJellyfinHistory &&
@@ -355,7 +373,114 @@ class BunoRanker {
         debugPrint('[BunoRanker] Jellyfin history failed: $e');
       }
     }
-    return _Hist(trakt, jfOnly, played, traktInfo, jellyfinCount, loved, avoid);
+    return _Hist(trakt, jfOnly, played, traktInfo, jellyfinCount, loved, avoid,
+        simklInfo);
+  }
+
+  /// Anime you watched or are watching on Simkl, newest first, matched to TMDb
+  /// ids, plus the ones you dropped. Each title is matched once and the match
+  /// is kept, so only new titles cost a lookup.
+  static Future<(List<(String, String, DateTime)>, Set<String>)>
+      _simklHistory() async {
+    final r = await BunoConfig.simklDio.get(
+      '/sync/all-items/anime',
+      queryParameters: {'extended': 'full', ..._c.simklQuery()},
+      options: Options(headers: _c.simklHeaders()),
+    );
+    if (r.statusCode != 200) throw Exception('Simkl said ${r.statusCode}');
+    final list = (r.data is Map ? (r.data as Map)['anime'] : null) as List? ??
+        const [];
+    final xmap = BunoTaste.i.xmap;
+    final wanted = <(Map, String, DateTime, bool)>[]; // node, status, when
+    for (final e in list) {
+      final m = e as Map;
+      final node = (m['show'] ?? m['anime'] ?? m['movie']) as Map?;
+      if (node == null) continue;
+      final status = '${m['status']}';
+      final isDropped = status == 'dropped';
+      if (!isDropped && status != 'completed' && status != 'watching') continue;
+      final at = DateTime.tryParse('${m['last_watched_at']}') ??
+          DateTime.tryParse('${m['last_watched']}') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      wanted.add((node, status, at, isDropped));
+    }
+    // Look up the titles not matched yet, a bounded number per run.
+    final todo = [
+      for (final w in wanted)
+        if (!xmap.containsKey('simkl:${_simklId(w.$1)}')) w,
+    ].take(80).toList();
+    for (var i = 0; i < todo.length; i += 8) {
+      await Future.wait([
+        for (final w in todo.skip(i).take(8))
+          () async {
+            try {
+              final key = await _simklToTmdb(w.$1);
+              xmap['simkl:${_simklId(w.$1)}'] = key ?? '';
+            } catch (_) {}
+          }(),
+      ]).timeout(const Duration(seconds: 15), onTimeout: () => const []);
+    }
+    while (xmap.length > 2000) {
+      xmap.remove(xmap.keys.first);
+    }
+    unawaited(BunoTaste.i.saveLangs());
+    final out = <(String, String, DateTime)>[];
+    final dropped = <String>{};
+    for (final w in wanted) {
+      final key = xmap['simkl:${_simklId(w.$1)}'];
+      if (key == null || key.isEmpty) continue;
+      if (w.$4) {
+        dropped.add(key);
+      } else {
+        final p = key.split(':');
+        out.add((p[0], p[1], w.$3));
+      }
+    }
+    out.sort((a, b) => b.$3.compareTo(a.$3));
+    return (out, dropped);
+  }
+
+  static String _simklId(Map node) {
+    final ids = node['ids'] as Map? ?? const {};
+    return '${ids['simkl'] ?? ids['simkl_id'] ?? node['title']}';
+  }
+
+  /// 'tv:123' or 'movie:456' for a Simkl anime entry, null when TMDb has no
+  /// match. Tries the IMDb id, then the TMDb id Simkl holds, then the title.
+  static Future<String?> _simklToTmdb(Map node) async {
+    final ids = node['ids'] as Map? ?? const {};
+    final imdb = '${ids['imdb'] ?? ''}';
+    final tmdb = '${ids['tmdb'] ?? ''}';
+    final isMovie = '${node['anime_type']}'.toLowerCase() == 'movie';
+    if (imdb.startsWith('tt')) {
+      final r = await _dio.get('/find/$imdb', queryParameters: {
+        'api_key': _key,
+        'external_source': 'imdb_id',
+      });
+      final tv = r.data['tv_results'] as List? ?? const [];
+      final mv = r.data['movie_results'] as List? ?? const [];
+      if (isMovie && mv.isNotEmpty) return 'movie:${mv.first['id']}';
+      if (tv.isNotEmpty) return 'tv:${tv.first['id']}';
+      if (mv.isNotEmpty) return 'movie:${mv.first['id']}';
+    }
+    if (tmdb.isNotEmpty && tmdb != 'null' && int.tryParse(tmdb) != null) {
+      return '${isMovie ? 'movie' : 'tv'}:$tmdb';
+    }
+    final title = '${node['title'] ?? ''}';
+    if (title.isEmpty) return null;
+    final year = int.tryParse('${node['year'] ?? ''}');
+    final kind = isMovie ? 'movie' : 'tv';
+    final r = await _dio.get('/search/$kind', queryParameters: {
+      'api_key': _key,
+      'query': title,
+      if (year != null)
+        (isMovie ? 'primary_release_year' : 'first_air_date_year'): year,
+    });
+    final res = r.data['results'] as List? ?? const [];
+    for (final x in res) {
+      if ((x as Map)['original_language'] == 'ja') return '$kind:${x['id']}';
+    }
+    return res.isEmpty ? null : '$kind:${res.first['id']}';
   }
 
   /// Titles you rated 9 or 10 (loved) and 4 or less (to avoid) on Trakt.
@@ -640,7 +765,7 @@ class BunoRanker {
     out.sort((a, b) => b.score.compareTo(a.score));
     final langMix = seedLangs.entries.map((e) => '${e.key} ${e.value}').join(', ');
     lastSimilarReport =
-        'Trakt: $traktInfo. Jellyfin history: $jellyfinCount (${h.jfOnly.length} not on Trakt). '
+        'Trakt: $traktInfo. Simkl: ${h.simklInfo}. Jellyfin history: $jellyfinCount (${h.jfOnly.length} not on Trakt). '
         'Rated 9+: ${h.loved.length}, to avoid: ${h.avoid.length}. '
         'Seeds used: ${seeds.length} of $seedsAvailable (languages: ${langMix.isEmpty ? 'unknown' : langMix}). '
         'Candidates: ${out.length} (${strict.length} agreed, $creatorAdded from creators/themes), '
@@ -1200,7 +1325,8 @@ class _Cand {
 /// What was read of your watch history for this Home load.
 class _Hist {
   _Hist(this.trakt, this.jfOnly, this.played, this.traktInfo, this.jellyfinCount,
-      this.loved, this.avoid);
+      this.loved, this.avoid, this.simklInfo);
+  final String simklInfo;
   final List<(String, String)> trakt;
   final List<(String, String)> jfOnly;
   final Set<String> played;

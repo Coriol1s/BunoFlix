@@ -23,6 +23,10 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
   final _tmdb = TextEditingController();
   final _traktId = TextEditingController();
   final _traktSecret = TextEditingController();
+  final _simklId = TextEditingController();
+  String? _simklCode;
+  bool _simklBusy = false;
+  bool _cancelSimkl = false;
   final _autoUser = TextEditingController();
   final _autoPass = TextEditingController();
   final _country = TextEditingController();
@@ -59,6 +63,7 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _tmdb.text = _c.tmdbKey;
     _traktId.text = _c.traktClientId;
     _traktSecret.text = _c.traktClientSecret;
+    _simklId.text = _c.simklClientId;
     _autoUser.text = _c.autoUser;
     _autoPass.text = _c.autoPass;
     _country.text = _c.originCountry;
@@ -87,6 +92,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _tmdb.dispose();
     _traktId.dispose();
     _traktSecret.dispose();
+    _simklId.dispose();
+    _cancelSimkl = true;
     _autoUser.dispose();
     _autoPass.dispose();
     _country.dispose();
@@ -113,6 +120,7 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _c.tmdbKey = _tmdb.text.trim();
     _c.traktClientId = _traktId.text.trim();
     _c.traktClientSecret = _traktSecret.text.trim();
+    _c.simklClientId = _simklId.text.trim();
     _c.autoUser = _autoUser.text.trim();
     _c.autoPass = _autoPass.text;
     final cc = _country.text.trim().toUpperCase();
@@ -171,6 +179,40 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
         setState(() {
           _signingIn = false;
           _code = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _simklSignIn() async {
+    await _save();
+    if (_c.simklClientId.isEmpty) {
+      setState(() => _status = 'Enter the Simkl client ID first.');
+      return;
+    }
+    setState(() {
+      _simklBusy = true;
+      _cancelSimkl = false;
+      _status = null;
+    });
+    try {
+      final start = await _c.simklStartPin();
+      setState(() => _simklCode = '${start['user_code']}');
+      final url = '${start['verification_url'] ?? 'https://simkl.com/pin/'}';
+      unawaited(launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication));
+      final ok = await _c.simklPollPin(start, () => _cancelSimkl);
+      if (!mounted) return;
+      setState(() {
+        _status = ok ? 'Signed in to Simkl.' : 'Simkl sign-in was not completed.';
+      });
+      BunoRanker.clearCache();
+    } catch (e) {
+      if (mounted) setState(() => _status = '$e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _simklBusy = false;
+          _simklCode = null;
         });
       }
     }
@@ -471,6 +513,42 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                       const Expanded(
                           child: Text(
                               'Enter this code on trakt.tv/activate, then approve.')),
+                    ]),
+                  ),
+                _h('Simkl (Crunchyroll and anime history)'),
+                _field('Client ID', _simklId,
+                    secret: true,
+                    help: 'From simkl.com/settings/developer. Free.'),
+                ListTile(
+                  leading: Icon(_c.simklSignedIn
+                      ? Icons.check_circle
+                      : Icons.account_circle_outlined),
+                  title: Text(_c.simklSignedIn ? 'Signed in' : 'Not signed in'),
+                  trailing: _c.simklSignedIn
+                      ? TextButton(
+                          onPressed: () async {
+                            await _c.simklSignOut();
+                            BunoRanker.clearCache();
+                            if (mounted) setState(() {});
+                          },
+                          child: const Text('Sign out'))
+                      : FilledButton(
+                          onPressed: _simklBusy ? null : _simklSignIn,
+                          child: const Text('Sign in')),
+                ),
+                if (_simklCode != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(children: [
+                      SelectableText(_simklCode!,
+                          style: Theme.of(context).textTheme.headlineMedium),
+                      IconButton(
+                          icon: const Icon(Icons.copy),
+                          onPressed: () => Clipboard.setData(
+                              ClipboardData(text: _simklCode!))),
+                      const Expanded(
+                          child: Text(
+                              'Enter this code on simkl.com/pin, then approve.')),
                     ]),
                   ),
                 _h('Rows'),

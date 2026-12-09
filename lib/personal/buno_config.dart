@@ -25,6 +25,8 @@ class BunoConfig {
   String traktRefresh = '';
   int traktExpiresAt = 0; // epoch seconds
   String traktUser = ''; // only for display
+  String simklClientId = '';
+  String simklAccess = '';
   String autoUser = '';
   String autoPass = '';
   String seerrUrl = '';
@@ -111,6 +113,7 @@ class BunoConfig {
 
   bool get hasTmdb => tmdbKey.isNotEmpty;
   bool get traktSignedIn => traktAccess.isNotEmpty;
+  bool get simklSignedIn => simklAccess.isNotEmpty && simklClientId.isNotEmpty;
 
   /// Called after a manual sign-in. Keeps the credentials so the next launch
   /// can sign in without asking, which is what Automatic sign-in does, but
@@ -160,6 +163,8 @@ class BunoConfig {
     autoUser = await s('autoUser');
     autoPass = await s('autoPass');
     traktAccess = await s('traktAccess');
+    simklClientId = await s('simklClientId');
+    simklAccess = await s('simklAccess');
     traktRefresh = await s('traktRefresh');
     traktExpiresAt = int.tryParse(await s('traktExpiresAt')) ?? 0;
     seerrUrl = sp.getString('${_p}seerrUrl') ?? '';
@@ -241,6 +246,8 @@ class BunoConfig {
     await w('autoUser', autoUser.trim());
     await w('autoPass', autoPass);
     await w('traktAccess', traktAccess);
+    await w('simklClientId', simklClientId.trim());
+    await w('simklAccess', simklAccess);
     await w('traktRefresh', traktRefresh);
     await w('traktExpiresAt', traktExpiresAt == 0 ? '' : '$traktExpiresAt');
     await sp.setString('${_p}traktUser', traktUser);
@@ -346,6 +353,64 @@ class BunoConfig {
       if (const [404, 409, 410, 418].contains(r.statusCode)) return false;
     }
     return false;
+  }
+
+  // ---- Simkl sign-in (PIN flow) ----
+
+  static final simklDio = Dio(BaseOptions(
+    baseUrl: 'https://api.simkl.com',
+    connectTimeout: const Duration(seconds: 10),
+    receiveTimeout: const Duration(seconds: 30),
+    validateStatus: (_) => true,
+    headers: {'Content-Type': 'application/json', 'User-Agent': 'BunoFlix/1.0'},
+  ));
+
+  Map<String, dynamic> simklQuery() => {
+        'client_id': simklClientId.trim(),
+        'app-name': 'bunoflix',
+        'app-version': '1.0',
+      };
+
+  Map<String, String> simklHeaders() => {
+        'simkl-api-key': simklClientId.trim(),
+        if (simklAccess.isNotEmpty) 'Authorization': 'Bearer $simklAccess',
+      };
+
+  /// Starts sign-in. Returns the code to show and the page to open.
+  Future<Map<String, dynamic>> simklStartPin() async {
+    final r = await simklDio.get('/oauth/pin', queryParameters: simklQuery());
+    if (r.statusCode != 200 || r.data is! Map || r.data['user_code'] == null) {
+      throw Exception('Simkl said ${r.statusCode}. Check the client ID.');
+    }
+    return Map<String, dynamic>.from(r.data as Map);
+  }
+
+  /// Polls until the user approves, the code expires or [cancelled] is true.
+  Future<bool> simklPollPin(
+    Map<String, dynamic> start,
+    bool Function() cancelled,
+  ) async {
+    final interval = (start['interval'] as num?)?.toInt() ?? 5;
+    final deadline = DateTime.now()
+        .add(Duration(seconds: (start['expires_in'] as num?)?.toInt() ?? 900));
+    while (DateTime.now().isBefore(deadline) && !cancelled()) {
+      await Future<void>.delayed(Duration(seconds: interval));
+      final r = await simklDio.get('/oauth/pin/${start['user_code']}',
+          queryParameters: simklQuery());
+      if (r.statusCode == 200 &&
+          r.data is Map &&
+          (r.data['access_token'] ?? '').toString().isNotEmpty) {
+        simklAccess = '${r.data['access_token']}';
+        await save();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> simklSignOut() async {
+    simklAccess = '';
+    await save();
   }
 
   Future<void> traktSignOut() async {

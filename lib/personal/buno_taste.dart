@@ -39,6 +39,10 @@ class BunoTaste {
   /// Title of each key, so a row can say "Because you watched X".
   final Map<String, String> titles = {};
 
+  /// Simkl anime id ('simkl:123') to the TMDb key it matched ('tv:456'), kept
+  /// so each title is looked up only once.
+  final Map<String, String> xmap = {};
+
   /// Keys known to be anime (animation originally in Japanese).
   final Set<String> anime = {};
 
@@ -77,6 +81,7 @@ class BunoTaste {
         final m = jsonDecode(meta) as Map<String, dynamic>;
         (m['titles'] as Map? ?? const {}).forEach((k, v) => titles['$k'] = '$v');
         anime.addAll([for (final a in m['anime'] as List? ?? const []) '$a']);
+        (m['xmap'] as Map? ?? const {}).forEach((k, v) => xmap['$k'] = '$v');
         seedKeys = [for (final a in m['seeds'] as List? ?? const []) '$a'];
       }
       final l = sp.getString(_langKey);
@@ -303,6 +308,7 @@ class BunoTaste {
             'titles': titles,
             'anime': anime.toList(),
             'seeds': seedKeys,
+            'xmap': xmap,
           }));
     } catch (_) {}
   }
