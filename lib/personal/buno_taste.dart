@@ -33,6 +33,11 @@ class BunoTaste {
   /// How many times a title was put in front of you in a BunoFlix row.
   final Map<String, int> shown = {};
 
+  /// Titles from your watch history the model was taught from at the start:
+  /// finished or rated high (ipos), dropped or rated low (ineg).
+  final Map<String, int> ipos = {};
+  final Map<String, int> ineg = {};
+
   /// Original language of titles, looked up from TMDb once and kept.
   final Map<String, String> langs = {};
 
@@ -152,9 +157,21 @@ class BunoTaste {
   /// dismissal can teach the model about it.
   void observe(String key, List<String> tokens) {
     feats[key] = tokens.join(' ');
-    while (feats.length > 600) {
+    while (feats.length > 1200) {
       feats.remove(feats.keys.first);
     }
+  }
+
+  /// Teaches the model from a title in your history, once per title, so it has
+  /// real examples before you have tapped anything in the rows.
+  bool seedLearn(String key, List<String> tokens, bool positive) {
+    if (opened.containsKey(key) || dismissed.containsKey(key)) return false;
+    if (!learned.add(positive ? 'i+$key' : 'i-$key')) return false;
+    observe(key, tokens);
+    (positive ? ipos : ineg)[key] = DateTime.now().millisecondsSinceEpoch;
+    _learn(key, positive ? 1 : 0, positive ? 0.6 : 1.0);
+    _changed();
+    return true;
   }
 
   /// How much the model likes a title with [tokens], about -0.7 to +0.7. It
@@ -222,13 +239,15 @@ class BunoTaste {
   }
 
   String get summary =>
-      'Taste log: ${opened.length} opened, ${dismissed.length} not interested, ${shown.length} shown. Model: $wn lessons learned.';
+      'Taste log: ${opened.length} opened, ${dismissed.length} not interested, ${shown.length} shown, ${ipos.length} liked and ${ineg.length} disliked from history. Model: $wn lessons learned.';
 
   Map<String, dynamic> _toJson() => {
         'v': 1,
         'opened': opened,
         'dismissed': dismissed,
         'shown': shown,
+        'ipos': ipos,
+        'ineg': ineg,
         'w': w,
         'wn': wn,
         'feats': feats,
@@ -271,9 +290,13 @@ class BunoTaste {
     fold('opened', opened);
     fold('dismissed', dismissed);
     fold('shown', shown);
+    fold('ipos', ipos);
+    fold('ineg', ineg);
     _trim(opened);
     _trim(dismissed);
     _trim(shown);
+    _trim(ipos);
+    _trim(ineg);
     return changed;
   }
 
@@ -396,6 +419,8 @@ class BunoTaste {
     opened.clear();
     dismissed.clear();
     shown.clear();
+    ipos.clear();
+    ineg.clear();
     w.clear();
     wn = 0;
     feats.clear();

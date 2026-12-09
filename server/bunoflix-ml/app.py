@@ -61,12 +61,18 @@ def _train_user(name, taste):
     opened = set(taste.get("opened", {}))
     dismissed = set(taste.get("dismissed", {}))
     shown = taste.get("shown", {})
+    ipos = set(taste.get("ipos", {}))
+    ineg = set(taste.get("ineg", {}))
     rows, labels, weights = [], [], []
     for key, toks in feats.items():
         if key in opened:
             y, w = 1, 1.0
         elif key in dismissed:
             y, w = 0, 3.0
+        elif key in ipos:
+            y, w = 1, 0.7
+        elif key in ineg:
+            y, w = 0, 2.0
         elif shown.get(key, 0) >= 3:
             y, w = 0, 0.5
         else:

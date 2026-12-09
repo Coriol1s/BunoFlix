@@ -67,6 +67,7 @@ class BunoConfig {
   bool rowNewHindi = true;
   bool rowGems = true;
   bool rowAnimeNew = true;
+  bool rowAnimeAiring = true;
   bool rowAnimeForYou = true;
   bool rowWatchlist = true;
   bool useJellyfinHistory = true;
@@ -206,6 +207,7 @@ class BunoConfig {
     rowNewHindi = sp.getBool('${_p}rowNewHindi') ?? rowNewHindi;
     rowGems = sp.getBool('${_p}rowGems') ?? rowGems;
     rowAnimeNew = sp.getBool('${_p}rowAnimeNew') ?? rowAnimeNew;
+    rowAnimeAiring = sp.getBool('${_p}rowAnimeAiring') ?? rowAnimeAiring;
     rowAnimeForYou = sp.getBool('${_p}rowAnimeForYou') ?? rowAnimeForYou;
     rowWatchlist = sp.getBool('${_p}rowWatchlist') ?? rowWatchlist;
     useJellyfinHistory =
@@ -294,6 +296,7 @@ class BunoConfig {
     await sp.setBool('${_p}rowNewHindi', rowNewHindi);
     await sp.setBool('${_p}rowGems', rowGems);
     await sp.setBool('${_p}rowAnimeNew', rowAnimeNew);
+    await sp.setBool('${_p}rowAnimeAiring', rowAnimeAiring);
     await sp.setBool('${_p}rowAnimeForYou', rowAnimeForYou);
     await sp.setBool('${_p}rowWatchlist', rowWatchlist);
     await sp.setBool('${_p}useJellyfinHistory', useJellyfinHistory);

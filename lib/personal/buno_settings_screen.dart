@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'buno_config.dart';
+import 'buno_health_screen.dart';
 import 'buno_net.dart';
 import 'buno_ranker.dart';
 import 'buno_taste.dart';
@@ -590,6 +591,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                     (x) => _c.rowGems = x),
                 _switch('Trending new anime', _c.rowAnimeNew,
                     (x) => _c.rowAnimeNew = x),
+                _switch('Airing this week (with countdowns)', _c.rowAnimeAiring,
+                    (x) => _c.rowAnimeAiring = x),
                 _switch('Anime for you', _c.rowAnimeForYou,
                     (x) => _c.rowAnimeForYou = x),
                 _switch('Trakt watchlist', _c.rowWatchlist,
@@ -674,6 +677,11 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                         child: const Text('Save')),
                     OutlinedButton(
                         onPressed: _test, child: const Text('Save and test')),
+                    OutlinedButton(
+                        onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => const BunoHealthScreen())),
+                        child: const Text('Server health')),
                     OutlinedButton(
                         onPressed: () async {
                           setState(() => _status = 'Syncing taste...');

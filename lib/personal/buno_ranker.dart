@@ -29,6 +29,7 @@ class BunoRanker {
   static const gems = 'hidden_gems';
   static const animeNew = 'anime_new';
   static const animeForYou = 'anime_for_you';
+  static const animeAiring = 'anime_airing';
   static const watchlist = 'trakt_watchlist';
   static const moodPicker = 'mood_picker';
   static const moodPicks = 'mood_picks';
@@ -177,6 +178,7 @@ class BunoRanker {
         if (_c.rowSimilar) _row(similarWatched, 'Similar to what you watched'),
         if (_c.rowBecause) ..._becauseRows(),
         if (_c.rowNewHindi) _row(newHindi, 'New in Hindi'),
+        if (_c.rowAnimeAiring) _row(animeAiring, 'Airing this week'),
         if (_c.rowAnimeNew) _row(animeNew, 'Trending new anime'),
         if (_c.rowAnimeForYou) _row(animeForYou, 'Anime for you'),
         if (_c.rowGems) _row(gems, 'Hidden gems'),
@@ -223,6 +225,7 @@ class BunoRanker {
     await BunoTaste.i.load();
     BunoTaste.i.maintain();
     if (force) _histMemo = null;
+    unawaited(_seedFromHistory());
     final mk = type == because
         ? 'because:${params['key']}'
         : type == moodPicks
@@ -243,6 +246,7 @@ class BunoRanker {
         newHindi => _newHindi(),
         gems => _gems(),
         animeNew => _animeNew(),
+        animeAiring => _animeAiring(),
         animeForYou => _animeForYou(),
         watchlist => _watchlist(),
         moodPicker => _moodTiles(),
@@ -398,6 +402,80 @@ class BunoRanker {
     'ko': 'Korean',
     'ja': 'Japanese',
   };
+
+  static bool _seeding = false;
+
+  /// Teaches the model from your watch history, 40 titles per Home load, so it
+  /// has real examples without waiting for taps on the rows. Finished and
+  /// loved titles are positives; dropped and low-rated ones are negatives.
+  static Future<void> _seedFromHistory() async {
+    if (_seeding || _key.isEmpty) return;
+    _seeding = true;
+    try {
+      final h = await _history();
+      final t = BunoTaste.i;
+      final todo = <(String, bool)>[];
+      for (final k in h.loved) {
+        if (!t.learned.contains('i+$k')) todo.add((k, true));
+      }
+      for (final k in h.avoid) {
+        if (!t.learned.contains('i-$k')) todo.add((k, false));
+      }
+      for (final s in h.trakt) {
+        final k = '${s.$1}:${s.$2}';
+        if (!t.learned.contains('i+$k') &&
+            !h.avoid.contains(k) &&
+            !todo.any((e) => e.$1 == k)) {
+          todo.add((k, true));
+        }
+      }
+      var taught = 0;
+      final batch = todo.take(40).toList();
+      for (var i = 0; i < batch.length; i += 10) {
+        await Future.wait([
+          for (final e in batch.skip(i).take(10))
+            () async {
+              try {
+                final parts = e.$1.split(':');
+                if (parts.length != 2) return;
+                final d = await _dio.get('/${parts[0]}/${parts[1]}',
+                    queryParameters: {'api_key': _key});
+                final m = d.data as Map;
+                final lang =
+                    (m['original_language'] ?? '?').toString().toLowerCase();
+                final gids = <int>[
+                  for (final g in (m['genres'] as List? ?? const []))
+                    ((g as Map)['id'] as num).toInt(),
+                ];
+                final date =
+                    (m['release_date'] ?? m['first_air_date'] ?? '').toString();
+                final year = date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null;
+                final vote = ((m['vote_average'] as num?) ?? 0).toDouble();
+                final pop = ((m['popularity'] as num?) ?? 0).toDouble();
+                final p = pop <= 0 ? 0 : math.log(pop + 1).floor();
+                final tokens = [
+                  'l:$lang',
+                  'k:${parts[0]}',
+                  for (final g in gids) 'g:$g',
+                  for (final g in gids) 'lg:$lang:$g',
+                  if (year != null) 'd:${(year ~/ 10) * 10}',
+                  'v:${vote.floor()}',
+                  'p:$p',
+                ];
+                if (t.seedLearn(e.$1, tokens, e.$2)) taught++;
+              } catch (_) {}
+            }(),
+        ]);
+      }
+      if (taught > 0) {
+        debugPrint('[BunoRanker] taught the model $taught titles from history');
+      }
+    } catch (e) {
+      debugPrint('[BunoRanker] seeding from history failed: $e');
+    } finally {
+      _seeding = false;
+    }
+  }
 
   static _Hist? _histMemo;
   static DateTime? _histAt;
@@ -1164,6 +1242,65 @@ class BunoRanker {
     }
     all.sort((a, b) => b.score.compareTo(a.score));
     return _finish(all);
+  }
+
+  /// Anime with an episode airing in the next week, soonest first, each with
+  /// a countdown such as "Ep 5 · in 2 days". Titles already in the library come
+  /// back as the library's own card, so they need no request.
+  static Future<List<ImdbExternalListItem>> _animeAiring() async {
+    final h = await _history();
+    final soon = DateTime.now().add(const Duration(days: 7));
+    final cands = await _disc('tv', {
+      'with_original_language': 'ja',
+      'with_genres': '16',
+      'sort_by': 'popularity.desc',
+      'air_date.gte': _today(),
+      'air_date.lte': soon.toIso8601String().substring(0, 10),
+      'vote_count.gte': 5,
+    });
+    final top = cands.take(24).toList();
+    final next = <String, (DateTime, int)>{};
+    for (var i = 0; i < top.length; i += 8) {
+      await Future.wait([
+        for (final x in top.skip(i).take(8))
+          () async {
+            try {
+              final d = await _dio.get('/tv/${x.id}',
+                  queryParameters: {'api_key': _key});
+              final n = d.data['next_episode_to_air'];
+              if (n is Map) {
+                final when = DateTime.tryParse('${n['air_date']}');
+                final ep = (n['episode_number'] as num?)?.toInt() ?? 0;
+                if (when != null) next[x.id] = (when, ep);
+              }
+            } catch (_) {}
+          }(),
+      ]);
+    }
+    final out = <_Cand>[];
+    final now = DateTime.now();
+    for (final x in top) {
+      final k = 'tv:${x.id}';
+      final n = next[x.id];
+      if (n == null || n.$1.isAfter(soon.add(const Duration(days: 1)))) continue;
+      if (BunoTaste.i.dismissed.containsKey(k) || h.avoid.contains(k)) continue;
+      final days = DateTime(n.$1.year, n.$1.month, n.$1.day)
+          .difference(DateTime(now.year, now.month, now.day))
+          .inDays;
+      const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      final when = days <= 0
+          ? 'today'
+          : days == 1
+              ? 'tomorrow'
+              : 'in $days days (${wd[n.$1.weekday - 1]})';
+      x.reason = n.$2 > 0 ? 'Ep ${n.$2} · $when' : 'New episode $when';
+      // Soonest first; taste and what you already follow break ties.
+      x.score = -days.toDouble() + _score(x) * 0.3 +
+          (h.played.contains(k) ? 1.5 : 0);
+      out.add(x);
+    }
+    out.sort((a, b) => b.score.compareTo(a.score));
+    return _finish(out);
   }
 
   /// Anime recommended from the anime you have watched.
