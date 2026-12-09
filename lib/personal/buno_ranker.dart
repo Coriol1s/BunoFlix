@@ -253,6 +253,53 @@ class BunoRanker {
         }
       }
     }
+    // TMDb's recommendations for an English-language seed are almost all in
+    // English, so a boost alone has nothing Hindi to lift. Pull candidates in
+    // the boosted languages for the genres these recommendations lean towards.
+    final boostLangs = BunoConfig.csv(_c.boostLangs);
+    if (boostLangs.isNotEmpty && _c.hindiShare > 0) {
+      try {
+        final genreCount = <int, int>{};
+        for (final c in byKey.values) {
+          for (final g in c.genreIds) {
+            genreCount[g] = (genreCount[g] ?? 0) + 1;
+          }
+        }
+        final topGenres = (genreCount.entries.toList()
+              ..sort((a, b) => b.value.compareTo(a.value)))
+            .take(4)
+            .map((e) => e.key)
+            .toList();
+        final kinds = [
+          if (_c.showMovies) 'movie',
+          if (_c.showShows) 'tv',
+        ];
+        final found = await Future.wait([
+          for (final kind in kinds)
+            _dio.get('/discover/$kind', queryParameters: {
+              'api_key': _key,
+              'sort_by': 'popularity.desc',
+              'vote_count.gte': _c.minVotes,
+              'include_adult': false,
+              'with_original_language': boostLangs.join('|'),
+              if (topGenres.isNotEmpty) 'with_genres': topGenres.join('|'),
+            }).then((r) => (kind, _parse(r.data['results'] as List? ?? const [], kind))),
+        ]);
+        for (final (kind, items) in found) {
+          for (final it in items.take(_c.perSeedCap)) {
+            final k = '$kind:${it.id}';
+            if (played.contains(k) || !_passes(it) || byKey.containsKey(k)) {
+              continue;
+            }
+            byKey[k] = it;
+            scores[k] = 0.5;
+            agree[k] = math.max(_c.minSeedsAgree, 1);
+          }
+        }
+      } catch (e) {
+        debugPrint('[BunoRanker] language candidates failed: $e');
+      }
+    }
     final out = <_Cand>[];
     for (final e in byKey.entries) {
       if ((agree[e.key] ?? 0) < _c.minSeedsAgree) continue;
@@ -260,7 +307,7 @@ class BunoRanker {
       out.add(e.value);
     }
     out.sort((a, b) => b.score.compareTo(a.score));
-    return _finish(out);
+    return _finish(out, reserveLangs: boostLangs, share: _c.hindiShare);
   }
 
   /// Hard filters shared by every row.
@@ -293,8 +340,24 @@ class BunoRanker {
     return t;
   }
 
-  static List<ImdbExternalListItem> _finish(List<_Cand> xs) {
+  static List<ImdbExternalListItem> _finish(
+    List<_Cand> xs, {
+    List<String> reserveLangs = const [],
+    double share = 0,
+  }) {
     var items = xs.take(_c.rowLimit).toList();
+    if (reserveLangs.isNotEmpty && share > 0) {
+      // Keep at least `share` of the row for the boosted languages, taken from
+      // the best-scoring of them, and fill the rest with the best of the others.
+      final want = (_c.rowLimit * share).round();
+      final langs = xs.where((x) => reserveLangs.contains(x.lang)).take(want);
+      final chosen = {...langs};
+      for (final x in xs) {
+        if (chosen.length >= _c.rowLimit) break;
+        chosen.add(x);
+      }
+      items = chosen.toList()..sort((a, b) => b.score.compareTo(a.score));
+    }
     if (_c.shuffle) items.shuffle();
     return [for (final x in items) x.item];
   }

@@ -43,6 +43,8 @@ class BunoConfig {
 
   // Tuning
   double hindiBoost = 0.5;
+  // Share of the "Similar" row reserved for boostLangs titles (0 turns it off).
+  double hindiShare = 0.3;
   double ratingWeight = 1.0;
   double recencyDecay = 0.05;
   int seeds = 12;
@@ -128,6 +130,7 @@ class BunoConfig {
     sonarrKey = await s('sonarrKey');
     traktUser = sp.getString('${_p}traktUser') ?? '';
     hindiBoost = sp.getDouble('${_p}hindiBoost') ?? hindiBoost;
+    hindiShare = sp.getDouble('${_p}hindiShare') ?? hindiShare;
     ratingWeight = sp.getDouble('${_p}ratingWeight') ?? ratingWeight;
     recencyDecay = sp.getDouble('${_p}recencyDecay') ?? recencyDecay;
     seeds = sp.getInt('${_p}seeds') ?? seeds;
@@ -188,6 +191,7 @@ class BunoConfig {
     await w('radarrKey', radarrKey.trim());
     await w('sonarrKey', sonarrKey.trim());
     await sp.setDouble('${_p}hindiBoost', hindiBoost);
+    await sp.setDouble('${_p}hindiShare', hindiShare);
     await sp.setDouble('${_p}ratingWeight', ratingWeight);
     await sp.setDouble('${_p}recencyDecay', recencyDecay);
     await sp.setInt('${_p}seeds', seeds);

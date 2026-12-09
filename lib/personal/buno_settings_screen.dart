@@ -487,6 +487,10 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                     sub: 'Used alongside Trakt, and to hide what you have seen.'),
                 _slider('Language boost', 'How far boosted languages (above) move up.',
                     _c.hindiBoost, 0, 3, 30, (x) => _c.hindiBoost = x),
+                _slider(
+                    'Language share in "Similar"',
+                    'Share of the row kept for boosted-language titles that match your tastes. 0 turns it off.',
+                    _c.hindiShare, 0, 0.6, 12, (x) => _c.hindiShare = x),
                 _slider('Rating weight', 'Higher favours well-rated titles.',
                     _c.ratingWeight, 0, 3, 30, (x) => _c.ratingWeight = x),
                 _slider(
