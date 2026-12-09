@@ -165,6 +165,27 @@ class BunoRanker {
   static String lastSimilarReport = '';
   static final _langCache = <String, String>{};
 
+  /// Fills [_langCache] with the original language of each (kind, tmdbId).
+  static Future<void> _loadLangs(List<(String, String)> items) async {
+    final todo = [
+      for (final s in items)
+        if (!_langCache.containsKey('${s.$1}:${s.$2}')) s,
+    ];
+    for (var i = 0; i < todo.length; i += 10) {
+      await Future.wait([
+        for (final s in todo.skip(i).take(10))
+          () async {
+            try {
+              final d = await _dio.get('/${s.$1}/${s.$2}',
+                  queryParameters: {'api_key': _key});
+              _langCache['${s.$1}:${s.$2}'] =
+                  (d.data['original_language'] ?? '?').toString().toLowerCase();
+            } catch (_) {}
+          }(),
+      ]);
+    }
+  }
+
   static Future<List<ImdbExternalListItem>> _similar() async {
     final played = <String>{};
     var seeds = <(String, String)>[];
@@ -214,6 +235,29 @@ class BunoRanker {
     if (!_c.showShows) seeds = [for (final s in seeds) if (s.$1 != 'tv') s];
     if (_c.seedOrder == 1) seeds.shuffle();
     final seedsAvailable = seeds.length;
+    // Taking only the newest watches would let a run of English titles hide
+    // your Hindi history. Look further back and keep a share of the seeds in
+    // the boosted languages.
+    final seedBoost = BunoConfig.csv(_c.boostLangs);
+    if (seedBoost.isNotEmpty && _c.hindiShare > 0 && seeds.length > _c.seeds) {
+      try {
+        final window = seeds.take(_c.seeds * 5).toList();
+        await _loadLangs(window).timeout(const Duration(seconds: 15));
+        bool isBoost((String, String) s) =>
+            seedBoost.contains(_langCache['${s.$1}:${s.$2}']);
+        final want = (_c.seeds * _c.hindiShare).round();
+        final chosen = <(String, String)>{
+          ...window.where(isBoost).take(want),
+        };
+        for (final s in window) {
+          if (chosen.length >= _c.seeds) break;
+          chosen.add(s);
+        }
+        seeds = [for (final s in window) if (chosen.contains(s)) s];
+      } catch (e) {
+        debugPrint('[BunoRanker] seed language mix failed: $e');
+      }
+    }
     seeds = seeds.take(_c.seeds).toList();
     if (seeds.isEmpty) {
       lastSimilarReport =
@@ -222,21 +266,12 @@ class BunoRanker {
     }
     final seedLangs = <String, int>{};
     try {
-      await Future.wait([
-        for (final s in seeds)
-          () async {
-            final key = '${s.$1}:${s.$2}';
-            var lang = _langCache[key];
-            if (lang == null) {
-              final d = await _dio.get('/${s.$1}/${s.$2}',
-                  queryParameters: {'api_key': _key});
-              lang = (d.data['original_language'] ?? '?').toString();
-              _langCache[key] = lang;
-            }
-            seedLangs[lang] = (seedLangs[lang] ?? 0) + 1;
-          }(),
-      ]).timeout(const Duration(seconds: 10));
+      await _loadLangs(seeds).timeout(const Duration(seconds: 10));
     } catch (_) {}
+    for (final s in seeds) {
+      final lang = _langCache['${s.$1}:${s.$2}'] ?? '?';
+      seedLangs[lang] = (seedLangs[lang] ?? 0) + 1;
+    }
 
     final scores = <String, double>{};
     final agree = <String, int>{};
