@@ -41,7 +41,11 @@ def _auth(authorization):
 
 def _jf(path):
     req = urllib.request.Request(
-        JF_URL + path, headers={"X-Emby-Token": JF_KEY, "Accept": "application/json"}
+        JF_URL + path,
+        headers={
+            "Authorization": f'MediaBrowser Token="{JF_KEY}"',
+            "Accept": "application/json",
+        },
     )
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.loads(r.read().decode())
