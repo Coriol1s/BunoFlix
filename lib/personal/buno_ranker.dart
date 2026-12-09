@@ -169,8 +169,8 @@ class BunoRanker {
   static List<HomeSectionConfig> defaultRows() => [
         if (_c.rowTrending) _row(trendingIndia, 'Trending in India'),
         if (_c.rowMood) ...[
-          _row(moodPicker, 'Pick A Mood', id: 'mood-picker-$selectedMood'),
-          _row(moodPicks, 'In The Mood: ${moodList[selectedMood]!.$1}',
+          _row(moodPicker, 'Pick a mood', id: 'mood-picker-$selectedMood'),
+          _row(moodPicks, 'In the mood: ${moodList[selectedMood]!.$1}',
               params: {'id': selectedMood}, id: 'mood-$selectedMood'),
         ],
         if (_c.rowTop10) _row(top10, 'Top 10 in India today'),
