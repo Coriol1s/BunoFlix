@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:server_core/server_core.dart';
 
 import '../data/services/custom_external_lists_service.dart';
@@ -29,6 +30,70 @@ class BunoRanker {
   static const animeNew = 'anime_new';
   static const animeForYou = 'anime_for_you';
   static const watchlist = 'trakt_watchlist';
+  static const moodPicker = 'mood_picker';
+  static const moodPicks = 'mood_picks';
+
+  /// The moods on offer: id, label and what each asks TMDb for. Genre ids
+  /// differ between movies and shows, so each side has its own.
+  static const moodList = <String, (String, Map<String, Map<String, dynamic>>)>{
+    'feelgood': ('Feel-good', {
+      'movie': {'with_genres': '35|10751|10749', 'vote_average.gte': 6.5},
+      'tv': {'with_genres': '35|10751', 'vote_average.gte': 6.8},
+    }),
+    'thrill': ('Edge of your seat', {
+      'movie': {'with_genres': '53|80|9648', 'vote_average.gte': 6.5},
+      'tv': {'with_genres': '80|9648', 'vote_average.gte': 7.0},
+    }),
+    'mind': ('Mind-bending', {
+      'movie': {'with_genres': '878|9648', 'vote_average.gte': 7.0},
+      'tv': {'with_genres': '10765|9648', 'vote_average.gte': 7.2},
+    }),
+    'laugh': ('Make me laugh', {
+      'movie': {'with_genres': '35', 'vote_average.gte': 6.5},
+      'tv': {'with_genres': '35', 'vote_average.gte': 7.0},
+    }),
+    'romance': ('Romance', {
+      'movie': {'with_genres': '10749', 'vote_average.gte': 6.5},
+    }),
+    'short': ('Short and sweet', {
+      'movie': {'with_runtime.lte': 100, 'vote_average.gte': 6.8},
+      'tv': {'with_runtime.lte': 30, 'vote_average.gte': 7.0},
+    }),
+    'hindi': ('Hindi night', {
+      'movie': {'with_original_language': 'hi', 'vote_average.gte': 6.3},
+      'tv': {'with_original_language': 'hi', 'vote_average.gte': 6.8},
+    }),
+    'anime': ('Anime binge', {
+      'tv': {
+        'with_original_language': 'ja',
+        'with_genres': '16',
+        'vote_average.gte': 7.2,
+      },
+    }),
+  };
+
+  static String selectedMood = 'feelgood';
+  static bool _moodLoaded = false;
+
+  static Future<void> loadMood() async {
+    if (_moodLoaded) return;
+    _moodLoaded = true;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final m = sp.getString('buno.mood');
+      if (m != null && moodList.containsKey(m)) selectedMood = m;
+    } catch (_) {}
+  }
+
+  static Future<void> setMood(String id) async {
+    if (!moodList.containsKey(id)) return;
+    selectedMood = id;
+    _memo.remove(moodPicks);
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString('buno.mood', id);
+    } catch (_) {}
+  }
 
   static bool get _trakt => _c.traktSignedIn && _c.traktClientId.isNotEmpty;
 
@@ -57,6 +122,11 @@ class BunoRanker {
   /// The default rows, added to Home when a TMDb key is present.
   static List<HomeSectionConfig> defaultRows() => [
         if (_c.rowTrending) _row(trendingIndia, 'Trending in India'),
+        if (_c.rowMood) ...[
+          _row(moodPicker, 'Pick a mood', id: 'mood-picker-$selectedMood'),
+          _row(moodPicks, 'In the mood: ${moodList[selectedMood]!.$1}',
+              params: {'id': selectedMood}, id: 'mood-$selectedMood'),
+        ],
         if (_c.rowTop10) _row(top10, 'Top 10 in India today'),
         if (_c.rowSimilar) _row(similarWatched, 'Similar to what you watched'),
         if (_c.rowBecause) ..._becauseRows(),
@@ -107,7 +177,11 @@ class BunoRanker {
     await BunoTaste.i.load();
     BunoTaste.i.maintain();
     if (force) _histMemo = null;
-    final mk = type == because ? 'because:${params['key']}' : type;
+    final mk = type == because
+        ? 'because:${params['key']}'
+        : type == moodPicks
+            ? 'mood:${params['id']}'
+            : type;
     final hit = _memo[mk];
     if (!force &&
         hit != null &&
@@ -125,6 +199,8 @@ class BunoRanker {
         animeNew => _animeNew(),
         animeForYou => _animeForYou(),
         watchlist => _watchlist(),
+        moodPicker => _moodTiles(),
+        moodPicks => _moodPicks('${params['id']}'),
         _ => _trendingIndia(),
       };
       final items = await run.timeout(const Duration(seconds: 35));
@@ -132,7 +208,10 @@ class BunoRanker {
           '[BunoRanker] $mk ok: ${items.length} items in ${sw.elapsedMilliseconds}ms');
       if (items.isNotEmpty) {
         _memo[mk] = (DateTime.now(), items);
-        if (record && type != top10 && type != watchlist) {
+        if (record &&
+            type != top10 &&
+            type != watchlist &&
+            type != moodPicker) {
           BunoTaste.i.recordShown([
             for (final it in items)
               '${it.type == 'Series' ? 'tv' : 'movie'}:${it.tmdbId}',
@@ -762,6 +841,7 @@ class BunoRanker {
       loose.sort((a, b) => b.score.compareTo(a.score));
       out.addAll(loose.take(_c.rowLimit - out.length));
     }
+    await _ml(out);
     out.sort((a, b) => b.score.compareTo(a.score));
     final langMix = seedLangs.entries.map((e) => '${e.key} ${e.value}').join(', ');
     lastSimilarReport =
@@ -769,7 +849,8 @@ class BunoRanker {
         'Rated 9+: ${h.loved.length}, to avoid: ${h.avoid.length}. '
         'Seeds used: ${seeds.length} of $seedsAvailable (languages: ${langMix.isEmpty ? 'unknown' : langMix}). '
         'Candidates: ${out.length} (${strict.length} agreed, $creatorAdded from creators/themes), '
-        'of which ${out.where((x) => boostLangs.contains(x.lang)).length} in boosted languages.';
+        'of which ${out.where((x) => boostLangs.contains(x.lang)).length} in boosted languages. '
+        '${mlStatus.isEmpty ? '' : mlStatus}';
     return _finish(out, reserveLangs: boostLangs, share: effShare);
   }
 
@@ -911,6 +992,7 @@ class BunoRanker {
       out.add(x);
       pos++;
     }
+    await _ml(out);
     out.sort((a, b) => b.score.compareTo(a.score));
     return _finish(out);
   }
@@ -960,6 +1042,7 @@ class BunoRanker {
     for (final x in all) {
       x.score = _score(x) + math.log(x.popularity + 1) * 0.1;
     }
+    await _ml(all);
     all.sort((a, b) => b.score.compareTo(a.score));
     return _finish(all);
   }
@@ -994,6 +1077,7 @@ class BunoRanker {
         all.add(x);
       }
     }
+    await _ml(all);
     all.sort((a, b) => b.score.compareTo(a.score));
     return _finish(all);
   }
@@ -1152,6 +1236,121 @@ class BunoRanker {
       ]));
     }
     return [for (final x in out) if (x != null) x];
+  }
+
+  /// The row of mood tiles. Tapping one picks it and refreshes Home.
+  static Future<List<ImdbExternalListItem>> _moodTiles() async {
+    await loadMood();
+    return [
+      for (final e in moodList.entries)
+        ImdbExternalListItem(
+          imdbId: 'buno-mood-${e.key}',
+          title: e.value.$1,
+          type: 'Movie',
+          mood: e.key,
+          reason: e.key == selectedMood ? 'Showing now' : 'Tap to switch',
+        ),
+    ];
+  }
+
+  /// Titles that fit [id], from TMDb, with what you have seen left out.
+  static Future<List<ImdbExternalListItem>> _moodPicks(String id) async {
+    final h = await _history();
+    final spec = moodList[id];
+    if (spec == null) return const [];
+    final jobs = <Future<List<_Cand>>>[
+      for (final e in spec.$2.entries)
+        if (e.key == 'movie' ? _c.showMovies : _c.showShows)
+          _disc(e.key, {
+            'sort_by': 'popularity.desc',
+            'vote_count.gte': 200,
+            ...e.value,
+          }).catchError((_) => <_Cand>[]),
+    ];
+    final seen = <String>{};
+    final all = <_Cand>[];
+    for (final l in await Future.wait(jobs)) {
+      for (final x in l) {
+        final k = '${x.kind}:${x.id}';
+        if (!seen.add(k) || h.played.contains(k) || !_passes(x)) continue;
+        x.score = _score(x) + math.log(x.popularity + 1) * 0.15;
+        all.add(x);
+      }
+    }
+    await _ml(all);
+    all.sort((a, b) => b.score.compareTo(a.score));
+    return _finish(all);
+  }
+
+  static String mlStatus = '';
+
+  /// Asks the home-server model how much it likes each candidate and adds that
+  /// to the score. Quietly does nothing when the server is off or unreachable,
+  /// so the on-device model carries on alone.
+  static Future<void> _ml(List<_Cand> xs) async {
+    final url = _c.mlUrl.trim();
+    if (url.isEmpty || xs.isEmpty) return;
+    try {
+      final r = await Dio().post(
+        '${url.replaceAll(RegExp(r'/+$'), '')}/score',
+        data: jsonEncode({
+          'user': _c.autoUser.isEmpty ? 'default' : _c.autoUser,
+          'items': [
+            for (final x in xs)
+              {'key': '${x.kind}:${x.id}', 'tokens': _tokens(x)},
+          ],
+        }),
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            if (_c.mlToken.isNotEmpty) 'Authorization': 'Bearer ${_c.mlToken}',
+          },
+          sendTimeout: const Duration(seconds: 3),
+          receiveTimeout: const Duration(seconds: 5),
+          validateStatus: (_) => true,
+        ),
+      ).timeout(const Duration(seconds: 6));
+      if (r.statusCode != 200 || r.data is! Map) {
+        mlStatus = 'ML server said ${r.statusCode}.';
+        return;
+      }
+      final scores = (r.data['scores'] as Map? ?? const {});
+      if (scores.isEmpty) {
+        mlStatus = 'ML server up, no trained model for you yet.';
+        return;
+      }
+      for (final x in xs) {
+        final p = scores['${x.kind}:${x.id}'];
+        if (p is num) x.score += (p.toDouble() - 0.5) * 0.9;
+      }
+      mlStatus = 'ML server in use (${scores.length} titles scored).';
+    } catch (e) {
+      mlStatus = 'ML server unreachable, using the on-device model.';
+    }
+  }
+
+  static Future<String> mlHealth() async {
+    final url = _c.mlUrl.trim();
+    if (url.isEmpty) return 'No ML server address set.';
+    try {
+      final r = await Dio().get(
+        '${url.replaceAll(RegExp(r'/+$'), '')}/health',
+        options: Options(
+          headers: {
+            if (_c.mlToken.isNotEmpty) 'Authorization': 'Bearer ${_c.mlToken}',
+          },
+          receiveTimeout: const Duration(seconds: 6),
+          validateStatus: (_) => true,
+        ),
+      ).timeout(const Duration(seconds: 8));
+      if (r.statusCode == 401) return 'ML server reachable, but the token is wrong.';
+      if (r.statusCode != 200) return 'ML server said ${r.statusCode}.';
+      final d = r.data is Map ? r.data as Map : const {};
+      return 'ML server OK. Last training: ${d['last_train'] ?? 'not yet'}. '
+          'Users: ${(d['users'] as Map?)?.length ?? 0}.';
+    } catch (e) {
+      return 'Could not reach the ML server: $e';
+    }
   }
 
   /// Adds a title (key like 'tv:123') to the Trakt watchlist.

@@ -115,6 +115,7 @@ import '../../widgets/seerr/seerr_status_dot.dart';
 import '../../widgets/seerr/seerr_status_pill.dart';
 import '../../widgets/status_pill.dart';
 import '../../widgets/change_artwork_dialog.dart';
+import '../../../personal/buno_widgets.dart';
 import '../../widgets/navigation_layout.dart';
 import '../../widgets/bottom_nav/bottom_navbar.dart';
 import '../../widgets/horizontal_scroll_section.dart';
@@ -815,7 +816,15 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
     body = PopScope(canPop: !wasCollapsedRecently, child: body);
     return RequestInitialFocus(
       targetNode: node,
-      child: Scaffold(backgroundColor: Colors.black, body: body),
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(
+          children: [
+            Positioned.fill(child: body),
+            Positioned.fill(child: BunoTintOverlay(url: _backdropUrl)),
+          ],
+        ),
+      ),
     );
   }
 

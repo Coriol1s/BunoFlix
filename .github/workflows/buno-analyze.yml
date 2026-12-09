@@ -29,6 +29,8 @@ jobs:
             lib/ui/screens/home/home_screen.dart \
             lib/ui/screens/home/home_view_model.dart \
             lib/ui/widgets/focus/context_action.dart \
+            lib/ui/screens/detail/item_detail_screen.dart \
+            lib/preference/user_preferences.dart \
             lib/ui/screens/settings/panel/about_category_screen.dart \
             lib/ui/widgets/playback/player_loading_overlay.dart \
             lib/ui/widgets/playback/loading_animation_widget.dart \

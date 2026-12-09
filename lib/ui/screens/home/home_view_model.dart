@@ -429,6 +429,7 @@ class HomeViewModel extends ChangeNotifier {
         const Duration(seconds: 10),
         onTimeout: () => debugPrint('[Home] BunoConfig.load timed out'),
       );
+      await BunoRanker.loadMood();
       await BunoTaste.i.load().timeout(
         const Duration(seconds: 5),
         onTimeout: () => debugPrint('[Home] BunoTaste.load timed out'),

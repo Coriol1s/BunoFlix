@@ -24,6 +24,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
   final _traktId = TextEditingController();
   final _traktSecret = TextEditingController();
   final _simklId = TextEditingController();
+  final _mlUrl = TextEditingController();
+  final _mlToken = TextEditingController();
   String? _simklCode;
   bool _simklBusy = false;
   bool _cancelSimkl = false;
@@ -64,6 +66,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _traktId.text = _c.traktClientId;
     _traktSecret.text = _c.traktClientSecret;
     _simklId.text = _c.simklClientId;
+    _mlUrl.text = _c.mlUrl;
+    _mlToken.text = _c.mlToken;
     _autoUser.text = _c.autoUser;
     _autoPass.text = _c.autoPass;
     _country.text = _c.originCountry;
@@ -93,6 +97,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _traktId.dispose();
     _traktSecret.dispose();
     _simklId.dispose();
+    _mlUrl.dispose();
+    _mlToken.dispose();
     _cancelSimkl = true;
     _autoUser.dispose();
     _autoPass.dispose();
@@ -121,6 +127,8 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     _c.traktClientId = _traktId.text.trim();
     _c.traktClientSecret = _traktSecret.text.trim();
     _c.simklClientId = _simklId.text.trim();
+    _c.mlUrl = _mlUrl.text.trim();
+    _c.mlToken = _mlToken.text.trim();
     _c.autoUser = _autoUser.text.trim();
     _c.autoPass = _autoPass.text;
     final cc = _country.text.trim().toUpperCase();
@@ -551,6 +559,20 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                               'Enter this code on simkl.com/pin, then approve.')),
                     ]),
                   ),
+                _h('ML server (optional)'),
+                _field('Server address', _mlUrl,
+                    help: 'For example http://bhopalka-home:8099. Leave empty to use only the on-device model.'),
+                _field('Token', _mlToken, secret: true),
+                ListTile(
+                  leading: const Icon(Icons.psychology_outlined),
+                  title: const Text('Test the ML server'),
+                  onTap: () async {
+                    await _save();
+                    setState(() => _status = 'Testing the ML server...');
+                    final r = await BunoRanker.mlHealth();
+                    if (mounted) setState(() => _status = r);
+                  },
+                ),
                 _h('Rows'),
                 _switch('Trending in India', _c.rowTrending,
                     (x) => _c.rowTrending = x),
@@ -558,6 +580,7 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                     (x) => _c.rowSimilar = x),
                 _switch('Because you watched (3 rows)', _c.rowBecause,
                     (x) => _c.rowBecause = x),
+                _switch('Mood picker', _c.rowMood, (x) => _c.rowMood = x),
                 _switch('Top 10 in India', _c.rowTop10,
                     (x) => _c.rowTop10 = x),
                 _switch('New in Hindi', _c.rowNewHindi,

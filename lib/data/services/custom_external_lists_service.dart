@@ -39,6 +39,9 @@ class ImdbExternalListItem {
   /// Position in a Top 10 row, drawn as a big number over the poster.
   int? rank;
 
+  /// Set on a mood tile, so tapping it picks that mood.
+  String? mood;
+
   ImdbExternalListItem({
     required this.imdbId,
     this.tmdbId = '',
@@ -56,6 +59,7 @@ class ImdbExternalListItem {
     this.runTimeTicks,
     this.reason,
     this.rank,
+    this.mood,
   });
 
   /// What a Home card reads for the title, in the shape a library item carries it.
@@ -67,6 +71,7 @@ class ImdbExternalListItem {
         'RunTimeTicks': runTimeTicks,
         if (reason != null && reason!.isNotEmpty) 'BunoReason': reason,
         if (rank != null) 'BunoRank': rank,
+        if (mood != null) 'BunoMood': mood,
         'PosterPath': posterUrl ?? '',
         'BackdropPath': backdropUrl ?? '',
         'ProductionYear': year,
@@ -95,6 +100,7 @@ class ImdbExternalListItem {
         'runTimeTicks': runTimeTicks,
         'reason': reason,
         'rank': rank,
+        'mood': mood,
       };
 
   factory ImdbExternalListItem.fromJson(Map<String, dynamic> json) =>
@@ -115,6 +121,7 @@ class ImdbExternalListItem {
         runTimeTicks: (json['runTimeTicks'] as num?)?.toInt(),
         reason: json['reason'] as String?,
         rank: (json['rank'] as num?)?.toInt(),
+        mood: json['mood'] as String?,
       );
 }
 

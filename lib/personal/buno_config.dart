@@ -27,6 +27,8 @@ class BunoConfig {
   String traktUser = ''; // only for display
   String simklClientId = '';
   String simklAccess = '';
+  String mlUrl = '';
+  String mlToken = '';
   String autoUser = '';
   String autoPass = '';
   String seerrUrl = '';
@@ -58,6 +60,7 @@ class BunoConfig {
   bool rowTrending = true;
   bool rowSimilar = true;
   bool rowBecause = true;
+  bool rowMood = true;
   bool rowTop10 = true;
   bool rowNewHindi = true;
   bool rowGems = true;
@@ -165,6 +168,7 @@ class BunoConfig {
     traktAccess = await s('traktAccess');
     simklClientId = await s('simklClientId');
     simklAccess = await s('simklAccess');
+    mlToken = await s('mlToken');
     traktRefresh = await s('traktRefresh');
     traktExpiresAt = int.tryParse(await s('traktExpiresAt')) ?? 0;
     seerrUrl = sp.getString('${_p}seerrUrl') ?? '';
@@ -180,6 +184,7 @@ class BunoConfig {
     radarrKey = await s('radarrKey');
     sonarrKey = await s('sonarrKey');
     traktUser = sp.getString('${_p}traktUser') ?? '';
+    mlUrl = sp.getString('${_p}mlUrl') ?? '';
     hindiBoost = sp.getDouble('${_p}hindiBoost') ?? hindiBoost;
     hindiShare = sp.getDouble('${_p}hindiShare') ?? hindiShare;
     ratingWeight = sp.getDouble('${_p}ratingWeight') ?? ratingWeight;
@@ -192,6 +197,7 @@ class BunoConfig {
     rowTrending = sp.getBool('${_p}rowTrending') ?? rowTrending;
     rowSimilar = sp.getBool('${_p}rowSimilar') ?? rowSimilar;
     rowBecause = sp.getBool('${_p}rowBecause') ?? rowBecause;
+    rowMood = sp.getBool('${_p}rowMood') ?? rowMood;
     rowTop10 = sp.getBool('${_p}rowTop10') ?? rowTop10;
     rowNewHindi = sp.getBool('${_p}rowNewHindi') ?? rowNewHindi;
     rowGems = sp.getBool('${_p}rowGems') ?? rowGems;
@@ -248,9 +254,11 @@ class BunoConfig {
     await w('traktAccess', traktAccess);
     await w('simklClientId', simklClientId.trim());
     await w('simklAccess', simklAccess);
+    await w('mlToken', mlToken.trim());
     await w('traktRefresh', traktRefresh);
     await w('traktExpiresAt', traktExpiresAt == 0 ? '' : '$traktExpiresAt');
     await sp.setString('${_p}traktUser', traktUser);
+    await sp.setString('${_p}mlUrl', mlUrl.trim());
     await sp.setString('${_p}seerrUrl', seerrUrl.trim());
     await w('seerrApiKey', seerrApiKey.trim());
     await sp.setString('${_p}seerrUserId', seerrUserId.trim());
@@ -275,6 +283,7 @@ class BunoConfig {
     await sp.setBool('${_p}rowTrending', rowTrending);
     await sp.setBool('${_p}rowSimilar', rowSimilar);
     await sp.setBool('${_p}rowBecause', rowBecause);
+    await sp.setBool('${_p}rowMood', rowMood);
     await sp.setBool('${_p}rowTop10', rowTop10);
     await sp.setBool('${_p}rowNewHindi', rowNewHindi);
     await sp.setBool('${_p}rowGems', rowGems);

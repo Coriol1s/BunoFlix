@@ -3846,7 +3846,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final mediaBarTrailerPreview = Preference(
     key: 'mediaBarTrailerPreview',
-    defaultValue: false,
+    defaultValue: true,
   );
 
   static final mediaBarTrailerAudio = Preference(

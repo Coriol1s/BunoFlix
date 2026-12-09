@@ -22,6 +22,7 @@ import 'package:server_core/server_core.dart' hide ImageType;
 import 'package:window_manager/window_manager.dart';
 
 import '../../../data/models/aggregated_item.dart';
+import '../../../personal/buno_ranker.dart';
 import '../../../personal/buno_widgets.dart';
 import '../../../personal/buno_taste.dart';
 import '../../../data/models/aggregated_library.dart';
@@ -7089,6 +7090,13 @@ class _ContentRowsState extends State<_ContentRows>
   /// Opens [item]'s details, first asking which server when several hold it.
   void _openItem(AggregatedItem item) {
     HapticFeedback.selectionClick();
+    final mood = item.rawData['BunoMood'];
+    if (mood is String && mood.isNotEmpty) {
+      // A mood tile switches the mood row instead of opening a title.
+      unawaited(BunoRanker.setMood(mood)
+          .then((_) => widget.viewModel.refresh()));
+      return;
+    }
     BunoTaste.i.recordOpen(item);
     _openPickedItem(item);
   }
