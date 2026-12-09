@@ -1,0 +1,34 @@
+name: BunoFlix analyze
+
+# Quick compile check (a few minutes on Linux) so an iOS build is not spent on
+# code that does not compile. Runs for branches named analyze/*.
+on:
+  push:
+    branches: ['analyze/**']
+
+env:
+  FLUTTER_VERSION: '3.47.9'
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Get packages
+        run: flutter pub get
+      - name: Analyze the files BunoFlix changes
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings \
+            lib/personal \
+            lib/ui/screens/auth/login_screen.dart \
+            lib/ui/screens/home/home_screen.dart \
+            lib/ui/screens/home/home_view_model.dart \
+            lib/ui/widgets/focus/context_action.dart \
+            lib/data/services/custom_external_lists_service.dart \
+            lib/data/services/row_data_source.dart 2>&1 | tee analyze.txt
+          if grep -E "^\s+error •" analyze.txt; then exit 1; fi
