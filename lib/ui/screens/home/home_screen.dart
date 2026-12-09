@@ -5107,7 +5107,7 @@ class _ContentRowsState extends State<_ContentRows>
       // Touch moves the list rather than a row at a time, so the room kept
       // below for that reads as blank space here. It only needs to clear the
       // navbar the rows scroll behind.
-      neededBottomPadding = minBottomPadding + _bottomNavbarInset();
+      neededBottomPadding = minBottomPadding + _bottomNavbarInset() + 28;
     } else {
       // Ensure the last row can be scrolled so its top sits just below the
       // info overlay, otherwise scroll targets clamp to maxScrollExtent and
