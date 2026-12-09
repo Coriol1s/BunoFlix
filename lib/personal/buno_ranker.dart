@@ -36,34 +36,80 @@ class BunoRanker {
   /// The moods on offer: id, label and what each asks TMDb for. Genre ids
   /// differ between movies and shows, so each side has its own.
   static const moodList = <String, (String, Map<String, Map<String, dynamic>>)>{
-    'feelgood': ('Feel-good', {
+    'feelgood': ('Feel-Good', {
       'movie': {'with_genres': '35|10751|10749', 'vote_average.gte': 6.5},
       'tv': {'with_genres': '35|10751', 'vote_average.gte': 6.8},
     }),
-    'thrill': ('Edge of your seat', {
-      'movie': {'with_genres': '53|80|9648', 'vote_average.gte': 6.5},
-      'tv': {'with_genres': '80|9648', 'vote_average.gte': 7.0},
-    }),
-    'mind': ('Mind-bending', {
-      'movie': {'with_genres': '878|9648', 'vote_average.gte': 7.0},
-      'tv': {'with_genres': '10765|9648', 'vote_average.gte': 7.2},
-    }),
-    'laugh': ('Make me laugh', {
+    'laugh': ('Laugh Out Loud', {
       'movie': {'with_genres': '35', 'vote_average.gte': 6.5},
       'tv': {'with_genres': '35', 'vote_average.gte': 7.0},
     }),
     'romance': ('Romance', {
       'movie': {'with_genres': '10749', 'vote_average.gte': 6.5},
     }),
-    'short': ('Short and sweet', {
+    'family': ('Family Night', {
+      'movie': {'with_genres': '10751|16', 'vote_average.gte': 6.5},
+      'tv': {'with_genres': '10751|16', 'vote_average.gte': 7.0},
+    }),
+    'action': ('Action Packed', {
+      'movie': {'with_genres': '28', 'vote_average.gte': 6.5},
+      'tv': {'with_genres': '10759', 'vote_average.gte': 7.0},
+    }),
+    'adventure': ('Epic Adventure', {
+      'movie': {'with_genres': '12|14', 'vote_average.gte': 6.8},
+      'tv': {'with_genres': '10759|10765', 'vote_average.gte': 7.2},
+    }),
+    'thrill': ('Edge Of Your Seat', {
+      'movie': {'with_genres': '53', 'vote_average.gte': 6.5},
+      'tv': {'with_genres': '80|9648', 'vote_average.gte': 7.0},
+    }),
+    'crime': ('Crime & Mystery', {
+      'movie': {'with_genres': '80|9648', 'vote_average.gte': 6.5},
+      'tv': {'with_genres': '80|9648', 'vote_average.gte': 7.2},
+    }),
+    'horror': ('Scary Night', {
+      'movie': {'with_genres': '27', 'vote_average.gte': 6.0},
+    }),
+    'mind': ('Mind-Bending', {
+      'movie': {'with_genres': '878|9648', 'vote_average.gte': 7.0},
+      'tv': {'with_genres': '10765|9648', 'vote_average.gte': 7.2},
+    }),
+    'scifi': ('Sci-Fi & Fantasy', {
+      'movie': {'with_genres': '878|14', 'vote_average.gte': 6.6},
+      'tv': {'with_genres': '10765', 'vote_average.gte': 7.2},
+    }),
+    'drama': ('Gripping Drama', {
+      'movie': {'with_genres': '18', 'vote_average.gte': 7.5},
+      'tv': {'with_genres': '18', 'vote_average.gte': 8.0},
+    }),
+    'true': ('True Stories', {
+      'movie': {'with_genres': '99|36', 'vote_average.gte': 7.0},
+      'tv': {'with_genres': '99', 'vote_average.gte': 7.5},
+    }),
+    'binge': ('Binge-Worthy', {
+      'tv': {'vote_average.gte': 8.0, 'vote_count.gte': 500},
+    }),
+    'short': ('Short & Sweet', {
       'movie': {'with_runtime.lte': 100, 'vote_average.gte': 6.8},
       'tv': {'with_runtime.lte': 30, 'vote_average.gte': 7.0},
     }),
-    'hindi': ('Hindi night', {
+    'classic': ('Classics', {
+      'movie': {
+        'primary_release_date.lte': '2000-01-01',
+        'vote_average.gte': 7.5,
+        'vote_count.gte': 1000,
+      },
+      'tv': {
+        'first_air_date.lte': '2005-01-01',
+        'vote_average.gte': 7.8,
+        'vote_count.gte': 500,
+      },
+    }),
+    'hindi': ('Hindi Night', {
       'movie': {'with_original_language': 'hi', 'vote_average.gte': 6.3},
       'tv': {'with_original_language': 'hi', 'vote_average.gte': 6.8},
     }),
-    'anime': ('Anime binge', {
+    'anime': ('Anime Binge', {
       'tv': {
         'with_original_language': 'ja',
         'with_genres': '16',
@@ -123,8 +169,8 @@ class BunoRanker {
   static List<HomeSectionConfig> defaultRows() => [
         if (_c.rowTrending) _row(trendingIndia, 'Trending in India'),
         if (_c.rowMood) ...[
-          _row(moodPicker, 'Pick a mood', id: 'mood-picker-$selectedMood'),
-          _row(moodPicks, 'In the mood: ${moodList[selectedMood]!.$1}',
+          _row(moodPicker, 'Pick A Mood', id: 'mood-picker-$selectedMood'),
+          _row(moodPicks, 'In The Mood: ${moodList[selectedMood]!.$1}',
               params: {'id': selectedMood}, id: 'mood-$selectedMood'),
         ],
         if (_c.rowTop10) _row(top10, 'Top 10 in India today'),
