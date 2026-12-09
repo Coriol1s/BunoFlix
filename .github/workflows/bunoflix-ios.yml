@@ -27,6 +27,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
+          # Keeps the Flutter SDK and the pub cache between runs.
+          cache: true
 
       # Use the newest Xcode the runner image has. Upstream builds with Xcode
       # 27.x on its own runners; if this fails on the SDK version, check which
@@ -38,10 +40,28 @@ jobs:
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
+      # The caches below are saved only when the whole job succeeds, so the
+      # first successful run after this change is as slow as before and the
+      # ones after it are faster. restore-keys lets a changed lock file reuse
+      # the closest older cache instead of starting from nothing.
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.arch }}-${{ hashFiles('ios/Podfile.lock', 'ios/Podfile') }}
+          restore-keys: pods-${{ runner.arch }}-
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: build/ios/SourcePackages
+          key: spm-${{ runner.arch }}-${{ hashFiles('**/Package.resolved', 'pubspec.lock') }}
+          restore-keys: spm-${{ runner.arch }}-
+
       - name: Resolve dependencies
-        run: |
-          flutter clean
-          flutter pub get
+        run: flutter pub get
 
       # pod install resolves moonfin_game_host's vendored frameworks, so the
       # bundled cores have to exist first (same step as upstream build.yml).
