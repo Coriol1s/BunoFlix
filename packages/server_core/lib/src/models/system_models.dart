@@ -109,9 +109,11 @@ class DisplayPreferences {
         sortBy: json['SortBy'] as String?,
         sortOrder: json['SortOrder'] as String?,
         viewType: json['ViewType'] as String?,
-        customPrefs: (json['CustomPrefs'] as Map<String, dynamic>?)
-                ?.map((k, v) => MapEntry(k, v as String)) ??
-            const {},
+        customPrefs: {
+          for (final e in (json['CustomPrefs'] as Map?)?.entries ??
+              const <MapEntry>[])
+            if (e.value != null) '${e.key}': '${e.value}',
+        },
       );
 
   Map<String, dynamic> toJson() => {
