@@ -237,11 +237,11 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
     await _save();
     setState(() => _status = 'Testing...');
     try {
-      final a = await BunoRanker.rows(BunoRanker.trendingIndia);
-      final b = await BunoRanker.rows(BunoRanker.similarWatched);
+      final a = await BunoRanker.rows(BunoRanker.trendingIndia, force: true);
+      final b = await BunoRanker.rows(BunoRanker.similarWatched, force: true);
       if (mounted) {
         setState(() => _status =
-            'Trending in India: ${a.length} titles. Similar to what you watched: ${b.length} titles.');
+            'Trending in India: ${a.length} titles. Similar to what you watched: ${b.length} titles.\n${BunoRanker.lastSimilarReport}');
       }
     } catch (e) {
       if (mounted) setState(() => _status = '$e');

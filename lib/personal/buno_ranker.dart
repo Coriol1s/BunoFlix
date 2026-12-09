@@ -160,19 +160,31 @@ class BunoRanker {
     return out;
   }
 
+  /// What the last "Similar" run used, so the settings Test button can show
+  /// why the row looks the way it does.
+  static String lastSimilarReport = '';
+  static final _langCache = <String, String>{};
+
   static Future<List<ImdbExternalListItem>> _similar() async {
     final played = <String>{};
     var seeds = <(String, String)>[];
+    var traktInfo = _trakt ? 'signed in' : 'not signed in';
+    var jellyfinCount = 0;
     if (_trakt) {
       try {
-        for (final w in await _traktWatched()) {
+        final watched = await _traktWatched();
+        traktInfo = '${watched.length} watched titles read';
+        for (final w in watched) {
           played.add('${w.$1}:${w.$2}');
           seeds.add((w.$1, w.$2));
         }
       } catch (e) {
+        traktInfo = 'FAILED: $e';
         debugPrint('[BunoRanker] Trakt failed: $e');
       }
     }
+    // If Trakt gave nothing (failed or empty), Jellyfin history seeds the row.
+    final traktSeedCount = seeds.length;
     if (_c.useJellyfinHistory &&
         GetIt.instance.isRegistered<MediaServerClient>()) {
       final client = GetIt.instance<MediaServerClient>();
@@ -188,18 +200,43 @@ class BunoRanker {
       )
           .timeout(const Duration(seconds: 15));
       for (final raw in (res['Items'] as List? ?? const [])) {
+        jellyfinCount++;
         final ids = raw['ProviderIds'] as Map? ?? const {};
         final tmdb = (ids['Tmdb'] ?? ids['tmdb'])?.toString();
         if (tmdb == null || tmdb.isEmpty) continue;
         final kind = raw['Type'] == 'Series' ? 'tv' : 'movie';
-        if (played.add('$kind:$tmdb') && !_trakt) seeds.add((kind, tmdb));
+        if (played.add('$kind:$tmdb') && traktSeedCount == 0) {
+          seeds.add((kind, tmdb));
+        }
       }
     }
     if (!_c.showMovies) seeds = [for (final s in seeds) if (s.$1 != 'movie') s];
     if (!_c.showShows) seeds = [for (final s in seeds) if (s.$1 != 'tv') s];
     if (_c.seedOrder == 1) seeds.shuffle();
+    final seedsAvailable = seeds.length;
     seeds = seeds.take(_c.seeds).toList();
-    if (seeds.isEmpty) return const [];
+    if (seeds.isEmpty) {
+      lastSimilarReport =
+          'Trakt: $traktInfo. Jellyfin history: $jellyfinCount. No seeds, so the row is empty.';
+      return const [];
+    }
+    final seedLangs = <String, int>{};
+    try {
+      await Future.wait([
+        for (final s in seeds)
+          () async {
+            final key = '${s.$1}:${s.$2}';
+            var lang = _langCache[key];
+            if (lang == null) {
+              final d = await _dio.get('/${s.$1}/${s.$2}',
+                  queryParameters: {'api_key': _key});
+              lang = (d.data['original_language'] ?? '?').toString();
+              _langCache[key] = lang;
+            }
+            seedLangs[lang] = (seedLangs[lang] ?? 0) + 1;
+          }(),
+      ]).timeout(const Duration(seconds: 10));
+    } catch (_) {}
 
     final scores = <String, double>{};
     final agree = <String, int>{};
@@ -307,6 +344,11 @@ class BunoRanker {
       out.add(e.value);
     }
     out.sort((a, b) => b.score.compareTo(a.score));
+    final langMix = seedLangs.entries.map((e) => '${e.key} ${e.value}').join(', ');
+    lastSimilarReport =
+        'Trakt: $traktInfo. Jellyfin history: $jellyfinCount. '
+        'Seeds used: ${seeds.length} of $seedsAvailable (languages: ${langMix.isEmpty ? 'unknown' : langMix}). '
+        'Candidates: ${out.length}, of which ${out.where((x) => boostLangs.contains(x.lang)).length} in boosted languages.';
     return _finish(out, reserveLangs: boostLangs, share: _c.hindiShare);
   }
 
