@@ -6124,7 +6124,7 @@ class _ContentRowsState extends State<_ContentRows>
           } else if (row.rowType == HomeRowType.studios && row.id == 'studios') {
             context.push(Destinations.studio(item.name, serverId: item.serverId));
           } else if (item.serverId == 'seerr') {
-            _navigateToSeerrItem(context, item);
+            _openSeerrCard(context, item);
           } else {
             _openItem(item);
           }
@@ -6247,7 +6247,7 @@ class _ContentRowsState extends State<_ContentRows>
                     } else if (row.rowType == HomeRowType.studios && row.id == 'studios') {
                       context.push(Destinations.studio(item.name, serverId: item.serverId));
                     } else if (item.serverId == 'seerr') {
-                      _navigateToSeerrItem(context, item);
+                      _openSeerrCard(context, item);
                     } else {
                       _openItem(item);
                     }
@@ -7030,6 +7030,22 @@ class _ContentRowsState extends State<_ContentRows>
         unawaited(_openSeeAll(row));
       },
     );
+  }
+
+  /// A tap on an outside (Seerr) card. BunoFlix's own rows are made of these,
+  /// so a tap there must switch the mood or record the open before moving on.
+  void _openSeerrCard(BuildContext context, AggregatedItem item) {
+    if (item.rawData['BunoRow'] == true) {
+      final mood = item.rawData['BunoMood'];
+      if (mood is String && mood.isNotEmpty) {
+        HapticFeedback.selectionClick();
+        unawaited(BunoRanker.setMood(mood)
+            .then((_) => widget.viewModel.refresh()));
+        return;
+      }
+      BunoTaste.i.recordOpen(item);
+    }
+    _navigateToSeerrItem(context, item);
   }
 
   static void _navigateToSeerrItem(BuildContext context, AggregatedItem item) {
