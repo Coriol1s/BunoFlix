@@ -90,6 +90,170 @@ class BunoConfig {
   int trendingWithinYears = 0; // 0 = any age
   bool shuffle = false;
 
+  // ---- Shared by every device signed in to the same Jellyfin profile ----
+
+  /// When the user last changed the settings (ms since epoch). When devices
+  /// compare, the newest copy wins.
+  int cfgStamp = 0;
+
+  /// Whether API keys and sign-ins travel with the settings. The Jellyfin
+  /// password for automatic sign-in never does.
+  bool syncSecrets = true;
+
+  /// Called after every save that came from this device, so the settings can
+  /// be copied to the Jellyfin profile.
+  void Function()? onLocalChange;
+
+  static String _js(Map<String, dynamic> j, String k, String d) =>
+      j[k] is String ? j[k] as String : d;
+  static double _jd(Map<String, dynamic> j, String k, double d) =>
+      j[k] is num ? (j[k] as num).toDouble() : d;
+  static int _ji(Map<String, dynamic> j, String k, int d) =>
+      j[k] is num ? (j[k] as num).toInt() : d;
+  static bool _jb(Map<String, dynamic> j, String k, bool d) =>
+      j[k] is bool ? j[k] as bool : d;
+
+  /// Everything that should be the same on every device of one profile.
+  Map<String, dynamic> toSyncJson() => {
+        'v': 1,
+        'stamp': cfgStamp,
+        'seerrUrl': seerrUrl,
+        'seerrUserId': seerrUserId,
+        'jellyfinVpn': jellyfinVpn,
+        'jellyfinFunnel': jellyfinFunnel,
+        'seerrFunnel': seerrFunnel,
+        'radarrUrl': radarrUrl,
+        'radarrFunnel': radarrFunnel,
+        'sonarrUrl': sonarrUrl,
+        'sonarrFunnel': sonarrFunnel,
+        'mlUrl': mlUrl,
+        'traktUser': traktUser,
+        'hindiBoost': hindiBoost,
+        'hindiShare': hindiShare,
+        'ratingWeight': ratingWeight,
+        'recencyDecay': recencyDecay,
+        'seeds': seeds,
+        'minVotes': minVotes,
+        'originCountry': originCountry,
+        'showMovies': showMovies,
+        'showShows': showShows,
+        'rowTrending': rowTrending,
+        'rowSimilar': rowSimilar,
+        'rowBecause': rowBecause,
+        'rowMood': rowMood,
+        'rowTop10': rowTop10,
+        'rowNewHindi': rowNewHindi,
+        'rowGems': rowGems,
+        'rowAnimeNew': rowAnimeNew,
+        'rowAnimeAiring': rowAnimeAiring,
+        'rowAnimeForYou': rowAnimeForYou,
+        'rowWatchlist': rowWatchlist,
+        'useJellyfinHistory': useJellyfinHistory,
+        'boostLangs': boostLangs,
+        'excludeLangs': excludeLangs,
+        'trendingLangs': trendingLangs,
+        'boostGenres': boostGenres,
+        'excludeGenres': excludeGenres,
+        'genreBoost': genreBoost,
+        'popularityWeight': popularityWeight,
+        'minRating': minRating,
+        'oldestYear': oldestYear,
+        'rowLimit': rowLimit,
+        'minSeedsAgree': minSeedsAgree,
+        'perSeedCap': perSeedCap,
+        'recSource': recSource,
+        'seedOrder': seedOrder,
+        'trendingSort': trendingSort,
+        'trendingWithinYears': trendingWithinYears,
+        'shuffle': shuffle,
+        if (syncSecrets) ...{
+          'tmdbKey': tmdbKey,
+          'traktClientId': traktClientId,
+          'traktClientSecret': traktClientSecret,
+          'traktAccess': traktAccess,
+          'traktRefresh': traktRefresh,
+          'traktExpiresAt': traktExpiresAt,
+          'simklClientId': simklClientId,
+          'simklAccess': simklAccess,
+          'simklRefresh': simklRefresh,
+          'simklExpiresAt': simklExpiresAt,
+          'mlToken': mlToken,
+          'seerrApiKey': seerrApiKey,
+          'radarrKey': radarrKey,
+          'sonarrKey': sonarrKey,
+        },
+      };
+
+  /// Takes a copy saved by another device. A value the copy does not carry
+  /// (for example keys, when that device keeps them private) is left alone.
+  void applySyncJson(Map<String, dynamic> j) {
+    seerrUrl = _js(j, 'seerrUrl', seerrUrl);
+    seerrUserId = _js(j, 'seerrUserId', seerrUserId);
+    jellyfinVpn = _js(j, 'jellyfinVpn', jellyfinVpn);
+    jellyfinFunnel = _js(j, 'jellyfinFunnel', jellyfinFunnel);
+    seerrFunnel = _js(j, 'seerrFunnel', seerrFunnel);
+    radarrUrl = _js(j, 'radarrUrl', radarrUrl);
+    radarrFunnel = _js(j, 'radarrFunnel', radarrFunnel);
+    sonarrUrl = _js(j, 'sonarrUrl', sonarrUrl);
+    sonarrFunnel = _js(j, 'sonarrFunnel', sonarrFunnel);
+    mlUrl = _js(j, 'mlUrl', mlUrl);
+    traktUser = _js(j, 'traktUser', traktUser);
+    hindiBoost = _jd(j, 'hindiBoost', hindiBoost);
+    hindiShare = _jd(j, 'hindiShare', hindiShare);
+    ratingWeight = _jd(j, 'ratingWeight', ratingWeight);
+    recencyDecay = _jd(j, 'recencyDecay', recencyDecay);
+    seeds = _ji(j, 'seeds', seeds);
+    minVotes = _ji(j, 'minVotes', minVotes);
+    originCountry = _js(j, 'originCountry', originCountry);
+    showMovies = _jb(j, 'showMovies', showMovies);
+    showShows = _jb(j, 'showShows', showShows);
+    rowTrending = _jb(j, 'rowTrending', rowTrending);
+    rowSimilar = _jb(j, 'rowSimilar', rowSimilar);
+    rowBecause = _jb(j, 'rowBecause', rowBecause);
+    rowMood = _jb(j, 'rowMood', rowMood);
+    rowTop10 = _jb(j, 'rowTop10', rowTop10);
+    rowNewHindi = _jb(j, 'rowNewHindi', rowNewHindi);
+    rowGems = _jb(j, 'rowGems', rowGems);
+    rowAnimeNew = _jb(j, 'rowAnimeNew', rowAnimeNew);
+    rowAnimeAiring = _jb(j, 'rowAnimeAiring', rowAnimeAiring);
+    rowAnimeForYou = _jb(j, 'rowAnimeForYou', rowAnimeForYou);
+    rowWatchlist = _jb(j, 'rowWatchlist', rowWatchlist);
+    useJellyfinHistory = _jb(j, 'useJellyfinHistory', useJellyfinHistory);
+    boostLangs = _js(j, 'boostLangs', boostLangs);
+    excludeLangs = _js(j, 'excludeLangs', excludeLangs);
+    trendingLangs = _js(j, 'trendingLangs', trendingLangs);
+    boostGenres = _js(j, 'boostGenres', boostGenres);
+    excludeGenres = _js(j, 'excludeGenres', excludeGenres);
+    genreBoost = _jd(j, 'genreBoost', genreBoost);
+    popularityWeight = _jd(j, 'popularityWeight', popularityWeight);
+    minRating = _jd(j, 'minRating', minRating);
+    oldestYear = _ji(j, 'oldestYear', oldestYear);
+    rowLimit = _ji(j, 'rowLimit', rowLimit);
+    minSeedsAgree = _ji(j, 'minSeedsAgree', minSeedsAgree);
+    perSeedCap = _ji(j, 'perSeedCap', perSeedCap);
+    recSource = _ji(j, 'recSource', recSource);
+    seedOrder = _ji(j, 'seedOrder', seedOrder);
+    trendingSort = _ji(j, 'trendingSort', trendingSort);
+    trendingWithinYears = _ji(j, 'trendingWithinYears', trendingWithinYears);
+    shuffle = _jb(j, 'shuffle', shuffle);
+    if (syncSecrets) {
+      tmdbKey = _js(j, 'tmdbKey', tmdbKey);
+      traktClientId = _js(j, 'traktClientId', traktClientId);
+      traktClientSecret = _js(j, 'traktClientSecret', traktClientSecret);
+      traktAccess = _js(j, 'traktAccess', traktAccess);
+      traktRefresh = _js(j, 'traktRefresh', traktRefresh);
+      traktExpiresAt = _ji(j, 'traktExpiresAt', traktExpiresAt);
+      simklClientId = _js(j, 'simklClientId', simklClientId);
+      simklAccess = _js(j, 'simklAccess', simklAccess);
+      simklRefresh = _js(j, 'simklRefresh', simklRefresh);
+      simklExpiresAt = _ji(j, 'simklExpiresAt', simklExpiresAt);
+      mlToken = _js(j, 'mlToken', mlToken);
+      seerrApiKey = _js(j, 'seerrApiKey', seerrApiKey);
+      radarrKey = _js(j, 'radarrKey', radarrKey);
+      sonarrKey = _js(j, 'sonarrKey', sonarrKey);
+    }
+  }
+
   /// Seerr is reached straight from the app, with no Moonbase in between.
   bool get seerrDirect =>
       (seerrUrl.trim().isNotEmpty || seerrFunnel.trim().isNotEmpty) &&
@@ -231,10 +395,15 @@ class BunoConfig {
     trendingWithinYears =
         sp.getInt('${_p}trendingWithinYears') ?? trendingWithinYears;
     shuffle = sp.getBool('${_p}shuffle') ?? shuffle;
+    cfgStamp = sp.getInt('${_p}cfgStamp') ?? 0;
+    syncSecrets = sp.getBool('${_p}syncSecrets') ?? true;
     _loaded = true;
   }
 
-  Future<void> save() async {
+  /// Saves on this device. A save that came from the user bumps the settings
+  /// stamp and is then copied to the Jellyfin profile; [fromSync] marks a save
+  /// of values that were just read from there, which must not be copied back.
+  Future<void> save({bool fromSync = false}) async {
     final sp = await SharedPreferences.getInstance();
     Future<void> w(String k, String v) async {
       if (v.isEmpty) {
@@ -317,6 +486,10 @@ class BunoConfig {
     await sp.setInt('${_p}trendingSort', trendingSort);
     await sp.setInt('${_p}trendingWithinYears', trendingWithinYears);
     await sp.setBool('${_p}shuffle', shuffle);
+    await sp.setBool('${_p}syncSecrets', syncSecrets);
+    if (!fromSync) cfgStamp = DateTime.now().millisecondsSinceEpoch;
+    await sp.setInt('${_p}cfgStamp', cfgStamp);
+    if (!fromSync) onLocalChange?.call();
   }
 
   static Set<String> csv(String v) => {

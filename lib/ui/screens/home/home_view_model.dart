@@ -20,6 +20,7 @@ import '../../../data/repositories/user_views_repository.dart';
 import '../../../data/utils/latest_media_row_normalizer.dart';
 import '../../../personal/buno_config.dart';
 import '../../../personal/buno_ranker.dart';
+import '../../../personal/buno_sync.dart';
 import '../../../personal/buno_taste.dart';
 import '../../../data/services/connectivity_service.dart';
 import '../../../data/services/home_row_cache_store.dart';
@@ -428,6 +429,12 @@ class HomeViewModel extends ChangeNotifier {
       await BunoConfig.i.load().timeout(
         const Duration(seconds: 10),
         onTimeout: () => debugPrint('[Home] BunoConfig.load timed out'),
+      );
+      // Settings and learned taste follow the Jellyfin profile, so every
+      // device signed in to it behaves the same.
+      await BunoConfigSync.i.pull().timeout(
+        const Duration(seconds: 8),
+        onTimeout: () => 'timed out',
       );
       await BunoRanker.loadMood();
       await BunoTaste.i.load().timeout(

@@ -271,21 +271,32 @@ class BunoTaste {
       });
     }
 
-    // The model: the copy that has learned more wins.
-    final rwn = j['wn'];
-    if (rwn is num && rwn.toInt() > wn && j['w'] is Map) {
-      w.clear();
-      (j['w'] as Map).forEach((k, v) {
-        if (v is num) w['$k'] = v.toDouble();
-      });
-      wn = rwn.toInt();
-      changed = true;
-    }
+    // The lessons from every device are pooled, and the model is rebuilt from
+    // the pooled lessons, so a lesson learned on one device is never lost when
+    // another device's copy is read, and devices with the same lessons end up
+    // with the same model.
+    final lessonsBefore = learned.length;
     if (j['feats'] is Map) {
       (j['feats'] as Map).forEach((k, v) => feats.putIfAbsent('$k', () => '$v'));
     }
     if (j['learned'] is List) {
       learned.addAll([for (final x in j['learned'] as List) '$x']);
+    }
+    if (learned.length != lessonsBefore) {
+      _replay();
+      changed = true;
+    } else {
+      // A copy from an older version has weights but no lesson list: keep the
+      // one that learned more.
+      final rwn = j['wn'];
+      if (rwn is num && rwn.toInt() > wn && j['w'] is Map) {
+        w.clear();
+        (j['w'] as Map).forEach((k, v) {
+          if (v is num) w['$k'] = v.toDouble();
+        });
+        wn = rwn.toInt();
+        changed = true;
+      }
     }
     fold('opened', opened);
     fold('dismissed', dismissed);
@@ -298,6 +309,43 @@ class BunoTaste {
     _trim(ipos);
     _trim(ineg);
     return changed;
+  }
+
+  /// Rebuilds the model from every lesson, always in the same order, so two
+  /// devices holding the same lessons hold the same weights.
+  void _replay() {
+    w.clear();
+    wn = 0;
+    final entries = learned.toList()..sort();
+    for (final e in entries) {
+      final double y;
+      final double rate;
+      final String key;
+      if (e.startsWith('i+')) {
+        y = 1;
+        rate = 0.6;
+        key = e.substring(2);
+      } else if (e.startsWith('i-')) {
+        y = 0;
+        rate = 1.0;
+        key = e.substring(2);
+      } else if (e.startsWith('+')) {
+        y = 1;
+        rate = 1.0;
+        key = e.substring(1);
+      } else if (e.startsWith('-')) {
+        y = 0;
+        rate = 2.0;
+        key = e.substring(1);
+      } else if (e.startsWith('n')) {
+        y = 0;
+        rate = 0.4;
+        key = e.substring(1);
+      } else {
+        continue;
+      }
+      _learn(key, y, rate);
+    }
   }
 
   void _trim(Map<String, int> m) {

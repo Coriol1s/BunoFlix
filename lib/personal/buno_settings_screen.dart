@@ -9,6 +9,7 @@ import 'buno_config.dart';
 import 'buno_health_screen.dart';
 import 'buno_net.dart';
 import 'buno_ranker.dart';
+import 'buno_sync.dart';
 import 'buno_taste.dart';
 
 /// Keys, Trakt sign-in and recommendation tuning, all in one place.
@@ -669,6 +670,11 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                     10, (x) => _c.rowLimit = x.round()),
                 _switch('Shuffle each refresh', _c.shuffle,
                     (x) => _c.shuffle = x),
+                _h('Your devices'),
+                _switch('Share settings, keys and sign-ins between my devices',
+                    _c.syncSecrets, (x) => _c.syncSecrets = x,
+                    sub:
+                        'Settings always follow this Jellyfin profile. Turn this off to keep API keys and sign-ins on this device only.'),
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Wrap(spacing: 12, children: [
@@ -689,6 +695,17 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                           if (mounted) setState(() => _status = r);
                         },
                         child: const Text('Sync taste now')),
+                    OutlinedButton(
+                        onPressed: () async {
+                          setState(() => _status = 'Syncing settings...');
+                          final r = await BunoConfigSync.i.pull(force: true);
+                          if (mounted) {
+                            setState(() => _status = r.startsWith('Settings updated')
+                                ? '$r Close and reopen this screen to see them.'
+                                : r);
+                          }
+                        },
+                        child: const Text('Sync settings now')),
                     OutlinedButton(
                         onPressed: () async {
                           await BunoTaste.i.clear();
