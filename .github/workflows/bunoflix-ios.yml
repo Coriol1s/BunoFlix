@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: 'Runner label (macos-latest = Apple Silicon, macos-15-intel = Intel)'
-        default: 'macos-latest'
+        description: 'Runner label (macos-15 = Apple Silicon with Xcode 26.3, which AetherEngine compiles on; macos-latest now has Xcode 26.6, which it does not)'
+        default: 'macos-15'
         type: string
 
 permissions:
@@ -19,7 +19,7 @@ env:
 
 jobs:
   ios:
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
