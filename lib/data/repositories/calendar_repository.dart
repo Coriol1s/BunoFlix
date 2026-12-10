@@ -1,5 +1,6 @@
 import '../../personal/buno_arr.dart';
 import '../../personal/buno_config.dart';
+import '../../personal/buno_trakt_calendar.dart';
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -215,8 +216,21 @@ class CalendarRepository {
       if (raw is! Map<String, dynamic>) continue;
       entries.addAll(parseRadarrEntries(raw, start: start, end: end));
     }
+    // Titles you follow on Trakt that Sonarr and Radarr do not list. One the
+    // arr already has is skipped, so nothing shows twice.
+    final seen = {
+      for (final e in entries)
+        if (e.reminderKey != null) e.reminderKey!,
+    };
+    final fromTrakt = <CalendarEntry>[];
+    for (final t in await BunoTraktCalendar.load(start, end)) {
+      final k = t.reminderKey;
+      if (k != null && seen.contains(k)) continue;
+      fromTrakt.add(t);
+    }
+    entries.addAll(fromTrakt);
     entries.sort(compareCalendarEntries);
-    if (r[0].$1 == null && r[1].$1 == null) {
+    if (r[0].$1 == null && r[1].$1 == null && fromTrakt.isEmpty) {
       return CalendarResult(entries, problem: _worst(r[0].$2, r[1].$2));
     }
     return CalendarResult(entries);

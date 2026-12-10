@@ -149,6 +149,7 @@ import '../../../util/detail_trailer.dart';
 import '../../../util/download_utils.dart';
 import '../../../util/episode_playability.dart';
 import '../../../util/item_watch_state.dart';
+import '../../../personal/buno_watch_order.dart';
 import '../../../util/season_queue_context.dart';
 import '../../../util/focus/dpad_keys.dart';
 import '../../../util/focus/input_mode_tracker.dart';
@@ -2787,6 +2788,11 @@ class _DetailContentState extends State<_DetailContent> {
         title: l10n.nextUp,
         node: _seriesNextUpFocusNode,
       ),
+      if (BunoWatchOrderCard.worthShowing(viewModel.seasons))
+        _SectionSpec(
+          gap: 20,
+          build: (_) => BunoWatchOrderCard(seasons: viewModel.seasons),
+        ),
       if (viewModel.seasons.isNotEmpty)
         _SectionSpec(
           focusNode: seasonsFocusNode,

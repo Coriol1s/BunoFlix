@@ -522,10 +522,12 @@ class _NextUpOverlayState extends State<NextUpOverlay>
                                     borderRadius: AppRadius.circular(12),
                                   ),
                                 ),
-                                child: const Icon(
-                                  Icons.close_rounded,
-                                  size: 20,
-                                ),
+                                child: (item != null && !widget.isMinimal)
+                                    ? const Text('Watch credits')
+                                    : const Icon(
+                                        Icons.close_rounded,
+                                        size: 20,
+                                      ),
                               ),
                             ),
                           ),
