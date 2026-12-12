@@ -212,7 +212,9 @@ class SubtitleSettingsScreen extends StatelessWidget {
                           },
                         ),
                       ),
-                      if (PlatformDetection.isAndroid) ...[
+                      // iPhone and iPad draw styled tracks with libass, which
+                      // keeps the script's colours and font until this is off.
+                      if (PlatformDetection.isAndroid || PlatformDetection.isIOS)
                         SwitchPreferenceTile(
                           preference:
                               UserPreferences.subtitlesUseEmbeddedStyles,
@@ -220,6 +222,7 @@ class SubtitleSettingsScreen extends StatelessWidget {
                           subtitle: l10n.subtitlesUseEmbeddedStylesSubtitle,
                           icon: Icons.format_paint,
                         ),
+                      if (PlatformDetection.isAndroid) ...[
                         SwitchPreferenceTile(
                           preference:
                               UserPreferences.subtitlesUseEmbeddedFontSizes,

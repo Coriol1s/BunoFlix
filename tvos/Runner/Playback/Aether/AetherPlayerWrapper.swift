@@ -2456,7 +2456,8 @@ final class AetherPlayerWrapper: NSObject, ObservableObject {
         textColor: Int?, backgroundColor: Int?, strokeColor: Int?,
         fontSize: Double?, fontWeight: Int?, verticalOffset: Double?,
         strokeScale: Double?, shadowColor: Int?, shadowOffset: Double?,
-        shadowBlur: Double?, fontPath: String?, boldFontPath: String?
+        shadowBlur: Double?, fontPath: String?, boldFontPath: String?,
+        fontFamily: String? = nil, useEmbeddedStyles: Bool = true
     ) {
         subtitleOverlay.applyStyle(
             textColor: textColor, backgroundColor: backgroundColor,
@@ -2470,6 +2471,17 @@ final class AetherPlayerWrapper: NSObject, ObservableObject {
         if let verticalOffset {
             baseSubtitlePosition = 100 - Int((verticalOffset * 60).rounded())
         }
+        // Styled tracks are drawn by libass, so the settings above never reach
+        // them unless they are handed over here too.
+        #if canImport(Libass)
+        assRenderer.setUserStyle(
+            fontSize: fontSize, textColor: textColor, strokeColor: strokeColor,
+            shadowColor: shadowColor, fontFamily: fontFamily, fontPath: fontPath,
+            boldFontPath: boldFontPath, overrideAuthored: !useEmbeddedStyles)
+        if assConfiguredForTrackID != nil {
+            renderAss(atSeconds: extrapolatedAssSeconds())
+        }
+        #endif
     }
 
     /// mpv-style sub-pos (40…100). The OSD raise path passes min(base, 70)

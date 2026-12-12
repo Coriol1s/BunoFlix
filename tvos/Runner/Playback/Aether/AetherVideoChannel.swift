@@ -174,7 +174,9 @@ final class AetherVideoChannel: NSObject, FlutterStreamHandler {
                 shadowOffset: (args["shadowOffset"] as? NSNumber)?.doubleValue,
                 shadowBlur: (args["shadowBlur"] as? NSNumber)?.doubleValue,
                 fontPath: args["fontPath"] as? String,
-                boldFontPath: args["boldFontPath"] as? String)
+                boldFontPath: args["boldFontPath"] as? String,
+                fontFamily: args["fontFamily"] as? String,
+                useEmbeddedStyles: (args["useEmbeddedStyles"] as? Bool) ?? true)
         case "setAllowUntrustedTls":
             EngineTLS.serverTrustEvaluator = EngineTrustPolicy.evaluator(from: args)
         case "setClientCertificates":

@@ -37,12 +37,14 @@ final class AssRenderer {
                     Int32(raw.count))
             }
         }
+        addUserFonts(to: library)
         ass_set_fonts(renderer, nil, SubtitleFontLocator.fallbackFamily, 1, nil, 1)
         guard let track = ass_new_track(library) else {
             close()
             return false
         }
         self.track = track
+        applyUserStyleToRenderer()
         if let header, !header.isEmpty {
             header.withUnsafeBytes { raw in
                 if let base = raw.bindMemory(to: CChar.self).baseAddress {
@@ -51,6 +53,114 @@ final class AssRenderer {
             }
         }
         return true
+    }
+
+    // MARK: - User style
+    //
+    // Styled (ASS/SSA) tracks are drawn by libass, which follows the script's
+    // own sizes, colours and fonts and never sees the app's subtitle settings.
+    // The size slider becomes a font scale on dialogue-like events (signs and
+    // other positioned text keep their authored size). Colour, outline and
+    // font only replace the script's when the user turns "use embedded styles"
+    // off, so the authored look stays the default.
+
+    private var fontScale: Double = 1.0
+    private var overrideAuthoredStyle = false
+    private var overrideTextColor: UInt32 = 0xFFFF_FF00
+    private var overrideOutlineColor: UInt32 = 0x0000_0000
+    private var overrideBackColor: UInt32 = 0x0000_0080
+    private var overrideFontName = ""
+    private var userFontPaths: [String] = []
+    private var userFonts: [(filename: String, data: Data)] = []
+
+    /// Flutter sends ARGB with 255 as opaque. libass wants RGBA where the last
+    /// byte is transparency, so 0 is opaque.
+    private static func assColour(_ argb: Int) -> UInt32 {
+        let value = UInt32(truncatingIfNeeded: argb)
+        let alpha = (value >> 24) & 0xFF
+        let red = (value >> 16) & 0xFF
+        let green = (value >> 8) & 0xFF
+        let blue = value & 0xFF
+        return (red << 24) | (green << 16) | (blue << 8) | (255 - alpha)
+    }
+
+    func setUserStyle(
+        fontSize: Double?, textColor: Int?, strokeColor: Int?, shadowColor: Int?,
+        fontFamily: String?, fontPath: String?, boldFontPath: String?,
+        overrideAuthored: Bool
+    ) {
+        // The slider's 20 is the app default, so it leaves authored sizes as
+        // they are and anything above or below scales them.
+        if let fontSize, fontSize > 0 {
+            fontScale = min(max(fontSize / 20.0, 0.5), 3.0)
+        }
+        overrideAuthoredStyle = overrideAuthored
+        if let textColor { overrideTextColor = Self.assColour(textColor) }
+        if let strokeColor { overrideOutlineColor = Self.assColour(strokeColor) }
+        if let shadowColor { overrideBackColor = Self.assColour(shadowColor) }
+        overrideFontName = fontFamily ?? ""
+
+        let paths = [fontPath, boldFontPath].compactMap { $0 }.filter { !$0.isEmpty }
+        if paths != userFontPaths {
+            userFontPaths = paths
+            userFonts = paths.compactMap { path in
+                guard
+                    let data = try? Data(
+                        contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe)
+                else { return nil }
+                return (filename: (path as NSString).lastPathComponent, data: data)
+            }
+            // Fonts only join the lookup when the selector is built again.
+            if let library, let renderer {
+                addUserFonts(to: library)
+                ass_set_fonts(renderer, nil, SubtitleFontLocator.fallbackFamily, 1, nil, 1)
+            }
+        }
+        applyUserStyleToRenderer()
+    }
+
+    private func addUserFonts(to library: OpaquePointer) {
+        for font in userFonts {
+            font.data.withUnsafeBytes { raw in
+                ass_add_font(
+                    library, font.filename, raw.bindMemory(to: CChar.self).baseAddress,
+                    Int32(raw.count))
+            }
+        }
+    }
+
+    private func applyUserStyleToRenderer() {
+        guard let renderer else { return }
+        // Raw values of ASS_OverrideBits in libass 0.17.
+        let selectiveFontScale: Int32 = 1 << 1
+        let style: Int32 = 1 << 0
+        let fontName: Int32 = 1 << 3
+        let colors: Int32 = 1 << 4
+
+        ass_set_font_scale(renderer, fontScale)
+        guard overrideAuthoredStyle else {
+            ass_set_selective_style_override_enabled(renderer, selectiveFontScale)
+            return
+        }
+        var bits = selectiveFontScale | style | colors
+        if !overrideFontName.isEmpty { bits |= fontName }
+        "UserOverride".withCString { name in
+            overrideFontName.withCString { family in
+                var userStyle = ASS_Style()
+                userStyle.Name = UnsafeMutablePointer(mutating: name)
+                userStyle.FontName = UnsafeMutablePointer(mutating: family)
+                userStyle.FontSize = 20
+                userStyle.PrimaryColour = overrideTextColor
+                userStyle.SecondaryColour = overrideTextColor
+                userStyle.OutlineColour = overrideOutlineColor
+                userStyle.BackColour = overrideBackColor
+                userStyle.ScaleX = 1
+                userStyle.ScaleY = 1
+                userStyle.Alignment = 2
+                ass_set_selective_style_override(renderer, &userStyle)
+            }
+        }
+        ass_set_selective_style_override_enabled(renderer, bits)
     }
 
     func setFrameSize(width: Int32, height: Int32) {
@@ -210,5 +320,10 @@ final class AssRenderer {
     func render(atTimeMs ms: Int64) -> AssRenderResult { .unchanged }
     func reset() {}
     func close() {}
+    func setUserStyle(
+        fontSize: Double?, textColor: Int?, strokeColor: Int?, shadowColor: Int?,
+        fontFamily: String?, fontPath: String?, boldFontPath: String?,
+        overrideAuthored: Bool
+    ) {}
 #endif
 }

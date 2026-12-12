@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart' show CupertinoSlider;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -171,7 +174,11 @@ class _SubtitleCustomizationScreenState
       context,
       Scaffold(
         appBar: buildSettingsAppBar(context, Text(l10n.subtitleCustomization)),
-        body: ListView(
+        body: Column(
+          children: [
+            const _SubtitlePreviewCard(),
+            Expanded(
+              child: ListView(
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).padding.bottom + 16,
           ),
@@ -377,6 +384,9 @@ class _SubtitleCustomizationScreenState
                       ],
                     )
                   : const SizedBox.shrink(),
+            ),
+          ],
+        ),
             ),
           ],
         ),
@@ -801,5 +811,114 @@ class _FontTileState extends State<_FontTile> {
       }
     }
     _binding.value = picked;
+  }
+}
+
+
+/// A fixed strip above the controls showing a sample line in the saved look,
+/// so a drag of the size slider, a new colour or a new font shows at once
+/// without leaving the screen. It is a rough scale model of a frame, not the
+/// player's own renderer.
+class _SubtitlePreviewCard extends StatefulWidget {
+  const _SubtitlePreviewCard();
+
+  @override
+  State<_SubtitlePreviewCard> createState() => _SubtitlePreviewCardState();
+}
+
+class _SubtitlePreviewCardState extends State<_SubtitlePreviewCard> {
+  String? _requestedFamily;
+  String? _loadedFlutterFamily;
+
+  Future<void> _loadFont(String? family) async {
+    if (family == null) {
+      if (mounted) setState(() => _loadedFlutterFamily = null);
+      return;
+    }
+    try {
+      final files = await SubtitleFonts.instance.files(family);
+      final path = files?.regular ?? '';
+      if (path.isEmpty) {
+        if (mounted) setState(() => _loadedFlutterFamily = null);
+        return;
+      }
+      final bytes = await File(path).readAsBytes();
+      final name = 'SubtitlePreview $family';
+      final loader = FontLoader(name)
+        ..addFont(Future.value(ByteData.sublistView(bytes)));
+      await loader.load();
+      if (mounted && _requestedFamily == family) {
+        setState(() => _loadedFlutterFamily = name);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadedFlutterFamily = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = GetIt.instance<UserPreferences>();
+    return ListenableBuilder(
+      listenable: prefs,
+      builder: (context, _) {
+        final style = SubtitleStyle.resolve(prefs, isHdr: false);
+        final family = style.fontFamily.isEmpty ? null : style.fontFamily;
+        if (family != _requestedFamily) {
+          _requestedFamily = family;
+          scheduleMicrotask(() => _loadFont(family));
+        }
+        final textStyle = TextStyle(
+          fontSize: style.fontSize * 1.1,
+          fontWeight: style.fontWeight >= 600
+              ? FontWeight.w700
+              : FontWeight.w500,
+          fontFamily: _loadedFlutterFamily,
+          height: 1.2,
+        );
+        const sample = 'This is how your subtitles will look';
+        final stroke = Color(style.strokeColor);
+        return Container(
+          height: 120,
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF3A4A66), Color(0xFF1B2233)],
+            ),
+          ),
+          child: Align(
+            alignment: Alignment(0, 0.85 - style.verticalOffset * 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              color: Color(style.backgroundColor),
+              child: Stack(
+                children: [
+                  if (stroke.a > 0)
+                    Text(
+                      sample,
+                      textAlign: TextAlign.center,
+                      style: textStyle.copyWith(
+                        foreground: Paint()
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = 2 * style.strokeScale
+                          ..strokeJoin = StrokeJoin.round
+                          ..color = stroke,
+                      ),
+                    ),
+                  Text(
+                    sample,
+                    textAlign: TextAlign.center,
+                    style: textStyle.copyWith(color: Color(style.textColor)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }

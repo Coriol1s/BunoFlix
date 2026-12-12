@@ -799,6 +799,8 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
       'shadowColor': shadowColor,
       'shadowOffset': shadowOffset,
       'shadowBlur': shadowBlur,
+      'fontFamily': fontFamily,
+      'useEmbeddedStyles': _prefs.get(UserPreferences.subtitlesUseEmbeddedStyles),
       ...await subtitleFontPaths(fontFamily),
     });
   }
