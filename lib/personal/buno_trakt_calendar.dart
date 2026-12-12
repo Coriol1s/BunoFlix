@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:get_it/get_it.dart';
 
 import '../data/models/calendar_entry.dart';
+import '../data/repositories/seerr_repository.dart';
 import 'buno_config.dart';
 
 /// Upcoming episodes and movie releases for what is on your Trakt watchlist
@@ -151,9 +153,59 @@ class BunoWatchlist {
         has('imdb', e.imdbId);
   }
 
-  /// Null when Trakt isn't signed in or doesn't answer, so the caller can tell
+  /// The Trakt watchlist and the Seerr one, which is the Watchlist button on a
+  /// title's page, together. Null when neither answers, so the caller can tell
   /// "no watchlist" from "an empty one".
   static Future<BunoWatchlist?> load() async {
+    final parts = await Future.wait<Set<String>?>([_loadTrakt(), _loadSeerr()]);
+    final trakt = parts[0];
+    final seerr = parts[1];
+    if (trakt == null && seerr == null) return null;
+    return BunoWatchlist({...?trakt, ...?seerr});
+  }
+
+  static Future<Set<String>?> _loadSeerr() async {
+    try {
+      if (!GetIt.instance.isRegistered<SeerrRepository>()) return null;
+      final repo = await GetIt.instance.getAsync<SeerrRepository>();
+      final keys = <String>{};
+      final shows = <int>[];
+      var page = 1;
+      var pages = 1;
+      while (page <= pages && page <= 10) {
+        final result = await repo.getWatchlist(page: page);
+        pages = result.totalPages;
+        for (final item in result.results) {
+          final type = item.mediaType;
+          if (type != 'tv' && type != 'movie') continue;
+          keys.add('${type == 'tv' ? 's' : 'm'}:tmdb:${item.id}');
+          if (type == 'tv') shows.add(item.id);
+        }
+        page++;
+      }
+      // Older Sonarr versions don't report a TMDb id, so also learn each
+      // watchlisted show's TVDB/IMDb id to match on.
+      for (var i = 0; i < shows.length && i < 60; i += 6) {
+        final batch = shows.skip(i).take(6);
+        await Future.wait(batch.map((id) async {
+          try {
+            final ext = (await repo.getTvDetails(id)).externalIds;
+            if (ext?.tvdbId != null) keys.add('s:tvdb:${ext!.tvdbId}');
+            final imdb = ext?.imdbId;
+            if (imdb != null && imdb.isNotEmpty) {
+              keys.add('s:imdb:${imdb.toLowerCase()}');
+            }
+          } catch (_) {}
+        }));
+      }
+      return keys;
+    } catch (e) {
+      debugPrint('[BunoWatchlist] Seerr watchlist failed: $e');
+      return null;
+    }
+  }
+
+  static Future<Set<String>?> _loadTrakt() async {
     final cfg = BunoConfig.i;
     await cfg.load();
     if (!cfg.traktSignedIn || cfg.traktClientId.trim().isEmpty) return null;
@@ -186,6 +238,6 @@ class BunoWatchlist {
         debugPrint('[BunoWatchlist] $kind failed: $e');
       }
     }
-    return answered ? BunoWatchlist(keys) : null;
+    return answered ? keys : null;
   }
 }
