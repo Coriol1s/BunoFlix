@@ -345,6 +345,17 @@ class CalendarRepository {
       fromTrakt.add(t);
     }
     entries.addAll(fromTrakt);
+    // And the same for the Seerr watchlist, again skipping what is listed.
+    final listed = {
+      for (final e in entries)
+        if (e.reminderKey != null) e.reminderKey!,
+    };
+    for (final t in await BunoSeerrCalendar.load(start, end)) {
+      final k = t.reminderKey;
+      if (k != null && listed.contains(k)) continue;
+      fromTrakt.add(t);
+      entries.add(t);
+    }
     entries.sort(compareCalendarEntries);
     if (r[0].$1 == null && r[1].$1 == null && fromTrakt.isEmpty) {
       return CalendarResult(entries, problem: _worst(r[0].$2, r[1].$2));

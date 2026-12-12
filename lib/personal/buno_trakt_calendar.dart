@@ -241,3 +241,133 @@ class BunoWatchlist {
     return answered ? keys : null;
   }
 }
+
+
+/// Upcoming episodes and releases for what is on the Seerr watchlist (the
+/// Watchlist button on a title's page), so a title you saved but have not
+/// added to Sonarr or Radarr still shows its next air date.
+class BunoSeerrCalendar {
+  BunoSeerrCalendar._();
+
+  static const _img = 'https://image.tmdb.org/t/p';
+
+  static Future<List<CalendarEntry>> load(DateTime start, DateTime end) async {
+    try {
+      if (!GetIt.instance.isRegistered<SeerrRepository>()) return const [];
+      final repo = await GetIt.instance.getAsync<SeerrRepository>();
+      final shows = <int>[];
+      final movies = <int>[];
+      var page = 1;
+      var pages = 1;
+      while (page <= pages && page <= 10) {
+        final result = await repo.getWatchlist(page: page);
+        pages = result.totalPages;
+        for (final item in result.results) {
+          if (item.mediaType == 'tv') shows.add(item.id);
+          if (item.mediaType == 'movie') movies.add(item.id);
+        }
+        page++;
+      }
+      final out = <CalendarEntry>[];
+      final jobs = <Future<void> Function()>[
+        for (final id in shows.take(60))
+          () async {
+            try {
+              out.addAll(_episodes(await repo.getTvDetailsRaw(id), start, end));
+            } catch (_) {}
+          },
+        for (final id in movies.take(60))
+          () async {
+            try {
+              final m = _movie(await repo.getMovieDetailsRaw(id), start, end);
+              if (m != null) out.add(m);
+            } catch (_) {}
+          },
+      ];
+      for (var i = 0; i < jobs.length; i += 6) {
+        await Future.wait(jobs.skip(i).take(6).map((j) => j()));
+      }
+      return out;
+    } catch (e) {
+      debugPrint('[BunoSeerrCalendar] failed: $e');
+      return const [];
+    }
+  }
+
+  static DateTime? _day(Object? v) {
+    final d = DateTime.tryParse('${v ?? ''}');
+    return d == null ? null : DateTime(d.year, d.month, d.day);
+  }
+
+  static String? _image(Object? path, String size) =>
+      path is String && path.isNotEmpty ? '$_img/$size$path' : null;
+
+  static List<CalendarEntry> _episodes(
+    Map<String, dynamic> json,
+    DateTime start,
+    DateTime end,
+  ) {
+    final ext = json['externalIds'] is Map ? json['externalIds'] as Map : null;
+    final tmdb = (json['id'] as num?)?.toInt();
+    final out = <CalendarEntry>[];
+    for (final field in const ['nextEpisodeToAir', 'lastEpisodeToAir']) {
+      final ep = json[field];
+      if (ep is! Map) continue;
+      final day = _day(ep['airDate']);
+      if (day == null || day.isBefore(start) || !day.isBefore(end)) continue;
+      final season = (ep['seasonNumber'] as num?)?.toInt();
+      final number = (ep['episodeNumber'] as num?)?.toInt();
+      final first = _day(json['firstAirDate']);
+      out.add(CalendarEntry(
+        key: 'seerr:tv:$tmdb:$season:$number',
+        kind: CalendarEntryKind.episode,
+        release: CalendarRelease.airing,
+        date: day,
+        hasTime: false,
+        title: '${json['name'] ?? json['title'] ?? ''}',
+        episodeTitle: ep['name'] as String?,
+        seasonNumber: season,
+        episodeNumber: number,
+        overview: (ep['overview'] as String?)?.isNotEmpty == true
+            ? ep['overview'] as String
+            : json['overview'] as String?,
+        posterUrl: _image(json['posterPath'], 'w500'),
+        backdropUrl: _image(json['backdropPath'], 'w1280'),
+        stillUrl: _image(ep['stillPath'], 'w780'),
+        year: first?.year,
+        tvdbId: (ext?['tvdbId'] as num?)?.toInt(),
+        tmdbId: tmdb,
+        imdbId: ext?['imdbId'] as String?,
+        monitored: false,
+      ));
+    }
+    return out;
+  }
+
+  static CalendarEntry? _movie(
+    Map<String, dynamic> json,
+    DateTime start,
+    DateTime end,
+  ) {
+    final day = _day(json['releaseDate']);
+    if (day == null || day.isBefore(start) || !day.isBefore(end)) return null;
+    final tmdb = (json['id'] as num?)?.toInt();
+    final ext = json['externalIds'] is Map ? json['externalIds'] as Map : null;
+    return CalendarEntry(
+      key: 'seerr:movie:$tmdb',
+      kind: CalendarEntryKind.movie,
+      release: CalendarRelease.cinema,
+      date: day,
+      hasTime: false,
+      title: '${json['title'] ?? json['name'] ?? ''}',
+      overview: json['overview'] as String?,
+      posterUrl: _image(json['posterPath'], 'w500'),
+      backdropUrl: _image(json['backdropPath'], 'w1280'),
+      runtimeMinutes: (json['runtime'] as num?)?.toInt(),
+      year: day.year,
+      tmdbId: tmdb,
+      imdbId: ext?['imdbId'] as String?,
+      monitored: false,
+    );
+  }
+}
