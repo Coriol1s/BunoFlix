@@ -44,5 +44,6 @@ jobs:
             lib/ui/screens/calendar/calendar_common.dart \
             lib/data/repositories/calendar_repository.dart \
             lib/data/models/calendar_entry.dart \
-            lib/personal/buno_trakt_calendar.dart 2>&1 | tee analyze.txt
+            lib/personal/buno_trakt_calendar.dart \
+            lib/data/repositories/seerr_repository.dart 2>&1 | tee analyze.txt
           if grep -E "^\s+error •" analyze.txt; then exit 1; fi

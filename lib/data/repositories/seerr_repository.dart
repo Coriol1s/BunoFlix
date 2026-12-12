@@ -687,6 +687,14 @@ class SeerrRepository {
     (c) async => SeerrTvDetails.fromJson(await c.getTvDetails(tmdbId)),
   );
 
+  /// The unparsed detail JSON, for fields the typed models leave out, such as
+  /// the next and last episode air dates.
+  Future<Map<String, dynamic>> getTvDetailsRaw(int tmdbId) =>
+      _withClient((c) => c.getTvDetails(tmdbId));
+
+  Future<Map<String, dynamic>> getMovieDetailsRaw(int tmdbId) =>
+      _withClient((c) => c.getMovieDetails(tmdbId));
+
   Future<SeerrTvDetails> getTvDetailsByTvdb(int tvdbId) => _withClient(
     (c) async => SeerrTvDetails.fromJson(await c.getTvDetailsByTvdb(tvdbId)),
   );
