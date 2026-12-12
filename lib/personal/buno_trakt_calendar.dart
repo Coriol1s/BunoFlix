@@ -133,3 +133,59 @@ class BunoTraktCalendar {
   static String _date(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
+
+/// What is on the user's Trakt watchlist, by the ids Sonarr, Radarr and the
+/// server's library use.
+class BunoWatchlist {
+  BunoWatchlist(this._keys);
+  final Set<String> _keys;
+
+  bool contains(CalendarEntry e) {
+    final series = e.isEpisode;
+    bool has(String provider, Object? id) =>
+        id != null &&
+        '$id'.isNotEmpty &&
+        _keys.contains('${series ? 's' : 'm'}:$provider:${'$id'.toLowerCase()}');
+    return has('tvdb', e.tvdbId) ||
+        has('tmdb', e.tmdbId) ||
+        has('imdb', e.imdbId);
+  }
+
+  /// Null when Trakt isn't signed in or doesn't answer, so the caller can tell
+  /// "no watchlist" from "an empty one".
+  static Future<BunoWatchlist?> load() async {
+    final cfg = BunoConfig.i;
+    await cfg.load();
+    if (!cfg.traktSignedIn || cfg.traktClientId.trim().isEmpty) return null;
+    try {
+      await cfg.traktEnsureFresh();
+    } catch (_) {}
+    final keys = <String>{};
+    var answered = false;
+    for (final kind in const ['shows', 'movies']) {
+      try {
+        final r = await BunoTraktCalendar._dio.get<dynamic>(
+          '/users/me/watchlist/$kind',
+          options: Options(headers: cfg.traktHeaders()),
+        );
+        if (r.statusCode != 200 || r.data is! List) continue;
+        answered = true;
+        final series = kind == 'shows';
+        for (final x in r.data as List) {
+          if (x is! Map) continue;
+          final node = x[series ? 'show' : 'movie'];
+          final ids = node is Map ? node['ids'] : null;
+          if (ids is! Map) continue;
+          for (final p in const ['tvdb', 'tmdb', 'imdb']) {
+            final v = ids[p];
+            if (v == null || '$v'.isEmpty) continue;
+            keys.add('${series ? 's' : 'm'}:$p:${'$v'.toLowerCase()}');
+          }
+        }
+      } catch (e) {
+        debugPrint('[BunoWatchlist] $kind failed: $e');
+      }
+    }
+    return answered ? BunoWatchlist(keys) : null;
+  }
+}

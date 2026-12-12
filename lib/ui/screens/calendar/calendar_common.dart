@@ -210,15 +210,12 @@ List<Widget> calendarTags(BuildContext context, CalendarEntry e, DateTime now) {
   final badge = calendarShowsBadges ? calendarBadgeLabel(l10n, e.badge) : null;
   return [
     if (badge != null) CalendarTag(badge, color: AppColorScheme.accent),
+    // One plain status. "Missing" and "Not monitored" described Sonarr's
+    // bookkeeping, not anything to act on from a calendar.
     if (e.inLibrary)
       CalendarTag(l10n.calendarStatusInLibrary, color: calendarReadyColor)
-    else if (e.statusAt(now) == CalendarStatus.missing)
-      CalendarTag(l10n.missing, color: calendarMissingColor),
-    if (!e.monitored)
-      CalendarTag(
-        l10n.calendarNotMonitored,
-        color: AppColorScheme.onSurface.withValues(alpha: 0.6),
-      ),
+    else if (e.onWatchlist)
+      CalendarTag('Watchlist', color: AppColorScheme.accent),
   ];
 }
 

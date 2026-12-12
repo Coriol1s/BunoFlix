@@ -41,6 +41,7 @@ class CalendarEntry {
     this.episodeId,
     this.libraryIds = const [],
     this.badge,
+    this.onWatchlist = false,
   });
 
   final String key;
@@ -77,6 +78,43 @@ class CalendarEntry {
   final String? episodeId;
   final List<String> libraryIds;
   final CalendarBadge? badge;
+
+  /// On the user's Trakt watchlist, which BunoFlix treats as its watchlist.
+  final bool onWatchlist;
+
+  /// The same entry with what was matched on the server or the watchlist.
+  CalendarEntry copyWith({
+    String? itemId,
+    List<String>? libraryIds,
+    bool? onWatchlist,
+  }) => CalendarEntry(
+    key: key,
+    kind: kind,
+    release: release,
+    date: date,
+    hasTime: hasTime,
+    title: title,
+    episodeTitle: episodeTitle,
+    seasonNumber: seasonNumber,
+    episodeNumber: episodeNumber,
+    overview: overview,
+    posterUrl: posterUrl,
+    backdropUrl: backdropUrl,
+    stillUrl: stillUrl,
+    network: network,
+    runtimeMinutes: runtimeMinutes,
+    year: year,
+    tvdbId: tvdbId,
+    tmdbId: tmdbId,
+    imdbId: imdbId,
+    hasFile: hasFile,
+    monitored: monitored,
+    itemId: itemId ?? this.itemId,
+    episodeId: episodeId,
+    libraryIds: libraryIds ?? this.libraryIds,
+    badge: badge,
+    onWatchlist: onWatchlist ?? this.onWatchlist,
+  );
 
   bool get isEpisode => kind == CalendarEntryKind.episode;
   bool get isMovie => kind == CalendarEntryKind.movie;

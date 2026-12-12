@@ -32,6 +32,40 @@ class CalendarResult {
   final CalendarProblem? problem;
 }
 
+/// A series or movie on the server, found by the ids Sonarr and Radarr use.
+class CalendarLibraryHit {
+  const CalendarLibraryHit(this.itemId, this.libraryIds);
+  final String itemId;
+  final List<String> libraryIds;
+}
+
+/// Every series and movie on the server by provider id, with the libraries
+/// each one is in. Sonarr and Radarr don't know which library a title is in,
+/// so without this a picked library hides everything.
+class CalendarLibraryIndex {
+  CalendarLibraryIndex(this._byKey);
+  final Map<String, CalendarLibraryHit> _byKey;
+
+  static String _key(bool series, String provider, Object id) =>
+      '${series ? 's' : 'm'}:$provider:${'$id'.toLowerCase()}';
+
+  static Iterable<String> keysFor(CalendarEntry e) sync* {
+    final series = e.isEpisode;
+    if (e.tvdbId != null) yield _key(series, 'tvdb', e.tvdbId!);
+    if (e.tmdbId != null) yield _key(series, 'tmdb', e.tmdbId!);
+    final imdb = e.imdbId;
+    if (imdb != null && imdb.isNotEmpty) yield _key(series, 'imdb', imdb);
+  }
+
+  CalendarLibraryHit? match(CalendarEntry e) {
+    for (final k in keysFor(e)) {
+      final hit = _byKey[k];
+      if (hit != null) return hit;
+    }
+    return null;
+  }
+}
+
 class CalendarFilter {
   const CalendarFilter({
     this.showEpisodes = true,
@@ -72,8 +106,11 @@ class CalendarFilter {
       };
       if (!type) return false;
     }
-    // A picked library hides titles the server couldn't place in any library.
-    if (libraryIds.isNotEmpty && !e.libraryIds.any(libraryIds.contains)) {
+    // Which library a title is in is decided by the controller, which matches
+    // titles to the server by provider id first.
+    if (libraryIds.isNotEmpty &&
+        e.libraryIds.isNotEmpty &&
+        !e.libraryIds.any(libraryIds.contains)) {
       return false;
     }
     return true;
@@ -130,6 +167,85 @@ class CalendarRepository {
   }
 
   void invalidate() => _cache.clear();
+
+  CalendarLibraryIndex? _libraryIndex;
+  DateTime? _libraryIndexAt;
+
+  /// Null when the server can't be asked, so the caller can leave the library
+  /// filter off in place of hiding everything.
+  Future<CalendarLibraryIndex?> libraryIndex({bool refresh = false}) async {
+    final at = _libraryIndexAt;
+    if (!refresh &&
+        _libraryIndex != null &&
+        at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 5)) {
+      return _libraryIndex;
+    }
+    try {
+      final views = await _client.userViewsApi.getUserViews();
+      final byKey = <String, CalendarLibraryHit>{};
+      final libsByItem = <String, Set<String>>{};
+      final keysByItem = <String, List<String>>{};
+      for (final view in views['Items'] as List? ?? const []) {
+        if (view is! Map) continue;
+        final viewId = '${view['Id'] ?? ''}';
+        final type = '${view['CollectionType'] ?? ''}'.toLowerCase();
+        if (viewId.isEmpty) continue;
+        if (type != 'tvshows' && type != 'movies' && type != 'mixed' &&
+            type.isNotEmpty) {
+          continue;
+        }
+        var start = 0;
+        while (true) {
+          final page = await _client.itemsApi.getItems(
+            parentId: viewId,
+            recursive: true,
+            includeItemTypes: const ['Series', 'Movie'],
+            fields: 'ProviderIds',
+            startIndex: start,
+            limit: 500,
+            enableTotalRecordCount: false,
+            enableImageTypes: 'None',
+          );
+          final items = page['Items'] as List? ?? const [];
+          for (final item in items) {
+            if (item is! Map) continue;
+            final id = '${item['Id'] ?? ''}';
+            if (id.isEmpty) continue;
+            final series = '${item['Type']}' == 'Series';
+            libsByItem.putIfAbsent(id, () => {}).add(viewId);
+            final ids = item['ProviderIds'];
+            if (ids is Map) {
+              final keys = keysByItem.putIfAbsent(id, () => []);
+              ids.forEach((k, v) {
+                final provider = '$k'.toLowerCase();
+                if (v == null || '$v'.isEmpty) return;
+                if (provider == 'tvdb' ||
+                    provider == 'tmdb' ||
+                    provider == 'imdb') {
+                  keys.add(CalendarLibraryIndex._key(series, provider, v));
+                }
+              });
+            }
+          }
+          if (items.length < 500) break;
+          start += 500;
+        }
+      }
+      keysByItem.forEach((id, keys) {
+        final hit = CalendarLibraryHit(id, libsByItem[id]!.toList());
+        for (final k in keys) {
+          byKey[k] = hit;
+        }
+      });
+      _libraryIndex = CalendarLibraryIndex(byKey);
+      _libraryIndexAt = DateTime.now();
+      return _libraryIndex;
+    } catch (e) {
+      debugPrint('[Calendar] library index failed: $e');
+      return _libraryIndex;
+    }
+  }
 
   Future<CalendarResult> _fetch(
     DateTime start,

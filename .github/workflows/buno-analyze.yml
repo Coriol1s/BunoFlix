@@ -39,5 +39,9 @@ jobs:
             lib/data/viewmodels/item_detail_view_model.dart \
             lib/playback/aether_backend.dart \
             lib/ui/screens/settings/subtitle_customization_screen.dart \
-            lib/ui/screens/settings/subtitle_settings_screen.dart 2>&1 | tee analyze.txt
+            lib/ui/screens/settings/subtitle_settings_screen.dart \
+            lib/ui/screens/calendar/calendar_controller.dart \
+            lib/ui/screens/calendar/calendar_common.dart \
+            lib/data/repositories/calendar_repository.dart \
+            lib/data/models/calendar_entry.dart 2>&1 | tee analyze.txt
           if grep -E "^\s+error •" analyze.txt; then exit 1; fi

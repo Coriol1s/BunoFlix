@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 import '../../../data/models/calendar_entry.dart';
 import '../../../data/repositories/calendar_repository.dart';
 import '../../../data/services/plugin_sync_service.dart';
+import '../../../personal/buno_trakt_calendar.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preference/user_preferences.dart';
 import '../../../util/platform_detection.dart';
@@ -40,6 +41,8 @@ class CalendarController extends ChangeNotifier {
   bool _disposed = false;
   String _filterSignature = '';
   CalendarScope? _scope;
+  CalendarLibraryIndex? _libraryIndex;
+  BunoWatchlist? _watchlist;
 
   /// Filters by this in place of the saved scope while it's set, so the
   /// settings preview can show a scope before it's saved.
@@ -152,7 +155,16 @@ class CalendarController extends ChangeNotifier {
       refresh: refresh,
     );
     if (_disposed) return;
-    _all = result.entries;
+    // Sonarr and Radarr don't say which library a title is in, so each entry
+    // is matched to the server by provider id, and to the Trakt watchlist.
+    final matches = await Future.wait<Object?>([
+      _repo.libraryIndex(refresh: refresh),
+      BunoWatchlist.load(),
+    ]);
+    if (_disposed) return;
+    _libraryIndex = matches[0] as CalendarLibraryIndex?;
+    _watchlist = matches[1] as BunoWatchlist?;
+    _all = [for (final e in result.entries) _enrich(e)];
     _problem = result.problem;
     await _loadProgress();
     if (remindersEnabled) {
@@ -204,23 +216,44 @@ class CalendarController extends ChangeNotifier {
       cinema: _prefs.get(UserPreferences.radarrCalendarShowCinema),
       digital: _prefs.get(UserPreferences.radarrCalendarShowDigital),
       physical: _prefs.get(UserPreferences.radarrCalendarShowPhysical),
-      libraryIds: {
-        for (final id
-            in _prefs.get(UserPreferences.calendarLibraryIds).split(','))
-          if (id.trim().isNotEmpty) id.trim(),
-      },
       myShowsOnly: scope == CalendarScope.myShows,
       followedSeriesIds: {
         for (final p in _progress.entries)
           if (p.value.followed) p.key,
       },
     );
+    final libraries = {
+      for (final id
+          in _prefs.get(UserPreferences.calendarLibraryIds).split(','))
+        if (id.trim().isNotEmpty) id.trim(),
+    };
     _entries = [
       for (final e in _all)
-        if (filter.allows(e)) e,
+        if (filter.allows(e) && _wanted(e, libraries)) e,
     ];
     _byDay = groupBy(_entries, (CalendarEntry e) => e.day);
     _filterSignature = _signature();
+  }
+
+  CalendarEntry _enrich(CalendarEntry e) {
+    final hit = _libraryIndex?.match(e);
+    final listed = _watchlist?.contains(e) ?? false;
+    if (hit == null && !listed) return e;
+    return e.copyWith(
+      itemId: hit?.itemId,
+      libraryIds: e.libraryIds.isEmpty ? hit?.libraryIds : null,
+      onWatchlist: listed,
+    );
+  }
+
+  /// Only titles that are in the picked libraries (every library when none is
+  /// picked) or on the watchlist. When the server couldn't be asked, the
+  /// library side is left open so the calendar isn't empty.
+  bool _wanted(CalendarEntry e, Set<String> libraries) {
+    if (e.onWatchlist) return true;
+    if (_libraryIndex == null && e.libraryIds.isEmpty) return true;
+    if (e.libraryIds.isEmpty) return false;
+    return libraries.isEmpty || e.libraryIds.any(libraries.contains);
   }
 
   String _signature() => [
