@@ -273,7 +273,12 @@ class BunoSeerrCalendar {
         for (final id in shows.take(60))
           () async {
             try {
-              out.addAll(_episodes(await repo.getTvDetailsRaw(id), start, end));
+              final json = await repo.getTvDetailsRaw(id);
+              final tmdbEps = _episodes(json, start, end);
+              final anime = json['originalLanguage'] == 'ja'
+                  ? await _anilist(json, start, end)
+                  : null;
+              out.addAll(anime ?? tmdbEps);
             } catch (_) {}
           },
         for (final id in movies.take(60))
@@ -301,6 +306,94 @@ class BunoSeerrCalendar {
 
   static String? _image(Object? path, String size) =>
       path is String && path.isNotEmpty ? '$_img/$size$path' : null;
+
+  static final _anilistDio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 10),
+    receiveTimeout: const Duration(seconds: 15),
+    validateStatus: (_) => true,
+  ));
+
+  static String _norm(String? t) =>
+      (t ?? '').toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
+
+  /// Airing times for a currently airing anime, from AniList, which carries
+  /// the exact broadcast time and whether Crunchyroll streams it. Null when
+  /// AniList has no confident match, so the TMDb dates are used instead.
+  static Future<List<CalendarEntry>?> _anilist(
+    Map<String, dynamic> json,
+    DateTime start,
+    DateTime end,
+  ) async {
+    try {
+      final name = '${json['name'] ?? json['title'] ?? ''}';
+      if (name.isEmpty) return null;
+      final r = await _anilistDio.post<dynamic>(
+        'https://graphql.anilist.co',
+        data: {
+          'query': r'query($s:String){Media(search:$s,type:ANIME,'
+              r'status_in:[RELEASING,NOT_YET_RELEASED],sort:SEARCH_MATCH){'
+              r'title{romaji english native} externalLinks{site type} '
+              r'airingSchedule(notYetAired:true,perPage:12){'
+              r'nodes{episode airingAt}}}}',
+          'variables': {'s': name},
+        },
+      );
+      final media = (r.data is Map ? r.data['data'] : null)?['Media'];
+      if (media is! Map) return null;
+      final titles = media['title'] is Map ? media['title'] as Map : const {};
+      final want = _norm(name);
+      final matched = [titles['english'], titles['romaji']]
+          .map((t) => _norm(t as String?))
+          .any((t) => t.isNotEmpty && (t == want || t.contains(want) || want.contains(t)));
+      if (!matched) return null;
+      final onCrunchyroll = [
+        for (final l in (media['externalLinks'] as List? ?? const []))
+          if (l is Map && l['site'] == 'Crunchyroll') l,
+      ].isNotEmpty;
+      final nodes = (media['airingSchedule']?['nodes'] as List?) ?? const [];
+      if (nodes.isEmpty) return null;
+      final base = _episodes(json, DateTime(2000), DateTime(2100));
+      final season = base.isNotEmpty
+          ? base.last.seasonNumber
+          : (json['numberOfSeasons'] as num?)?.toInt();
+      final ext = json['externalIds'] is Map ? json['externalIds'] as Map : null;
+      final tmdb = (json['id'] as num?)?.toInt();
+      final first = _day(json['firstAirDate']);
+      final out = <CalendarEntry>[];
+      for (final n in nodes) {
+        if (n is! Map) continue;
+        final at = (n['airingAt'] as num?)?.toInt();
+        final ep = (n['episode'] as num?)?.toInt();
+        if (at == null) continue;
+        final when = DateTime.fromMillisecondsSinceEpoch(at * 1000);
+        final day = DateTime(when.year, when.month, when.day);
+        if (day.isBefore(start) || !day.isBefore(end)) continue;
+        out.add(CalendarEntry(
+          key: 'seerr:tv:$tmdb:$season:$ep',
+          kind: CalendarEntryKind.episode,
+          release: CalendarRelease.airing,
+          date: when,
+          hasTime: true,
+          title: name,
+          seasonNumber: season,
+          episodeNumber: ep,
+          overview: json['overview'] as String?,
+          posterUrl: _image(json['posterPath'], 'w500'),
+          backdropUrl: _image(json['backdropPath'], 'w1280'),
+          network: onCrunchyroll ? 'Crunchyroll' : null,
+          year: first?.year,
+          tvdbId: (ext?['tvdbId'] as num?)?.toInt(),
+          tmdbId: tmdb,
+          imdbId: ext?['imdbId'] as String?,
+          monitored: false,
+        ));
+      }
+      return out.isEmpty ? null : out;
+    } catch (e) {
+      debugPrint('[BunoSeerrCalendar] AniList failed: $e');
+      return null;
+    }
+  }
 
   static List<CalendarEntry> _episodes(
     Map<String, dynamic> json,
