@@ -48,5 +48,6 @@ jobs:
             lib/data/repositories/seerr_repository.dart \
             lib/ui/widgets/playback/track_picker.dart \
             lib/ui/screens/home/home_row_look.dart \
+            lib/ui/widgets/seerr/seerr_request_dialog.dart \
             lib/util/seerr_genre_art.dart 2>&1 | tee analyze.txt
           if grep -E "^\s+error •" analyze.txt; then exit 1; fi

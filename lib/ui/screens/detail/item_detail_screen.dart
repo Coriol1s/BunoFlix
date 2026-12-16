@@ -13040,16 +13040,32 @@ class _DownloadButtonState extends State<_DownloadButton> {
                               ),
                               onTap: () async {
                                 if (loading || allItems.isEmpty) return;
-                                final picked = await showBunoEpisodePicker(
+                                final ids = await showBunoEpisodePicker(
                                   sheetContext,
-                                  allItems,
+                                  [
+                                    for (final i in allItems)
+                                      BunoEpisodeEntry(
+                                        id: i.id,
+                                        title: i.name,
+                                        season: i.parentIndexNumber,
+                                        number: i.indexNumber,
+                                        info: [
+                                          if ((i.runTimeTicks ?? 0) > 0)
+                                            '${(i.runTimeTicks! / 600000000).round()} min',
+                                          if (i.isPlayed) 'Watched',
+                                        ].join(' · '),
+                                      ),
+                                  ],
                                 );
-                                if (picked == null ||
-                                    picked.isEmpty ||
+                                if (ids == null ||
+                                    ids.isEmpty ||
                                     !sheetContext.mounted) {
                                   return;
                                 }
-                                Navigator.pop(sheetContext, picked);
+                                Navigator.pop(sheetContext, [
+                                  for (final i in allItems)
+                                    if (ids.contains(i.id)) i,
+                                ]);
                               },
                             ),
                         ],

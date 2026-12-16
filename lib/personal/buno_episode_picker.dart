@@ -1,17 +1,36 @@
 import 'package:flutter/material.dart';
 
-import '../data/models/aggregated_item.dart';
+/// One row of the episode picker, whatever it came from (Jellyfin or Sonarr).
+class BunoEpisodeEntry {
+  const BunoEpisodeEntry({
+    required this.id,
+    required this.title,
+    this.season,
+    this.number,
+    this.info,
+    this.disabled = false,
+  });
 
-/// Lets the viewer tick the exact episodes to download, grouped by season,
+  final String id;
+  final String title;
+  final int? season;
+  final int? number;
+  final String? info;
+
+  /// Shown but not tickable, such as an episode that is already downloaded.
+  final bool disabled;
+}
+
+/// Lets the viewer tick the exact episodes they want, grouped by season,
 /// instead of taking a whole season or everything unwatched.
 ///
-/// Returns the chosen episodes in their original order, or null when the sheet
-/// is dismissed.
-Future<List<AggregatedItem>?> showBunoEpisodePicker(
+/// Returns the chosen episode ids in their original order, or null when the
+/// sheet is dismissed.
+Future<List<String>?> showBunoEpisodePicker(
   BuildContext context,
-  List<AggregatedItem> episodes,
+  List<BunoEpisodeEntry> episodes,
 ) {
-  return showModalBottomSheet<List<AggregatedItem>>(
+  return showModalBottomSheet<List<String>>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFF1E1E1E),
@@ -25,7 +44,7 @@ Future<List<AggregatedItem>?> showBunoEpisodePicker(
 class _EpisodePickerSheet extends StatefulWidget {
   const _EpisodePickerSheet({required this.episodes});
 
-  final List<AggregatedItem> episodes;
+  final List<BunoEpisodeEntry> episodes;
 
   @override
   State<_EpisodePickerSheet> createState() => _EpisodePickerSheetState();
@@ -36,10 +55,10 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
 
   /// Season number to its episodes, seasons in ascending order. Specials
   /// (season 0) and untagged episodes land under their own headings.
-  late final Map<int?, List<AggregatedItem>> _bySeason = () {
-    final grouped = <int?, List<AggregatedItem>>{};
+  late final Map<int?, List<BunoEpisodeEntry>> _bySeason = () {
+    final grouped = <int?, List<BunoEpisodeEntry>>{};
     for (final e in widget.episodes) {
-      grouped.putIfAbsent(e.parentIndexNumber, () => []).add(e);
+      grouped.putIfAbsent(e.season, () => []).add(e);
     }
     final keys = grouped.keys.toList()
       ..sort((a, b) => (a ?? 1 << 20).compareTo(b ?? 1 << 20));
@@ -52,32 +71,22 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
           ? 'Specials'
           : 'Season $season';
 
-  void _setAll(Iterable<AggregatedItem> items, bool on) {
+  void _setAll(Iterable<BunoEpisodeEntry> items, bool on) {
     setState(() {
       for (final e in items) {
+        if (e.disabled) continue;
         on ? _picked.add(e.id) : _picked.remove(e.id);
       }
     });
   }
 
-  String _episodeTitle(AggregatedItem e) {
-    final n = e.indexNumber;
-    return n == null ? e.name : '$n. ${e.name}';
-  }
-
-  String? _episodeInfo(AggregatedItem e) {
-    final parts = <String>[];
-    final ticks = e.runTimeTicks;
-    if (ticks != null && ticks > 0) {
-      parts.add('${(ticks / 600000000).round()} min');
-    }
-    if (e.isPlayed) parts.add('Watched');
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
+  String _episodeTitle(BunoEpisodeEntry e) =>
+      e.number == null ? e.title : '${e.number}. ${e.title}';
 
   @override
   Widget build(BuildContext context) {
-    final total = widget.episodes.length;
+    final tickable = widget.episodes.where((e) => !e.disabled).toList();
+    final total = tickable.length;
     final count = _picked.length;
     return SafeArea(
       child: SizedBox(
@@ -99,7 +108,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => _setAll(widget.episodes, count != total),
+                    onPressed: () => _setAll(tickable, count != total),
                     child: Text(count == total ? 'Clear all' : 'Select all'),
                   ),
                 ],
@@ -125,10 +134,14 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                           TextButton(
                             onPressed: () => _setAll(
                               entry.value,
-                              !entry.value.every((e) => _picked.contains(e.id)),
+                              !entry.value
+                                  .where((e) => !e.disabled)
+                                  .every((e) => _picked.contains(e.id)),
                             ),
                             child: Text(
-                              entry.value.every((e) => _picked.contains(e.id))
+                              entry.value
+                                      .where((e) => !e.disabled)
+                                      .every((e) => _picked.contains(e.id))
                                   ? 'Clear season'
                                   : 'Select season',
                             ),
@@ -138,8 +151,9 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                     ),
                     for (final e in entry.value)
                       CheckboxListTile(
-                        value: _picked.contains(e.id),
-                        onChanged: (on) => _setAll([e], on ?? false),
+                        value: e.disabled || _picked.contains(e.id),
+                        onChanged:
+                            e.disabled ? null : (on) => _setAll([e], on ?? false),
                         controlAffinity: ListTileControlAffinity.leading,
                         dense: true,
                         title: Text(
@@ -148,10 +162,10 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.white),
                         ),
-                        subtitle: _episodeInfo(e) == null
+                        subtitle: (e.info ?? '').isEmpty
                             ? null
                             : Text(
-                                _episodeInfo(e)!,
+                                e.info!,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.5),
                                 ),
@@ -170,7 +184,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                       ? null
                       : () => Navigator.pop(context, [
                             for (final e in widget.episodes)
-                              if (_picked.contains(e.id)) e,
+                              if (_picked.contains(e.id)) e.id,
                           ]),
                   icon: const Icon(Icons.download_for_offline),
                   label: Text(

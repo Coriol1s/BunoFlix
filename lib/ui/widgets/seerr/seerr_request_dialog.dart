@@ -4,6 +4,9 @@ import 'package:moonfin_design/moonfin_design.dart';
 import '../../../data/services/seerr/seerr_api_models.dart';
 import '../../../data/viewmodels/seerr_media_detail_view_model.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../personal/buno_config.dart';
+import '../../../personal/buno_episode_picker.dart';
+import '../../../personal/buno_sonarr_episodes.dart';
 import '../../../util/focus/input_mode_tracker.dart';
 import '../bounded_network_image.dart';
 import '../focus/focusable_wrapper.dart';
@@ -92,6 +95,7 @@ class _SeerrRequestDialogState extends State<SeerrRequestDialog> {
   late bool _allSeasons = widget.season == null;
   late bool _is4k = widget.is4k;
   bool _submitting = false;
+  bool _loadingEpisodes = false;
   late final Set<int> _selectedSeasons = {?widget.season};
   late final SeerrAdvancedRequestController _advanced;
 
@@ -132,6 +136,9 @@ class _SeerrRequestDialogState extends State<SeerrRequestDialog> {
     }
     widget.vm.loadQuota();
     widget.vm.addListener(_onVmChanged);
+    BunoConfig.i.load().then((_) {
+      if (mounted) setState(() {});
+    });
     if (_matching) _loadMatches();
   }
 
@@ -254,6 +261,63 @@ class _SeerrRequestDialogState extends State<SeerrRequestDialog> {
     return needed > remaining;
   }
 
+  int? get _seriesTvdbId =>
+      _tvdbId ??
+      widget.vm.state.mediaInfo?.tvdbId ??
+      widget.vm.state.externalIds?.tvdbId;
+
+  /// Single episodes can't go through Seerr, which only requests seasons, so
+  /// this asks Sonarr for them directly.
+  Future<void> _chooseEpisodes() async {
+    final tvdbId = _seriesTvdbId;
+    if (tvdbId == null || _loadingEpisodes || _submitting) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void say(String text) =>
+        messenger?.showSnackBar(SnackBar(content: Text(text)));
+
+    setState(() => _loadingEpisodes = true);
+    try {
+      final (_, episodes) = await BunoSonarrEpisodes.load(
+        tvdbId: tvdbId,
+        profileId: _advanced.effectiveProfileId,
+        rootFolder: _advanced.effectiveRootFolderPath,
+        anime: widget.vm.state.isAnime,
+      );
+      if (!mounted) return;
+      setState(() => _loadingEpisodes = false);
+
+      final ids = await showBunoEpisodePicker(context, [
+        for (final e in episodes)
+          BunoEpisodeEntry(
+            id: '${e.id}',
+            title: e.title,
+            season: e.season,
+            number: e.number,
+            info: e.hasFile ? 'Already downloaded' : e.airDate,
+            disabled: e.hasFile,
+          ),
+      ]);
+      if (ids == null || ids.isEmpty || !mounted) return;
+
+      setState(() => _submitting = true);
+      await BunoSonarrEpisodes.request([for (final id in ids) int.parse(id)]);
+      say(
+        ids.length == 1
+            ? 'Requested 1 episode from Sonarr'
+            : 'Requested ${ids.length} episodes from Sonarr',
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      say('Could not request episodes: $e');
+      if (mounted) {
+        setState(() {
+          _loadingEpisodes = false;
+          _submitting = false;
+        });
+      }
+    }
+  }
+
   void _submit() {
     if (_submitting || _quotaBlocked) {
       return;
@@ -342,6 +406,18 @@ class _SeerrRequestDialogState extends State<SeerrRequestDialog> {
     if (quotaRow != null) {
       children.add(const SizedBox(height: 12));
       children.add(quotaRow);
+    }
+    if (widget.isTv && BunoSonarrEpisodes.available && _seriesTvdbId != null) {
+      children.add(const SizedBox(height: 16));
+      children.add(
+        SeerrDialogButton(
+          label: 'Choose episodes…',
+          icon: Icons.checklist,
+          busy: _loadingEpisodes,
+          busyLabel: 'Loading episodes',
+          onPressed: _submitting || _loadingEpisodes ? null : _chooseEpisodes,
+        ),
+      );
     }
     children.add(const SizedBox(height: 20));
     children.add(

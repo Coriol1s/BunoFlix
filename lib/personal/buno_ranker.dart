@@ -10,7 +10,6 @@ import 'package:server_core/server_core.dart';
 
 import '../data/services/custom_external_lists_service.dart';
 import '../preference/home_section_config.dart';
-import '../util/seerr_genre_art.dart';
 import 'buno_config.dart';
 import 'buno_taste.dart';
 
@@ -120,82 +119,10 @@ class BunoRanker {
     }),
   };
 
-  /// The genre whose duotone colours each mood tile borrows.
-  static const _moodTone = <String, int>{
-    'feelgood': 10751,
-    'laugh': 35,
-    'romance': 10749,
-    'family': 16,
-    'action': 28,
-    'adventure': 12,
-    'thrill': 53,
-    'crime': 80,
-    'horror': 10752,
-    'mind': 9648,
-    'scifi': 878,
-    'drama': 10764,
-    'true': 99,
-    'binge': 10759,
-    'short': 10762,
-    'classic': 10763,
-    'hindi': 10766,
-    'anime': 14,
-  };
-
-  static Map<String, String>? _moodArt;
-  static const _moodArtKey = 'buno.moodArt';
-  static const _moodArtMaxAge = Duration(days: 14);
-
-  /// One backdrop per mood, found on TMDb with the mood's own filters and kept
-  /// for two weeks so Home doesn't ask for 18 of them on every load.
-  static Future<Map<String, String>> _moodBackdrops() async {
-    if (_moodArt != null) return _moodArt!;
-    final art = <String, String>{};
-    SharedPreferences? sp;
-    try {
-      sp = await SharedPreferences.getInstance();
-      final raw = sp.getString(_moodArtKey);
-      if (raw != null) {
-        final j = jsonDecode(raw) as Map<String, dynamic>;
-        final at = DateTime.fromMillisecondsSinceEpoch((j['at'] as num?)?.toInt() ?? 0);
-        if (DateTime.now().difference(at) < _moodArtMaxAge) {
-          for (final e in (j['art'] as Map? ?? const {}).entries) {
-            art['${e.key}'] = '${e.value}';
-          }
-        }
-      }
-    } catch (_) {}
-    if (art.length >= moodList.length || !enabled) return _moodArt = art;
-
-    await Future.wait([
-      for (final e in moodList.entries)
-        if (!art.containsKey(e.key))
-          () async {
-            final kind = e.value.$2.containsKey('movie') ? 'movie' : 'tv';
-            try {
-              final found = await _disc(kind, {
-                'sort_by': 'popularity.desc',
-                'vote_count.gte': 200,
-                ...e.value.$2[kind]!,
-              });
-              final withArt = [
-                for (final x in found)
-                  if ((x.item.backdropUrl ?? '').isNotEmpty) x.item.backdropUrl!,
-              ];
-              if (withArt.isEmpty) return;
-              // Not the very first, which is the one every mood tends to share.
-              art[e.key] = withArt.length > 3 ? withArt[3] : withArt.last;
-            } catch (_) {}
-          }(),
-    ]);
-    try {
-      await sp?.setString(
-        _moodArtKey,
-        jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'art': art}),
-      );
-    } catch (_) {}
-    return _moodArt = art;
-  }
+  /// An illustration for each mood, kept in the repo's mood-art folder so the
+  /// pictures can be swapped without a new build.
+  static String moodArt(String mood) =>
+      'https://raw.githubusercontent.com/Coriol1s/BunoFlix/main/mood-art/$mood.jpg';
 
   static String selectedMood = 'feelgood';
   static bool _moodLoaded = false;
@@ -248,7 +175,7 @@ class BunoRanker {
   static List<HomeSectionConfig> defaultRows() => [
         if (_c.rowTrending) _row(trendingIndia, 'Trending in India'),
         if (_c.rowMood) ...[
-          _row(moodPicker, 'Pick a mood', id: 'mood-picker-v2-$selectedMood'),
+          _row(moodPicker, 'Pick a mood', id: 'mood-picker-v3-$selectedMood'),
           _row(moodPicks, 'In the mood: ${moodList[selectedMood]!.$1}',
               params: {'id': selectedMood}, id: 'mood-$selectedMood'),
         ],
@@ -1503,28 +1430,18 @@ class BunoRanker {
   /// The row of mood tiles. Tapping one picks it and refreshes Home.
   static Future<List<ImdbExternalListItem>> _moodTiles() async {
     await loadMood();
-    final art = await _moodBackdrops().timeout(
-      const Duration(seconds: 8),
-      onTimeout: () => <String, String>{},
-    );
     return [
       for (final e in moodList.entries)
-        () {
-          final path = art[e.key];
-          final image = path == null
-              ? null
-              : bunoDuotoneBackdropUrl(_moodTone[e.key] ?? 0, path);
-          return ImdbExternalListItem(
-            imdbId: 'buno-mood-${e.key}',
-            title: e.value.$1,
-            // A genre card, so Home draws it wide with its name over the art.
-            type: 'Genre',
-            posterUrl: image,
-            backdropUrl: image,
-            mood: e.key,
-            reason: e.key == selectedMood ? 'Showing now' : 'Tap to switch',
-          );
-        }(),
+        ImdbExternalListItem(
+          imdbId: 'buno-mood-${e.key}',
+          title: e.value.$1,
+          // A genre card, so Home draws it wide with its name over the art.
+          type: 'Genre',
+          posterUrl: moodArt(e.key),
+          backdropUrl: moodArt(e.key),
+          mood: e.key,
+          reason: e.key == selectedMood ? 'Showing now' : 'Tap to switch',
+        ),
     ];
   }
 

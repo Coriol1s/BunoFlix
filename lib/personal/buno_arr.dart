@@ -77,6 +77,19 @@ class BunoArr {
     await _send(service, 'POST', path, body: body);
   }
 
+  /// Any call on the arr's v3 API that needs its answer back, such as adding
+  /// a series or a PUT. [method] is GET, POST or PUT.
+  static Future<dynamic> request(
+    String service,
+    String method,
+    String path, {
+    Map<String, dynamic>? query,
+    Map<String, dynamic>? body,
+  }) async {
+    final r = await _send(service, method, path, query: query, body: body);
+    return r.data;
+  }
+
   static Future<Response> _send(
     String service,
     String method,
