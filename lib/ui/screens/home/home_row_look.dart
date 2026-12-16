@@ -162,7 +162,8 @@ bool isSeerrFilterRow(HomeRow row) =>
     row.id == 'seerr_movie_genres' ||
     row.id == 'seerr_series_genres' ||
     row.id == 'seerr_studios' ||
-    row.id == 'seerr_networks';
+    row.id == 'seerr_networks' ||
+    row.id.contains('bunoflix-mood-picker');
 
 /// Rows whose artwork is a wide logo rather than cover art.
 bool _isWideArtworkRow(HomeRow row) =>

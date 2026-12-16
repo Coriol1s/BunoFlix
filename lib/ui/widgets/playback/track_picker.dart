@@ -11,6 +11,7 @@ import '../../../auth/repositories/user_repository.dart';
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/services/log_service.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../personal/buno_subdl.dart';
 import '../../../playback/delay_limits.dart';
 import '../../../playback/subtitle_cue_loader.dart';
 import '../../../playback/subtitle_style.dart';
@@ -516,11 +517,15 @@ abstract final class TrackPicker {
       results = await withProgressSnackBar(
         messenger,
         l10n.searchingSubtitles,
-        () => searchRemoteSubtitlesIn(
-          client.itemsApi,
-          item.id,
+        () => BunoSubdl.merged(
+          item,
           languages,
-          mediaSourceId: manager.currentResolution?.mediaSourceId,
+          () => searchRemoteSubtitlesIn(
+            client.itemsApi,
+            item.id,
+            languages,
+            mediaSourceId: manager.currentResolution?.mediaSourceId,
+          ),
         ),
       );
     } catch (error) {
@@ -588,7 +593,11 @@ abstract final class TrackPicker {
         messenger,
         l10n.downloadingSubtitle,
         () async {
-          await client.itemsApi.downloadRemoteSubtitle(item.id, subtitleId);
+          if (BunoSubdl.isSubdl(results[result])) {
+            await BunoSubdl.attach(client, item, results[result]);
+          } else {
+            await client.itemsApi.downloadRemoteSubtitle(item.id, subtitleId);
+          }
           return awaitNewSubtitleStream(
             client: client,
             item: item,

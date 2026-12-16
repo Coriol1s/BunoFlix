@@ -19,6 +19,7 @@ class BunoConfig {
 
   // Secrets
   String tmdbKey = '';
+  String subdlKey = '';
   String traktClientId = '';
   String traktClientSecret = '';
   String traktAccess = '';
@@ -168,6 +169,7 @@ class BunoConfig {
         'shuffle': shuffle,
         if (syncSecrets) ...{
           'tmdbKey': tmdbKey,
+          'subdlKey': subdlKey,
           'traktClientId': traktClientId,
           'traktClientSecret': traktClientSecret,
           'traktAccess': traktAccess,
@@ -238,6 +240,7 @@ class BunoConfig {
     shuffle = _jb(j, 'shuffle', shuffle);
     if (syncSecrets) {
       tmdbKey = _js(j, 'tmdbKey', tmdbKey);
+      subdlKey = _js(j, 'subdlKey', subdlKey);
       traktClientId = _js(j, 'traktClientId', traktClientId);
       traktClientSecret = _js(j, 'traktClientSecret', traktClientSecret);
       traktAccess = _js(j, 'traktAccess', traktAccess);
@@ -328,6 +331,7 @@ class BunoConfig {
     }
 
     tmdbKey = await s('tmdbKey');
+    subdlKey = await s('subdlKey');
     traktClientId = await s('traktClientId');
     traktClientSecret = await s('traktClientSecret');
     autoUser = await s('autoUser');
@@ -422,6 +426,7 @@ class BunoConfig {
       }
     }
     await w('tmdbKey', tmdbKey.trim());
+    await w('subdlKey', subdlKey.trim());
     await w('traktClientId', traktClientId.trim());
     await w('traktClientSecret', traktClientSecret.trim());
     await w('autoUser', autoUser.trim());

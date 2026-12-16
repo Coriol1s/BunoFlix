@@ -58,3 +58,10 @@ String? seerrGenreBackdropUrl(int genreId, List<String> backdrops) {
   final path = backdrops.length > 4 ? backdrops[4] : backdrops.last;
   return 'https://image.tmdb.org/t/p/w1280_filter(duotone,$dark,$light)$path';
 }
+
+/// A TMDB backdrop [path] in the duotone of [genreId], for cards that borrow a
+/// genre's colour without being a genre (BunoFlix's mood tiles).
+String bunoDuotoneBackdropUrl(int genreId, String path) {
+  final (dark, light) = _genreTones[genreId] ?? _black;
+  return 'https://image.tmdb.org/t/p/w1280_filter(duotone,$dark,$light)$path';
+}

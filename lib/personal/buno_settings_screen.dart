@@ -23,6 +23,7 @@ class BunoSettingsScreen extends StatefulWidget {
 class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
   final _c = BunoConfig.i;
   final _tmdb = TextEditingController();
+  final _subdl = TextEditingController();
   final _traktId = TextEditingController();
   final _traktSecret = TextEditingController();
   final _simklId = TextEditingController();
@@ -65,6 +66,7 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
   Future<void> _init() async {
     await _c.load();
     _tmdb.text = _c.tmdbKey;
+    _subdl.text = _c.subdlKey;
     _traktId.text = _c.traktClientId;
     _traktSecret.text = _c.traktClientSecret;
     _simklId.text = _c.simklClientId;
@@ -96,6 +98,7 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
   void dispose() {
     _cancelSignIn = true;
     _tmdb.dispose();
+    _subdl.dispose();
     _traktId.dispose();
     _traktSecret.dispose();
     _simklId.dispose();
@@ -126,6 +129,7 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
 
   Future<void> _save({bool toast = false}) async {
     _c.tmdbKey = _tmdb.text.trim();
+    _c.subdlKey = _subdl.text.trim();
     _c.traktClientId = _traktId.text.trim();
     _c.traktClientSecret = _traktSecret.text.trim();
     _c.simklClientId = _simklId.text.trim();
@@ -444,6 +448,11 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                 _field('TMDb API key (v3)', _tmdb,
                     secret: true,
                     help: 'themoviedb.org → Settings → API'),
+                _h('SubDL subtitles'),
+                _field('SubDL API key', _subdl,
+                    secret: true,
+                    help:
+                        'subdl.com → Panel → API. Adds SubDL to Download subtitles.'),
                 _h('Server addresses'),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),

@@ -115,6 +115,8 @@ import '../../widgets/seerr/seerr_status_dot.dart';
 import '../../widgets/seerr/seerr_status_pill.dart';
 import '../../widgets/status_pill.dart';
 import '../../widgets/change_artwork_dialog.dart';
+import '../../../personal/buno_episode_picker.dart';
+import '../../../personal/buno_subdl.dart';
 import '../../../personal/buno_widgets.dart';
 import '../../widgets/navigation_layout.dart';
 import '../../widgets/bottom_nav/bottom_navbar.dart';
@@ -11488,14 +11490,18 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
       results = await withProgressSnackBar(
         messenger,
         AppLocalizations.of(context).searchingSubtitles,
-        () => searchRemoteSubtitlesIn(
-          client.itemsApi,
-          item.id,
+        () => BunoSubdl.merged(
+          item,
           languages,
-          mediaSourceId: selectedMediaSourceForItem(
-            item,
-            widget.selectedMediaSourceId,
-          )?['Id']?.toString(),
+          () => searchRemoteSubtitlesIn(
+            client.itemsApi,
+            item.id,
+            languages,
+            mediaSourceId: selectedMediaSourceForItem(
+              item,
+              widget.selectedMediaSourceId,
+            )?['Id']?.toString(),
+          ),
         ),
       );
     } catch (error) {
@@ -11578,7 +11584,11 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         messenger,
         AppLocalizations.of(context).downloadingSubtitle,
         () async {
-          await client.itemsApi.downloadRemoteSubtitle(item.id, subtitleId);
+          if (BunoSubdl.isSubdl(results[result])) {
+            await BunoSubdl.attach(client, item, results[result]);
+          } else {
+            await client.itemsApi.downloadRemoteSubtitle(item.id, subtitleId);
+          }
           return _awaitDownloadedSubtitle(item, client, existingIndexes);
         },
       );
@@ -13001,6 +13011,47 @@ class _DownloadButtonState extends State<_DownloadButton> {
                             items: allItems.where((i) => !i.isPlayed).toList(),
                             loading: loading,
                           ),
+                          if (!isCollection)
+                            DpadListTile(
+                              leading: AdaptiveIcon(
+                                Icons.checklist,
+                                color: PlatformDetection.isTV
+                                    ? null
+                                    : Colors.white70,
+                              ),
+                              title: Text(
+                                'Choose episodes',
+                                style: PlatformDetection.isTV
+                                    ? null
+                                    : TextStyle(
+                                        color: loading || allItems.isEmpty
+                                            ? Colors.white38
+                                            : Colors.white,
+                                      ),
+                              ),
+                              subtitle: Text(
+                                'Pick the exact ones you want',
+                                style: PlatformDetection.isTV
+                                    ? null
+                                    : TextStyle(
+                                        color:
+                                            Colors.white.withValues(alpha: 0.5),
+                                      ),
+                              ),
+                              onTap: () async {
+                                if (loading || allItems.isEmpty) return;
+                                final picked = await showBunoEpisodePicker(
+                                  sheetContext,
+                                  allItems,
+                                );
+                                if (picked == null ||
+                                    picked.isEmpty ||
+                                    !sheetContext.mounted) {
+                                  return;
+                                }
+                                Navigator.pop(sheetContext, picked);
+                              },
+                            ),
                         ],
                       );
                     },
