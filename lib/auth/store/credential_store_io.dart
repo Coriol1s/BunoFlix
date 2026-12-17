@@ -1,4 +1,4 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../personal/buno_vault.dart';
 
 import 'credential_store_base.dart';
 
@@ -8,14 +8,6 @@ import 'credential_store_base.dart';
 /// the session needs is already in hand. Losing the stored copy costs a sign
 /// in on the next launch and nothing more.
 class CredentialStoreImpl implements CredentialStore {
-  // macOS defaults to the data protection keychain, which only accepts an app
-  // signed with a keychain access group. Without one every write is refused,
-  // so the token lives only as long as the session that signed in and the next
-  // launch comes up with nothing to reach the server with. The file based
-  // keychain carries no such requirement.
-  final FlutterSecureStorage _storage = const FlutterSecureStorage(
-    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-  );
   bool _unavailable = false;
 
   @override
@@ -33,9 +25,9 @@ class CredentialStoreImpl implements CredentialStore {
   @override
   Future<void> saveToken(String serverId, String token) async {
     try {
-      await _storage.write(
-        key: '${CredentialStore.tokenKeyPrefix}$serverId',
-        value: token,
+      await BunoVault.instance.write(
+        '${CredentialStore.tokenKeyPrefix}$serverId',
+        token,
       );
     } on Exception catch (_) {
       _markUnavailable();
@@ -45,8 +37,8 @@ class CredentialStoreImpl implements CredentialStore {
   @override
   Future<String?> getToken(String serverId) async {
     try {
-      return await _storage.read(
-        key: '${CredentialStore.tokenKeyPrefix}$serverId',
+      return await BunoVault.instance.read(
+        '${CredentialStore.tokenKeyPrefix}$serverId',
       );
     } on Exception catch (_) {
       _markUnavailable();
@@ -57,8 +49,8 @@ class CredentialStoreImpl implements CredentialStore {
   @override
   Future<void> deleteToken(String serverId) async {
     try {
-      await _storage.delete(
-        key: '${CredentialStore.tokenKeyPrefix}$serverId',
+      await BunoVault.instance.delete(
+        '${CredentialStore.tokenKeyPrefix}$serverId',
       );
     } on Exception catch (_) {
       _markUnavailable();
@@ -68,7 +60,7 @@ class CredentialStoreImpl implements CredentialStore {
   @override
   Future<void> clear() async {
     try {
-      await _storage.deleteAll();
+      await BunoVault.instance.clear();
     } on Exception catch (_) {
       _markUnavailable();
     }
