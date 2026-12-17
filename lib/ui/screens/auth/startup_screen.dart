@@ -17,6 +17,7 @@ import '../../../util/pin_code_util.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preview/preview_mode.dart';
 import '../../../preview/preview_session.dart';
+import '../../navigation/app_router.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/adaptive/adaptive_dialog.dart';
 import '../../widgets/overlay_sheet.dart';
@@ -147,7 +148,16 @@ class _StartupScreenState extends State<StartupScreen>
       restored = await BunoAutoLogin.run();
     }
 
-    if (!mounted) return;
+    // A rejected token sends the app to the sign-in screen from inside the
+    // restore, which takes this screen away. If the saved login then signed in
+    // anyway, carry on to Home from there instead of leaving the password
+    // prompt up.
+    if (!mounted) {
+      if (restored && session.activeUserId != null) {
+        appRouter.go(Destinations.home);
+      }
+      return;
+    }
 
     // Read the flag either way so a one-off failure doesn't carry over to the
     // next launch, but only warn when it cost the user something. A session

@@ -33,10 +33,13 @@ DioException _unauthorized() => DioException(
 
 class _RejectingUsersApi extends Fake implements UsersApi {
   int calls = 0;
+  String? Function()? tokenOnClient;
+  String? sentToken;
 
   @override
   Future<ServerUser> getCurrentUser() async {
     calls++;
+    sentToken = tokenOnClient?.call();
     throw _unauthorized();
   }
 }
@@ -66,6 +69,10 @@ class _PingSystemApi extends Fake implements SystemApi {
 }
 
 class _TestClient extends Fake implements MediaServerClient {
+  _TestClient() {
+    usersApiFake.tokenOnClient = () => accessToken;
+  }
+
   final usersApiFake = _RejectingUsersApi();
   final authApiFake = _RecordingAuthApi();
   final systemApiFake = _PingSystemApi(true);
@@ -245,6 +252,12 @@ void main() {
       expect(ok, isFalse);
       expect(clientFactory.client.systemApiFake.pings, 1);
       expect(clientFactory.client.usersApiFake.calls, 1);
+      expect(
+        clientFactory.client.usersApiFake.sentToken,
+        'dead-token',
+        reason: 'the token check must carry the stored token, or every '
+            'restore is rejected and the user signed out on each launch',
+      );
       expect(
         clientFactory.client.authApiFake.logoutCalls,
         0,

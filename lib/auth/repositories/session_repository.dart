@@ -335,6 +335,11 @@ class SessionRepository {
     // A client kept from an earlier session still has the old address.
     if (address != server.address) client.baseUrl = address;
 
+    // The stored token has to go on the client before anything is asked of the
+    // server. Without it the token check below goes out unauthenticated, the
+    // server answers 401, and a perfectly good login is thrown away on every
+    // launch.
+    client.accessToken = accessToken;
     client.userId = userId;
 
     // A stored token can be long dead, and everything past this point fires
