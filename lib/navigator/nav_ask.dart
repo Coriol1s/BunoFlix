@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -733,8 +732,8 @@ class _AskOverlayState extends State<_AskOverlay> {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(context).maybePop(),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: NavRouteBlur(
+                sigma: 14,
                 child: const SizedBox.expand(),
               ),
             ),
@@ -1098,8 +1097,8 @@ class _Glass extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+      child: NavRouteBlur(
+        sigma: 30,
         child: Container(
           decoration: BoxDecoration(
             color: const Color(0x9E303032),

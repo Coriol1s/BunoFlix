@@ -1,4 +1,5 @@
 import '../../navigator/nav_prefs.dart';
+import '../../navigator/nav_party.dart';
 import '../../navigator/nav_zoom.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -283,6 +284,12 @@ final appRouter = GoRouter(
         final bootstrap = state.uri.queryParameters['bootstrap'] == '1';
         return StartupScreen(bootstrapActiveSession: bootstrap);
       },
+    ),
+    GoRoute(
+      path: Destinations.watchParty,
+      builder: (context, state) => NavPartyJoinScreen(
+        groupId: state.uri.queryParameters['code'] ?? '',
+      ),
     ),
     GoRoute(
       path: Destinations.serverSelect,

@@ -48,21 +48,25 @@ class NavPrefs {
     defaultValue: true,
   );
 
-  static const _seekTenDone = Preference<bool>(
-    key: 'buno_seek_ten_done',
-    defaultValue: false,
-  );
-
   /// Once: skips become 10 seconds both ways, as asked. Settings › Video
   /// playback still changes them.
+  /// Seek settings are kept per account, and the first try at this ran
+  /// before anyone was signed in, so it's done once per account: when the
+  /// app starts and again when the player opens.
   static void applyOnce() {
     if (!GetIt.instance.isRegistered<UserPreferences>()) return;
     final p = _prefs;
-    if (p.get(_seekTenDone)) return;
+    final scope = p.activeProfileScopeSuffix();
+    if (scope == null) return;
+    final done = Preference(key: 'buno_seek_ten_done_$scope', defaultValue: false);
+    if (p.get(done)) return;
     if (p.get(UserPreferences.skipForwardLength) == 30000) {
       p.set(UserPreferences.skipForwardLength, 10000);
     }
-    p.set(_seekTenDone, true);
+    if (p.get(UserPreferences.skipBackLength) == 30000) {
+      p.set(UserPreferences.skipBackLength, 10000);
+    }
+    p.set(done, true);
   }
 
   static UserPreferences get _prefs => GetIt.instance<UserPreferences>();

@@ -301,10 +301,14 @@ class BunoSubdl {
     AggregatedItem item, {
     String release = '',
     bool preferHearingImpaired = false,
+    bool requireHearingImpaired = false,
   }) async {
     await BunoConfig.i.load();
     if (BunoConfig.i.subdlKey.trim().isEmpty) return null;
-    final results = await search(item, const ['en']);
+    var results = await search(item, const ['en']);
+    if (requireHearingImpaired) {
+      results = results.where((r) => r['HearingImpaired'] == true).toList();
+    }
     if (results.isEmpty) return null;
     final want = release
         .toLowerCase()

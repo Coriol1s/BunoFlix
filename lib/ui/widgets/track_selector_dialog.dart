@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import '../../navigator/nav_prefs.dart';
+import '../../navigator/nav_ui.dart';
 import 'dart:math' as math;
 
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
@@ -159,8 +160,8 @@ Widget playerDialogPanel({
     // The TV app's frosted pop-up.
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+      child: NavRouteBlur(
+        sigma: 30,
         child: Container(
           constraints: constraints,
           padding: padding,

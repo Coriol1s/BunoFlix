@@ -125,67 +125,288 @@ class NavSceneFinder {
     }
 
     // A described moment, or a line that wasn't found word for word.
-    final plot = await _plot(full);
-    final plan = await _plan(channel, full, plot, question);
-    final plotLine = plan.sentence >= 0 && plan.sentence < plot.length ? plot[plan.sentence] : '';
-    final keywords = <String>{
-      for (final k in plan.keywords) ..._words(k),
-      ..._words(description.isNotEmpty ? description : quote).where((w) => !_stop.contains(w)),
-      if (plotLine.isNotEmpty) ..._names(plotLine),
-    }..removeWhere((w) => w.length < 3 || _stop.contains(w));
-    final lines = [if (quote.isNotEmpty) quote, ...plan.lines];
+    progress.value = 'Reading the plot…';
+    try {
+      final plot = await _plot(full);
+      final plan = await _plan(channel, full, plot, question);
+      final s = plan.sentence;
+      final plotLine = s >= 0 && s < plot.length ? plot[s] : '';
+      final keywords = <String>{
+        for (final k in plan.keywords) ..._stems(k),
+        ..._stems(description.isNotEmpty ? description : quote),
+        if (plotLine.isNotEmpty) ..._stems(plotLine),
+      }..removeWhere((w) => w.length < 3 || _stop.contains(w));
+      final lines = [if (quote.isNotEmpty) quote, ...plan.lines];
 
-    double? at;
-    if (plan.sentence >= 0 && plot.isNotEmpty) {
-      at = (plan.sentence + 0.5) / plot.length;
-    } else if (plan.percent != null) {
-      at = plan.percent!.clamp(0, 100) / 100;
-    }
-
-    if (cues.isEmpty) {
-      if (at == null || runtime == null) {
+      if (cues.isEmpty) {
+        final frac = s >= 0 && plot.isNotEmpty
+            ? (s + 0.5) / plot.length
+            : plan.percent == null
+                ? null
+                : plan.percent!.clamp(0, 100) / 100;
+        if (frac == null || runtime == null) {
+          return NavSceneResult(
+            full,
+            const [],
+            problem:
+                "There are no subtitles for this one anywhere I can reach, and I couldn't place that moment from the plot.",
+          );
+        }
+        final spot = _snapToChapter(full, runtime * frac);
         return NavSceneResult(
           full,
-          const [],
-          problem:
-              "There are no subtitles for this one anywhere I can reach, and I couldn't place that moment from the plot.",
+          [NavSceneMatch(spot, plotLine.isNotEmpty ? plotLine : description, 0.3, approximate: true)],
+          note: "There are no subtitles for this one anywhere I can reach, so this is where the plot puts it. It may be a minute or two off.",
         );
       }
-      final spot = _snapToChapter(full, runtime * at);
-      return NavSceneResult(
-        full,
-        [NavSceneMatch(spot, plotLine.isNotEmpty ? plotLine : description, 0.3, approximate: true)],
-        note: "There are no subtitles for this one anywhere I can reach, so this is where the plot puts it. It may be a minute or two off.",
-      );
-    }
 
-    if (keywords.isEmpty && lines.isEmpty && at == null) {
-      return NavSceneResult(full, const [],
-          problem: 'Tell me a little more about the scene, or a line from it.');
-    }
+      // Sound captions ("[thunder rumbling]") say what's happening when
+      // nobody's talking; borrow them from a hearing-impaired subtitle.
+      progress.value = 'Listening for sound cues…';
+      final all = await _withSounds(full, cues);
+      final totalSec = runtime == null ? all.last.end : runtime.inMilliseconds / 1000;
 
-    final matches = _matchDescription(full, cues, runtime, keywords, lines, at);
-    final sure = matches.isNotEmpty &&
-        matches.first.score >= 1.5 &&
-        (matches.length < 2 || matches[0].score - matches[1].score >= 0.3);
-    if (sure) {
-      await _choose(matches, channel, question, plotLine, always: true);
-      return NavSceneResult(full, matches, note: transcript.note);
-    }
+      // Where every plot sentence happens in this film, found by lining the
+      // plot up with the dialogue in order. The model only has to say which
+      // sentence is meant, which it's good at.
+      (double, double)? span;
+      if (plot.length >= 3 && s >= 0 && s < plot.length) {
+        progress.value = 'Lining the plot up with the film…';
+        final timeline = alignPlot(plot, all, totalSec);
+        final t0 = timeline[s];
+        final t1 = s + 1 < timeline.length ? timeline[s + 1] : t0 + 300;
+        final end = math.min(math.max(t0 + 240, t1 + 120), t0 + 720);
+        span = (math.max(0, t0 - 150), math.min(totalSec, end));
+      } else if (plan.percent != null) {
+        final c = plan.percent!.clamp(0, 100) / 100 * totalSec;
+        span = (math.max(0, c - 600), math.min(totalSec, c + 600));
+      }
 
-    // Not sure: have the model read the whole script, ten minutes at a time.
-    final total = runtime?.inMilliseconds.toDouble() ?? cues.last.end * 1000;
-    final read = await _readScript(cues, channel, question, plotLine, at, total);
-    if (read.isEmpty && matches.isEmpty) {
-      return NavSceneResult(full, const [], problem: "I couldn't find that scene.", note: transcript.note);
+      if (span == null) {
+        // Nothing to place it by: read the whole script instead.
+        final read = await _readScript(all, channel, question, plotLine, null, totalSec * 1000);
+        if (read.isEmpty) {
+          return NavSceneResult(full, const [], problem: "I couldn't find that scene.", note: transcript.note);
+        }
+        return NavSceneResult(full, read, note: transcript.note);
+      }
+
+      progress.value = 'Finding the moment…';
+      final found = await _searchSpan(all, span, keywords, lines, channel, question, plotLine);
+      if (found.isEmpty) {
+        return NavSceneResult(full, const [], problem: "I couldn't find that scene.", note: transcript.note);
+      }
+      return NavSceneResult(full, found, note: transcript.note);
+    } finally {
+      progress.value = null;
     }
-    final merged = [
-      ...read,
-      for (final m in matches)
-        if (read.every((r) => (r.at - m.at).inSeconds.abs() > 45)) m,
-    ].take(6).toList();
-    if (read.isEmpty) await _choose(merged, channel, question, plotLine, always: true);
-    return NavSceneResult(full, merged, note: transcript.note);
+  }
+
+  // ── Placing the moment ──────────────────────────────────────────────────
+
+  static const _common = {
+    'then', 'after', 'before', 'while', 'with', 'they', 'them', 'there',
+    'their', 'that', 'this', 'when', 'where', 'which', 'what', 'into', 'from',
+    'about', 'have', 'has', 'had', 'been', 'being', 'were', 'will', 'would',
+    'also', 'later', 'during', 'other', 'another', 'himself', 'herself',
+    'tells', 'told', 'finds', 'found', 'takes', 'goes', 'went', 'meanwhile',
+    'however', 'because', 'only', 'back', 'still', 'eventually', 'soon',
+  };
+
+  /// Content words, roughly stemmed, so "storms" meets "storm".
+  static Set<String> _stems(String text) {
+    final out = <String>{};
+    for (var w in _words(text)) {
+      if (w.length < 4 || _stop.contains(w) || _common.contains(w)) continue;
+      if (w.endsWith('ing') && w.length > 6) w = w.substring(0, w.length - 3);
+      if (w.endsWith('ed') && w.length > 5) w = w.substring(0, w.length - 2);
+      if (w.endsWith('s') && w.length > 4) w = w.substring(0, w.length - 1);
+      out.add(w);
+    }
+    return out;
+  }
+
+  /// The time each plot sentence happens: plot and dialogue are put side
+  /// by side in order, each sentence landing on the stretch of film whose
+  /// dialogue shares its rarer words (names, places, things).
+  @visibleForTesting
+  static List<double> alignPlot(List<String> plot, List<SubtitleCue> cues, double total) {
+    const bin = 60.0;
+    final nb = math.max(1, (total / bin).ceil());
+    final binWords = List.generate(nb, (_) => <String>{});
+    for (final c in cues) {
+      final b = math.min(nb - 1, (c.start / bin).floor());
+      binWords[b].addAll(_stems(c.text));
+    }
+    final df = <String, int>{};
+    for (final w in binWords) {
+      for (final x in w) {
+        df[x] = (df[x] ?? 0) + 1;
+      }
+    }
+    final n = plot.length;
+    final score = List.generate(n, (_) => List<double>.filled(nb, 0));
+    for (var i = 0; i < n; i++) {
+      final words = _stems(plot[i]);
+      var top = 0.0;
+      for (var b = 0; b < nb; b++) {
+        var v = 0.0;
+        for (final w in words) {
+          final d = df[w];
+          if (d == null || d > nb * 0.5) continue;
+          final idf = math.log(nb / d);
+          if (binWords[b].contains(w)) v += idf;
+          if (b > 0 && binWords[b - 1].contains(w)) v += idf * 0.4;
+          if (b + 1 < nb && binWords[b + 1].contains(w)) v += idf * 0.4;
+        }
+        score[i][b] = v;
+        top = math.max(top, v);
+      }
+      for (var b = 0; b < nb; b++) {
+        final evenly = math.exp(-math.pow((b + 0.5) / nb - (i + 0.5) / n, 2) / (2 * 0.2 * 0.2));
+        score[i][b] = (top > 0 ? score[i][b] / top : 0) + 0.35 * evenly;
+      }
+    }
+    // Best in-order placement: sentence i never lands before sentence i-1.
+    final best = List.generate(n, (_) => List<double>.filled(nb, 0));
+    final from = List.generate(n, (_) => List<int>.filled(nb, 0));
+    for (var b = 0; b < nb; b++) {
+      best[0][b] = score[0][b];
+    }
+    for (var i = 1; i < n; i++) {
+      var runMax = -1e9;
+      var runArg = 0;
+      for (var b = 0; b < nb; b++) {
+        if (best[i - 1][b] > runMax) {
+          runMax = best[i - 1][b];
+          runArg = b;
+        }
+        best[i][b] = score[i][b] + runMax;
+        from[i][b] = runArg;
+      }
+    }
+    var b = 0;
+    for (var k = 1; k < nb; k++) {
+      if (best[n - 1][k] > best[n - 1][b]) b = k;
+    }
+    final placed = List<int>.filled(n, 0);
+    for (var i = n - 1; i >= 0; i--) {
+      placed[i] = b;
+      b = from[i][b];
+    }
+    return [for (final p in placed) p * bin];
+  }
+
+  /// Minute-long stretches inside [span], scored by the moment's words and
+  /// likely lines; the model picks among the best few, then the line where
+  /// it starts.
+  static Future<List<NavSceneMatch>> _searchSpan(
+    List<SubtitleCue> cues,
+    (double, double) span,
+    Set<String> keywords,
+    List<String> lines,
+    MethodChannel channel,
+    String question,
+    String plotLine,
+  ) async {
+    final inside = cues.where((c) => c.start >= span.$1 && c.start <= span.$2).toList();
+    if (inside.isEmpty) return const [];
+    final windows = <List<SubtitleCue>>[];
+    for (final c in inside) {
+      if (windows.isEmpty || c.start - windows.last.first.start > 45) windows.add([]);
+      windows.last.add(c);
+    }
+    final lineWords = [
+      for (final l in lines)
+        if (_stems(l).length >= 2) _stems(l),
+    ];
+    final mid = (span.$1 + span.$2) / 2;
+    final half = math.max(60.0, (span.$2 - span.$1) / 2);
+    final scored = <(int, double)>[];
+    for (var i = 0; i < windows.length; i++) {
+      final have = <String>{for (final c in windows[i]) ..._stems(c.text)};
+      final kw = keywords.isEmpty ? 0.0 : keywords.where(have.contains).length / math.min(4, keywords.length);
+      var ln = 0.0;
+      for (final w in lineWords) {
+        ln = math.max(ln, w.where(have.contains).length / w.length);
+      }
+      final sounds = windows[i].where((c) => c.text.startsWith('[')).length;
+      final centre = 1 - ((windows[i].first.start - mid).abs() / half).clamp(0.0, 1.0);
+      scored.add((i, math.min(1.0, kw) + (ln >= 0.5 ? ln : 0) + 0.25 * centre + (sounds > 0 && kw > 0 ? 0.2 : 0)));
+    }
+    scored.sort((a, b) => b.$2.compareTo(a.$2));
+    final top = scored.take(6).map((e) => e.$1).toList()..sort();
+    final order = await _rank(channel, question, plotLine, [
+      for (final i in top) _cut(windows[i].map((c) => _clean(c.text)).join(' '), 420),
+    ]);
+    final best = windows[top[order.first]];
+    final lineOrder = await _rank(channel, question, plotLine, [
+      for (final c in best) _cut(_clean(c.text), 160),
+    ]);
+    final cue = best[lineOrder.first];
+    return [
+      NavSceneMatch(_at(cue), _join(best, best.indexOf(cue), 4), 3),
+      for (final o in order.skip(1))
+        NavSceneMatch(_at(windows[top[o]].first), _join(windows[top[o]], 0, 4), 1),
+    ];
+  }
+
+  /// Adds the sound captions of a hearing-impaired English subtitle to
+  /// [cues], their times matched to [cues] by the lines both share (another
+  /// release can run at a different speed or start a little earlier).
+  static Future<List<SubtitleCue>> _withSounds(AggregatedItem item, List<SubtitleCue> cues) async {
+    bool isSound(String t) => RegExp(r'^\s*[\[(♪]').hasMatch(t);
+    if (cues.where((c) => isSound(c.text)).length >= 25) return cues;
+    try {
+      final source = item.mediaSources.first;
+      final release = '${source['Name'] ?? ''} ${source['Path'] ?? ''}'.split('/').last;
+      final text = await BunoSubdl.fetchText(item, release: release, requireHearingImpaired: true);
+      if (text == null) return cues;
+      final hi = parseSubtitleText(text);
+      String norm(String t) => t.toLowerCase().replaceAll(RegExp(r'\[[^\]]*\]|\([^)]*\)|[^a-z ]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      final mainAt = <String, double>{};
+      final seen = <String>{};
+      for (final c in cues) {
+        final k = norm(c.text);
+        if (k.length < 14) continue;
+        if (!seen.add(k)) {
+          mainAt.remove(k);
+        } else {
+          mainAt[k] = c.start;
+        }
+      }
+      final pairs = <(double, double)>[];
+      for (final c in hi) {
+        final t = mainAt[norm(c.text)];
+        if (t != null) pairs.add((c.start, t));
+      }
+      if (pairs.length < 15) return cues;
+      var bestScale = 1.0, bestOffset = 0.0, bestIn = -1;
+      for (final scale in const [1.0, 25 / 23.976, 23.976 / 25]) {
+        final offsets = [for (final p in pairs) p.$2 - p.$1 * scale]..sort();
+        final off = offsets[offsets.length ~/ 2];
+        final inliers = pairs.where((p) => (p.$2 - (p.$1 * scale + off)).abs() < 1.5).length;
+        if (inliers > bestIn) {
+          bestIn = inliers;
+          bestScale = scale;
+          bestOffset = off;
+        }
+      }
+      if (bestIn < pairs.length * 0.5) return cues;
+      final sounds = [
+        for (final c in hi)
+          if (isSound(c.text))
+            SubtitleCue(
+              c.start * bestScale + bestOffset,
+              c.end * bestScale + bestOffset,
+              '[${c.text.replaceAll(RegExp(r'[\[\]()♪]'), '').trim()}]',
+            ),
+      ];
+      return [...cues, ...sounds]..sort((a, b) => a.start.compareTo(b.start));
+    } catch (e) {
+      debugPrint('[NavScene] sounds: $e');
+      return cues;
+    }
   }
 
   // ── Loading ─────────────────────────────────────────────────────────────
@@ -380,13 +601,6 @@ class NavSceneFinder {
     return (end == null ? rest : rest.substring(0, end.start)).replaceAll(RegExp(r'\n===.*?===\n'), '\n');
   }
 
-  /// Capitalised words in a plot sentence: the characters and places, which
-  /// are what's most likely said out loud.
-  static Iterable<String> _names(String sentence) => RegExp(r"\b[A-Z][a-z]{2,}\b")
-      .allMatches(sentence)
-      .map((m) => m.group(0)!.toLowerCase())
-      .skip(1);
-
   static Future<({int sentence, int? percent, List<String> keywords, List<String> lines})> _plan(
     MethodChannel channel,
     AggregatedItem item,
@@ -434,43 +648,6 @@ class NavSceneFinder {
       if (score >= 0.6) scored.add(NavSceneMatch(_at(cues[i]), text, score));
     }
     return _distinct(scored, 20);
-  }
-
-  static List<NavSceneMatch> _matchDescription(
-    AggregatedItem item,
-    List<SubtitleCue> cues,
-    Duration? runtime,
-    Set<String> keywords,
-    List<String> lines,
-    double? at,
-  ) {
-    final total = runtime?.inMilliseconds.toDouble() ??
-        cues.last.end * 1000;
-    final lineWords = [
-      for (final l in lines)
-        if (_words(l).length >= 2) _words(l).toSet(),
-    ];
-    final chapters = _chapters(item);
-    final scored = <NavSceneMatch>[];
-    for (var i = 0; i < cues.length; i += 2) {
-      final text = _join(cues, i, 8);
-      final have = _words(text).toSet();
-      final kw = keywords.isEmpty
-          ? 0.0
-          : keywords.where(have.contains).length / math.min(4, keywords.length);
-      var ln = 0.0;
-      for (final w in lineWords) {
-        ln = math.max(ln, w.where(have.contains).length / w.length);
-      }
-      if (ln < 0.5) ln = 0;
-      final pos = cues[i].start * 1000 / total;
-      final prior = at == null ? 0.0 : math.exp(-math.pow(pos - at, 2) / (2 * 0.07 * 0.07));
-      final chapter = _chapterAt(chapters, cues[i].start);
-      final ch = chapter != null && keywords.any(_words(chapter).contains) ? 0.3 : 0.0;
-      final score = 0.9 * math.min(1.0, kw) + 1.2 * ln + 0.8 * prior + ch;
-      if (score > 0.35) scored.add(NavSceneMatch(_at(cues[i]), text, score));
-    }
-    return _distinct(scored, 45);
   }
 
   static String _join(List<SubtitleCue> cues, int from, int span) {

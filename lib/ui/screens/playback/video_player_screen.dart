@@ -1,3 +1,4 @@
+import '../../../navigator/nav_party.dart';
 import '../../../navigator/nav_prefs.dart';
 import '../../../navigator/nav_ui.dart';
 import '../../../navigator/nav_detail_bits.dart';
@@ -881,6 +882,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void initState() {
     super.initState();
+    NavPrefs.applyOnce();
     _cinemaSkip = CinemaSkipController(onSkip: _manager.nextInQueue);
     _configureCinemaSkip();
     _syncCinemaSkip();
@@ -5361,8 +5363,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             _navGlassControl(
               Icons.arrow_back_ios_new_rounded,
               onPressed: _exitPlayback,
-              size: 18,
-              extent: 40,
+              size: _navIcon,
+              extent: _navExtent,
               tooltip: l10n.back,
             ),
             const SizedBox(width: 14),
@@ -5372,11 +5374,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               _navGlassControl(
                 Icons.picture_in_picture_alt_rounded,
                 onPressed: _minimizePlayer,
-                size: 19,
-                extent: 40,
+                size: _navIcon,
+                extent: _navExtent,
                 tooltip: l10n.playerTooltipMinimize,
               ),
             ],
+            if (_syncPlayManager?.syncPlayServerSupported ?? false) _navPartyButton(),
             ValueListenableBuilder<CastTargetKind?>(
               valueListenable: _castService.activeKindNotifier,
               builder: (context, _, _) => _navTopButtons(context),
@@ -5392,8 +5395,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                     _isOsdLocked = true;
                   });
                 },
-                size: 18,
-                extent: 40,
+                size: _navIcon,
+                extent: _navExtent,
               ),
             ],
           ],
@@ -6424,10 +6427,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     final scale = _osdButtonScale;
     final rowSize = osdRowButtonSize(landscape: isLandscape);
     final nav = NavPrefs.touchLayout;
-    final secondaryIconSize = nav ? 19.0 : rowSize.icon * scale;
-    final secondaryExtent = nav ? 40.0 : rowSize.extent * scale;
+    final secondaryIconSize = nav ? _navIcon : rowSize.icon * scale;
+    final secondaryExtent = nav ? _navExtent : rowSize.extent * scale;
     final secondaryTextSize = nav
-        ? 13.0
+        ? _navExtent * 0.3
         : isLandscape
         ? AppTypography.fontSizeMd
         : AppTypography.fontSizeSm;
@@ -6669,9 +6672,65 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     OsdButton.audio,
     OsdButton.speed,
     OsdButton.quality,
-    OsdButton.syncPlay,
     OsdButton.volume,
   };
+
+  /// The watch party button, always at the top: starts, joins, invites and
+  /// shows who's watching. Its count shows while a party is on.
+  Widget _navPartyButton() {
+    final manager = _syncPlayManager;
+    if (manager == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: manager,
+      builder: (context, _) {
+        final on = manager.state.enabled;
+        final count = manager.state.participants.length;
+        return Padding(
+          padding: const EdgeInsets.only(left: 10),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _navGlassControl(
+                on ? Icons.groups_rounded : Icons.group_add_outlined,
+                onPressed: () {
+                  _hideTimer?.cancel();
+                  final current = _manager.queueService.currentItem;
+                  final title = current is AggregatedItem
+                      ? (current.type == 'Episode' ? (current.seriesName ?? current.name) : current.name)
+                      : null;
+                  unawaited(
+                    NavParty.open(context, title: title).whenComplete(() {
+                      if (mounted) _showControls();
+                    }),
+                  );
+                },
+                size: _navIcon,
+                extent: _navExtent,
+                iconColor: on ? Nav.accent : Colors.white,
+                tooltip: 'Watch party',
+              ),
+              if (on && count > 0)
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 18),
+                    height: 18,
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Nav.accent,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Text('$count', style: Nav.style(11, weight: FontWeight.w700)),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   List<(OsdButton, Widget)> _navOrdered(Map<OsdButton, Widget> byButton) => [
     for (final button in osdButtonLayout.ordered(
@@ -6716,8 +6775,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             builder: (buttonContext) => _navGlassControl(
               Icons.more_horiz_rounded,
               onPressed: () => _showNavMoreMenu(buttonContext, more),
-              size: 20,
-              extent: 40,
+              size: _navIcon,
+              extent: _navExtent,
               tooltip: AppLocalizations.of(context).more,
             ),
           ),
@@ -7906,7 +7965,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     FocusNode? focusNode,
     String? tooltip,
   }) {
-    final glyph = size * (extent >= 64 ? 1.18 : 1.0);
+    final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+    final glyph = size * (extent >= 64 ? 1.18 : 1.0) * (tablet ? 1.3 : 1.1);
     return Semantics(
       button: true,
       label: tooltip,
@@ -7944,6 +8004,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// Navigator's round glass control over the video. A static translucent
   /// fill rather than a live blur, since moving video is a new blur target
   /// every frame.
+  /// Navigator's glass buttons: Apple's 44-point touch target on a phone and
+  /// a size up on an iPad, with a glyph about half as wide.
+  double get _navExtent =>
+      MediaQuery.sizeOf(context).shortestSide >= 600 ? 54.0 : 46.0;
+  double get _navIcon => _navExtent * 0.46;
+
   Widget _navGlassControl(
     IconData icon, {
     required VoidCallback onPressed,
@@ -7974,7 +8040,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             },
             splashColor: const Color(0x22FFFFFF),
             highlightColor: const Color(0x14FFFFFF),
-            child: Center(child: AdaptiveIcon(icon, color: iconColor, size: size * (big ? 0.92 : 0.82))),
+            child: Center(child: AdaptiveIcon(icon, color: iconColor, size: size * (big ? 0.92 : 1.0))),
           ),
         ),
       ),

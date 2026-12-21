@@ -103,6 +103,37 @@ class NavArtwork extends StatelessWidget {
   }
 }
 
+/// A frosted blur that fades with the pop-up it sits in. A plain
+/// BackdropFilter ignores the fade around it on iOS, so a closing pop-up
+/// would leave a blurred square behind for a moment.
+class NavRouteBlur extends StatelessWidget {
+  final double sigma;
+  final Widget child;
+  const NavRouteBlur({super.key, required this.sigma, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final anim = ModalRoute.of(context)?.animation;
+    if (anim == null) {
+      return BackdropFilter(filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma), child: child);
+    }
+    return AnimatedBuilder(
+      animation: anim,
+      child: child,
+      builder: (context, child) {
+        final v = anim.value.clamp(0.0, 1.0);
+        final s = sigma * v;
+        // Stays in the tree at zero so the pop-up's own state isn't rebuilt.
+        return BackdropFilter(
+          enabled: s > 0.5,
+          filter: ImageFilter.blur(sigmaX: s, sigmaY: s),
+          child: child,
+        );
+      },
+    );
+  }
+}
+
 /// A card that dips to 97% under the finger, as Navigator's do.
 class NavPressable extends StatefulWidget {
   final Widget child;
@@ -541,8 +572,8 @@ class NavGlassMenu extends StatelessWidget {
       type: MaterialType.transparency,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+        child: NavRouteBlur(
+          sigma: 28,
           child: Container(
             width: width,
             constraints: BoxConstraints(
