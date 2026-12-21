@@ -48,7 +48,8 @@ final class SeerrTitleModel {
         errorMessage = nil
         defer { isSending = false }
         do {
-            try await account?.client.request(session, type: type, tmdbID: tmdbID, seasons: seasons)
+            try await account?.client.request(session, type: type, tmdbID: tmdbID, seasons: seasons,
+                                              userID: Int(BunoConfig.shared.seerrUserId.bunoTrim))
         } catch {
             errorMessage = error.localizedDescription
             return false
@@ -56,6 +57,11 @@ final class SeerrTitleModel {
         // the new state decides the pill; a failed read leaves the old one
         if let next = try? await account?.client.titleStatus(session, type: type, tmdbID: tmdbID) { status = next }
         return true
+    }
+
+    /// BunoFlix: the request sheet needs the TMDB ID too.
+    func resolveTMDBID(for title: CatalogTitle, metadata: MetadataClient) async -> Int? {
+        await tmdbID(for: title, metadata: metadata)
     }
 
     private func tmdbID(for title: CatalogTitle, metadata: MetadataClient) async -> Int? {

@@ -25,6 +25,7 @@ struct MainTabView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var askContexts = AskContextTracker()
     @AppStorage(BunoUIPrefs.Key.downloadsTab) private var showDownloadsTab = true
+    @State private var arrQueue = BunoArrQueue.shared
     @State private var askShown = false
     /// The title Ask Navigator opened over, held while it is open.
     @State private var askContext = AskContext.none
@@ -47,6 +48,14 @@ struct MainTabView: View {
                 TabLabel(tab: .library, selected: router.tab == .library)
             }
             .accessibilityIdentifier(AppTab.library.accessibilityIdentifier)
+
+            Tab(value: AppTab.requests) {
+                TabStack(tab: .requests) { RequestsScreen() }
+            } label: {
+                TabLabel(tab: .requests, selected: router.tab == .requests)
+            }
+            .badge(arrQueue.activeCount)
+            .accessibilityIdentifier(AppTab.requests.accessibilityIdentifier)
 
             if showDownloadsTab {
             Tab(value: AppTab.downloads) {

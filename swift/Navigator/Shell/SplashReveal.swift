@@ -28,7 +28,7 @@ struct SplashReveal: View {
     var body: some View {
         if !finished {
             TimelineView(.animation(paused: reduceMotion)) { context in
-                let pose = pose(at: context.date)
+                let pose = currentPose(at: context.date)
                 ZStack {
                     Color(hex: 0x0A0A0A).opacity(pose.backdrop)
                     // the accent glow, breathing while Buno waits.
@@ -86,7 +86,7 @@ struct SplashReveal: View {
         var glow = 0.0
     }
 
-    private func pose(at date: Date) -> Pose {
+    private func currentPose(at date: Date) -> Pose {
         var pose = Pose()
         guard !reduceMotion else { return pose }
         let t = date.timeIntervalSince(start)

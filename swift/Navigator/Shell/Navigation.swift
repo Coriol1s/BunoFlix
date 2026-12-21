@@ -8,6 +8,7 @@ enum AppTab: String, Hashable, CaseIterable {
     case home
     #if os(iOS)
     case library
+    case requests
     case downloads
     #endif
     case search
@@ -20,6 +21,7 @@ enum AppTab: String, Hashable, CaseIterable {
         case .home: "Home"
         #if os(iOS)
         case .library: "Library"
+        case .requests: "Requests"
         case .downloads: "Downloads"
         #endif
         case .search: "Search"
@@ -38,6 +40,7 @@ enum AppTab: String, Hashable, CaseIterable {
         #if os(iOS)
         // one rule for every tab, so the selected state reads the same on each.
         case .library: selected ? "rectangle.stack.fill" : "rectangle.stack"
+        case .requests: selected ? "plus.circle.fill" : "plus.circle"
         case .downloads: selected ? "arrow.down.circle.fill" : "arrow.down.circle"
         #endif
         case .search: "magnifyingglass"

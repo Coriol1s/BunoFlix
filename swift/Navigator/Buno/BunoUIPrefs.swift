@@ -62,10 +62,12 @@ enum BunoUIPrefs {
     }
 
     static var knownLibraries: [(id: String, name: String)] {
-        list(Key.libraryKnown).compactMap { line in
+        var out: [(id: String, name: String)] = []
+        for line in list(Key.libraryKnown) {
             let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-            return parts.count == 2 ? (parts[0], parts[1]) : nil
+            if parts.count == 2 { out.append((id: parts[0], name: parts[1])) }
         }
+        return out
     }
 
     private static func arranged<T>(_ items: [T], order: [String], id: (T) -> String) -> [T] {
@@ -80,6 +82,6 @@ enum BunoUIPrefs {
             }
             return (Double(lastRank) + 0.5 + Double(index) / 10_000, item)
         }
-        return keyed.sorted { $0.0 < $1.0 }.map(\.1)
+        return keyed.sorted { $0.0 < $1.0 }.map { $0.1 }
     }
 }

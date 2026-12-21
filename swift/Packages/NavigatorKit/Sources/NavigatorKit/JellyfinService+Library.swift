@@ -291,7 +291,7 @@ extension JellyfinService {
         title.certification = row.officialRating?.nonBlank
         title.genres = row.genres?.compactMap(\.nonBlank)
         title.played = row.userData?.isPlayed
-        title.communityScore = row.communityRating.map(Double.init)
+        title.communityScore = row.communityRating.map { Double($0) }
         if let premiere = row.premiereDate {
             title.releaseDate = premiere.formatted(.iso8601.year().month().day())
         }

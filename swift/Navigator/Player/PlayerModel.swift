@@ -601,7 +601,7 @@ final class PlayerModel {
         let can = canAutoHide
         if can, !lastCanAutoHide { lastInteraction = now }
         lastCanAutoHide = can
-        if chromeVisible, can, controlsVisible, now - lastInteraction >= 5 {
+        if chromeVisible, can, controlsVisible, now - lastInteraction >= BunoPlayerPrefs.controlsHide {
             withAnimation(PlayerStyle.ease(0.16)) { chromeVisible = false }
         }
 
@@ -712,6 +712,43 @@ final class PlayerModel {
         skipState.rearm(afterSeekTo: target)
         undoUntil = nil
         bumpAutoHide()
+    }
+
+    /// Reopens the current stream at the same position so newly uploaded
+    /// external subtitles (e.g. from SubDL) appear in the track picker.
+    func reloadTracksAfterSubtitleUpload() {
+        guard !closed, let engine, let session else { return }
+        startTask?.cancel()
+        startTask = nil
+        let resume = QualityResume(
+            position: effectiveTime,
+            autoplay: engine.status != .paused,
+            rate: speedBoost ? savedRate : engine.rate,
+            fit: engine.videoFit,
+            tracks: trackSelection.current(engine: engine, session: session)
+        )
+        qualityResume = resume
+        mediaSourceID = session.mediaSourceID
+        enqueueStop(position: resume.position)
+        scrubPreviews.reset()
+        chapterPreviews.close()
+        engine.stop()
+        self.engine = nil
+        self.session = nil
+        pendingSeek = nil
+        scrubbing = false
+        scrubTime = nil
+        speedBoost = false
+        progressed = false
+        progressStart = nil
+        chapterImagesStarted = false
+        preloadTask?.cancel()
+        preloadTask = nil
+        preparedNext = nil
+        prepared?.session = nil
+        closeDrawer()
+        bumpAutoHide()
+        beginOpen()
     }
 
     /// Moves the playhead without counting as the viewer's seek, for skips.

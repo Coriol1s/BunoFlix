@@ -94,9 +94,9 @@ struct BunoAvatarView: View {
         return URL(string: server.replacingOccurrences(of: #"/+$"#, with: "", options: .regularExpression) + path)
     }
 
-    private func request(_ path: String, method: String = "GET") -> URLRequest? {
-        guard let service = model.service, let url = url(path) else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 30)
+    private func makeRequest(_ path: String, method: String = "GET") -> URLRequest? {
+        guard let service = model.service, let target = url(path) else { return nil }
+        var request = URLRequest(url: target, timeoutInterval: 30)
         request.httpMethod = method
         request.setValue(service.authorizationHeader, forHTTPHeaderField: "Authorization")
         return request
@@ -104,7 +104,7 @@ struct BunoAvatarView: View {
 
     private func load() async {
         defer { loading = false }
-        guard let request = request("/Moonfin/Avatars"),
+        guard let request = makeRequest("/Moonfin/Avatars"),
               let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let pack = try? JSONDecoder().decode(Pack.self, from: data) else { return }
@@ -115,7 +115,7 @@ struct BunoAvatarView: View {
         saving = avatar.id
         Task {
             defer { saving = nil }
-            guard let request = request("/Moonfin/Avatars/\(avatar.id)"),
+            guard let request = makeRequest("/Moonfin/Avatars/\(avatar.id)"),
                   let (data, _) = try? await URLSession.shared.data(for: request) else {
                 message = "Couldn't download that avatar."
                 return
@@ -142,7 +142,7 @@ struct BunoAvatarView: View {
         let body = jpeg.base64EncodedData()
         // newer servers take /UserImage; older ones the per-user path.
         for path in ["/UserImage?userId=\(service.session.userID)", "/Users/\(service.session.userID)/Images/Primary"] {
-            guard var request = request(path, method: "POST") else { continue }
+            guard var request = makeRequest(path, method: "POST") else { continue }
             request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
             request.httpBody = body
             if let (_, response) = try? await URLSession.shared.data(for: request),

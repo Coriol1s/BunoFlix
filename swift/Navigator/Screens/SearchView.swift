@@ -18,6 +18,12 @@ struct SearchView: View {
     @State private var discoveryFailed = false
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @FocusState private var editing: Bool
+    #if os(iOS)
+    // BunoFlix: Seerr's lists and search results, beside the library's.
+    @Environment(SeerrAccount.self) private var seerr: SeerrAccount?
+    @State private var hub = SeerrHub.shared
+    @State private var requestItem: SeerrMediaItem?
+    #endif
 
     var body: some View {
         let discovery = DiscoveryRequest(revision: model.metadataSettings.titleRevision, attempt: discoveryAttempt)
@@ -32,6 +38,28 @@ struct SearchView: View {
                     .padding(.horizontal, layout.gutter)
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.m) {
+                        #if os(iOS)
+                        if term.isEmpty, seerr?.session != nil {
+                            VStack(alignment: .leading, spacing: Spacing.xxl) {
+                                SeerrRail(title: "Trending series", items: hub.trendingShows(), gutter: 0,
+                                          loading: hub.loadingDiscover, width: layout.cardWidth) { open($0) }
+                                SeerrRail(title: "Popular shows", items: hub.rails[.popularShows] ?? [], gutter: 0,
+                                          width: layout.cardWidth) { open($0) }
+                                SeerrRail(title: "Popular movies", items: hub.rails[.popularMovies] ?? [], gutter: 0,
+                                          width: layout.cardWidth) { open($0) }
+                                SeerrRail(title: "Coming soon", items: hub.rails[.upcomingMovies] ?? [], gutter: 0,
+                                          width: layout.cardWidth) { open($0) }
+                                SeerrRail(title: "New shows coming", items: hub.rails[.upcomingShows] ?? [], gutter: 0,
+                                          width: layout.cardWidth) { open($0) }
+                            }
+                            .padding(.bottom, Spacing.xl)
+                        }
+                        if !term.isEmpty, hub.searchTerm == term {
+                            let extra = hub.searchResults.filter { $0.state != .available }
+                            SeerrRail(title: "Request from Seerr", items: extra, gutter: 0, width: layout.cardWidth) { open($0) }
+                                .padding(.bottom, Spacing.l)
+                        }
+                        #endif
                         if term.isEmpty {
                             Text(discoveryTitle)
                                 .navigatorFont(.sectionTitle)
@@ -66,6 +94,11 @@ struct SearchView: View {
         .foregroundStyle(Palette.foreground)
         .background(Palette.background)
         .task(id: discovery) { await loadDiscovery(discovery) }
+        #if os(iOS)
+        .task(id: seerr?.revision ?? 0) { await hub.loadDiscover(seerr) }
+        .task(id: term) { await hub.search(seerr, term: term) }
+        .sheet(item: $requestItem) { item in BunoRequestSheet(item: item) }
+        #endif
         .task(id: request) {
             guard lastSearch != request else { return }
             await store.search(request.term, metadata: model.metadataSettings.client, library: model.service)
@@ -84,6 +117,13 @@ struct SearchView: View {
     }
 
     private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    #if os(iOS)
+    private func open(_ item: SeerrMediaItem) {
+        editing = false
+        requestItem = item
+    }
+    #endif
 
     /// The window's top safe area, without the iPad tab bar's inset.
     private var windowTopInset: CGFloat {

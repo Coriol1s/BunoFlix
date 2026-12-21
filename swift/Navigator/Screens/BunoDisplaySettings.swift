@@ -48,13 +48,13 @@ struct BunoHomeSettingsSection: View {
 struct BunoHomeRowsView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(BunoUIPrefs.Key.homeRowsChanged) private var revision = 0
-    @State private var rows: [(id: String, name: String)] = []
+    @State private var rows: [BunoOrderRow] = []
     @State private var hidden: Set<String> = []
 
     var body: some View {
         List {
             Section {
-                ForEach(rows, id: \.id) { row in
+                ForEach(rows) { row in
                     Toggle(row.name, isOn: Binding(
                         get: { !hidden.contains(row.id) },
                         set: { shown in
@@ -94,13 +94,15 @@ struct BunoHomeRowsView: View {
         // every loaded row, hidden ones included, in the saved order.
         let saved = BunoUIPrefs.list(BunoUIPrefs.Key.homeOrder)
         var seen = Set<String>()
-        var list: [(String, String)] = []
+        var list: [BunoOrderRow] = []
         let byID = Dictionary(sections.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-        for id in saved where byID[id] != nil && seen.insert(id).inserted { list.append((id, byID[id]!)) }
-        for section in sections where seen.insert(section.id).inserted {
-            list.append((section.id, section.id == "buno:mood" ? "In the mood" : section.name))
+        for id in saved where seen.insert(id).inserted {
+            if let name = byID[id] { list.append(BunoOrderRow(id: id, name: name)) } else { seen.remove(id) }
         }
-        rows = list.map { (id: $0.0, name: $0.1) }
+        for section in sections where seen.insert(section.id).inserted {
+            list.append(BunoOrderRow(id: section.id, name: section.id == "buno:mood" ? "In the mood" : section.name))
+        }
+        rows = list
     }
 
     private func save() {
@@ -141,13 +143,13 @@ struct BunoLibrarySettingsSection: View {
 
 /// Show, hide and reorder the Library tab's chips.
 struct BunoLibrariesView: View {
-    @State private var rows: [(id: String, name: String)] = []
+    @State private var rows: [BunoOrderRow] = []
     @State private var hidden: Set<String> = []
 
     var body: some View {
         List {
             Section {
-                ForEach(rows, id: \.id) { row in
+                ForEach(rows) { row in
                     Toggle(row.name, isOn: Binding(
                         get: { !hidden.contains(row.id) },
                         set: { shown in
@@ -172,7 +174,7 @@ struct BunoLibrariesView: View {
             hidden = Set(BunoUIPrefs.list(BunoUIPrefs.Key.libraryHidden))
             let order = BunoUIPrefs.list(BunoUIPrefs.Key.libraryOrder)
             let known = BunoUIPrefs.knownLibraries
-            rows = known.sorted {
+            rows = known.map { BunoOrderRow(id: $0.id, name: $0.name) }.sorted {
                 (order.firstIndex(of: $0.id) ?? Int.max) < (order.firstIndex(of: $1.id) ?? Int.max)
             }
         }
@@ -248,4 +250,10 @@ struct BunoDownloadNetworkSection: View {
         }
         .groupedRows()
     }
+}
+
+/// One row in an ordering list (Home rows, libraries).
+struct BunoOrderRow: Identifiable, Equatable {
+    let id: String
+    let name: String
 }

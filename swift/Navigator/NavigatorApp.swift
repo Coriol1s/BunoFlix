@@ -181,6 +181,9 @@ struct RootView: View {
             #endif
             BunoSyncPlay.shared.configure(service: model.service, playback: router.playback)
             await BunoNetwork.shared.start(model: model, seerr: seerr)
+            #if os(iOS)
+            BunoArrQueue.shared.start()
+            #endif
         }
         #if os(iOS)
         .onChange(of: model.service?.downloadAccount) { previous, account in

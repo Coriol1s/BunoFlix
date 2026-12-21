@@ -21,6 +21,8 @@ struct SeerrRequestPill: View {
     @Environment(MetadataSettings.self) private var metadataSettings: MetadataSettings?
     @Environment(HapticsService.self) private var haptics
     @State private var picking = false
+    /// BunoFlix: the full request sheet, with seasons, episodes, 4K, server, profile and folder.
+    @State private var requestItem: SeerrMediaItem?
 
     private var metadata: MetadataClient { metadataSettings?.client ?? MetadataClient() }
 
@@ -76,6 +78,13 @@ struct SeerrRequestPill: View {
             }
             .disabled(!requestable || model.isSending)
             .accessibilityIdentifier("title-request")
+            #if os(iOS)
+            .sheet(item: $requestItem, onDismiss: {
+                Task { await model.refresh(account: account, metadata: metadata, title: title, type: type) }
+            }) { item in
+                BunoRequestSheet(item: item)
+            }
+            #endif
             .sheet(isPresented: $picking, onDismiss: { model.errorMessage = nil }) {
                 SeerrSeasonSheet(model: model, name: title.name) { seasons in
                     await send(seasons)
@@ -95,6 +104,20 @@ struct SeerrRequestPill: View {
 
     private func start(_ status: SeerrTitleStatus) {
         model.errorMessage = nil
+        #if os(iOS)
+        Task {
+            if let id = await model.resolveTMDBID(for: title, metadata: metadata) {
+                requestItem = SeerrMediaItem(tmdbID: id, type: type, title: title.name, year: title.year,
+                                             poster: title.poster, backdrop: title.backdrop,
+                                             state: status.displayState(for: type))
+            } else if type == .movie {
+                _ = await send([])
+            } else {
+                picking = true
+            }
+        }
+        return
+        #endif
         if type == .movie {
             Task { _ = await send([]) }
         } else {

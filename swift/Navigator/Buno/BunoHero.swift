@@ -59,8 +59,11 @@ enum BunoHero {
         if followed {
             // shows with an episode in progress or up next come first.
             let following = Set(content.continueWatching.compactMap(\.playableItem.seriesID))
-            let first = pool.filter { $0.libraryItemID.map(following.contains) == true }
-            pool = first + pool.filter { $0.libraryItemID.map(following.contains) != true }
+            func isFollowed(_ entry: CatalogEntry) -> Bool {
+                guard let id = entry.libraryItemID else { return false }
+                return following.contains(id)
+            }
+            pool = pool.filter(isFollowed) + pool.filter { !isFollowed($0) }
         }
         let picked = Array(pool.prefix(HomeLayout.heroLimit))
         return picked.isEmpty ? content.featured : picked

@@ -187,12 +187,23 @@ public struct SeerrClient: Sendable {
     }
 
     /// Sends a request. Shows need the season numbers to ask for.
-    public func request(_ saved: SeerrSession, type: SeerrMediaType, tmdbID: Int, seasons: [Int] = []) async throws {
+    public func request(_ saved: SeerrSession, type: SeerrMediaType, tmdbID: Int, seasons: [Int] = [],
+                        is4K: Bool = false, userID: Int? = nil, options: SeerrRequestOptions? = nil) async throws {
         let wanted = Array(Set(seasons.filter { $0 > 0 && $0 < 1000 })).sorted()
         if type == .tv, wanted.isEmpty { throw SeerrError("Choose at least one season") }
-        let body: [String: Any] = type == .movie
+        var body: [String: Any] = type == .movie
             ? ["mediaType": "movie", "mediaId": tmdbID]
             : ["mediaType": "tv", "mediaId": tmdbID, "seasons": wanted]
+        if is4K { body["is4k"] = true }
+        // BunoFlix: an API key acts as the admin; name the real requester.
+        if saved.method == .key, let userID, userID > 0 { body["userId"] = userID }
+        // the server, quality profile and folder picked in the request sheet.
+        if let options {
+            if let server = options.serverID { body["serverId"] = server }
+            if let profile = options.profileID { body["profileId"] = profile }
+            if let root = options.rootFolder { body["rootFolder"] = root }
+            if let language = options.languageProfileID { body["languageProfileId"] = language }
+        }
         do {
             _ = try await send(server: saved.server, path: "/request", method: "POST", body: body, session: saved)
         } catch let error as SeerrError {
@@ -291,6 +302,261 @@ public struct SeerrClient: Sendable {
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
             completionHandler(nil)
+        }
+    }
+}
+
+
+// MARK: BunoFlix: the Requests tab
+
+/// A movie or show as Seerr's discover lists and request rows show it.
+public struct SeerrMediaItem: Identifiable, Sendable, Hashable {
+    public let tmdbID: Int
+    public let type: SeerrMediaType
+    public let title: String
+    public let year: Int?
+    public let poster: URL?
+    public let backdrop: URL?
+    public let state: SeerrState
+    public var overview: String?
+    public var imdbID: String?
+    public var tvdbID: Int?
+    public var id: String { "\(type.rawValue)-\(tmdbID)" }
+
+    public init(tmdbID: Int, type: SeerrMediaType, title: String, year: Int?, poster: URL?, backdrop: URL?, state: SeerrState) {
+        self.tmdbID = tmdbID
+        self.type = type
+        self.title = title
+        self.year = year
+        self.poster = poster
+        self.backdrop = backdrop
+        self.state = state
+    }
+}
+
+/// One request, as the Requests tab lists it.
+public struct SeerrRequestRow: Identifiable, Sendable, Hashable {
+    public let id: Int
+    public let type: SeerrMediaType
+    public let tmdbID: Int
+    public let state: SeerrState
+    public let requestStatus: Int?
+    public let is4K: Bool
+    public let seasons: [Int]
+    public let requestedBy: String
+    public let createdAt: Date?
+}
+
+public enum SeerrDiscoverFeed: String, Sendable, CaseIterable {
+    case trending = "/discover/trending"
+    case popularMovies = "/discover/movies"
+    case popularShows = "/discover/tv"
+    case upcomingMovies = "/discover/movies/upcoming"
+    case upcomingShows = "/discover/tv/upcoming"
+
+    public var title: String {
+        switch self {
+        case .trending: "Trending"
+        case .popularMovies: "Popular movies"
+        case .popularShows: "Popular shows"
+        case .upcomingMovies: "Coming soon to cinemas"
+        case .upcomingShows: "New shows coming"
+        }
+    }
+}
+
+extension SeerrClient {
+    static func image(_ path: String?, size: String) -> URL? {
+        guard let path, path.hasPrefix("/") else { return nil }
+        return URL(string: "https://image.tmdb.org/t/p/\(size)\(path)")
+    }
+
+    static func mediaItem(_ row: ProviderJSON, fallbackType: SeerrMediaType? = nil) -> SeerrMediaItem? {
+        guard let tmdbID = row["id"]?.integer else { return nil }
+        let raw = row["mediaType"]?.text
+        let type: SeerrMediaType
+        if raw == "movie" { type = .movie } else if raw == "tv" { type = .tv } else if let fallbackType { type = fallbackType } else { return nil }
+        let title = row["title"]?.text ?? row["name"]?.text ?? row["originalTitle"]?.text ?? row["originalName"]?.text
+        guard let title else { return nil }
+        let date = row["releaseDate"]?.text ?? row["firstAirDate"]?.text
+        let year = date.flatMap { Int($0.prefix(4)) }
+        let media = row["mediaInfo"]
+        let requests = (media?["requests"]?.rows ?? []).map { request in
+            SeerrRequestInfo(id: request["id"]?.integer ?? 0, status: request["status"]?.integer, is4K: request["is4k"]?.boolean == true)
+        }.sorted { $0.id > $1.id }
+        var item = SeerrMediaItem(tmdbID: tmdbID, type: type, title: String(title.prefix(200)), year: year,
+                                  poster: image(row["posterPath"]?.text, size: "w342"),
+                                  backdrop: image(row["backdropPath"]?.text, size: "w780"),
+                                  state: seerrState(media?["status"]?.integer, requests: requests))
+        item.overview = row["overview"]?.text.map { String($0.prefix(1200)) }
+        item.imdbID = row["imdbId"]?.text ?? row["externalIds"]?["imdbId"]?.text
+        item.tvdbID = row["externalIds"]?["tvdbId"]?.integer ?? media?["tvdbId"]?.integer
+        return item
+    }
+
+    /// One page of a discover list. People and collections are left out.
+    public func discover(_ saved: SeerrSession, feed: SeerrDiscoverFeed, page: Int = 1) async throws -> [SeerrMediaItem] {
+        let fallback: SeerrMediaType? = switch feed {
+        case .popularMovies, .upcomingMovies: .movie
+        case .popularShows, .upcomingShows: .tv
+        case .trending: nil
+        }
+        do {
+            let body = try await send(server: saved.server, path: "\(feed.rawValue)?page=\(max(1, page))", session: saved).body
+            return (body?["results"]?.rows ?? []).compactMap { Self.mediaItem($0, fallbackType: fallback) }
+        } catch let error as SeerrError {
+            throw Self.sessionError(error)
+        }
+    }
+
+    /// Search across Seerr (TMDB), for titles not in the library.
+    public func search(_ saved: SeerrSession, query: String) async throws -> [SeerrMediaItem] {
+        let term = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        guard !term.isEmpty else { return [] }
+        do {
+            let body = try await send(server: saved.server, path: "/search?query=\(term)&page=1", session: saved).body
+            return (body?["results"]?.rows ?? []).compactMap { Self.mediaItem($0) }
+        } catch let error as SeerrError {
+            throw Self.sessionError(error)
+        }
+    }
+
+    /// The newest requests: one user's, or everyone's with nil (admins).
+    public func requests(_ saved: SeerrSession, requestedBy: Int?, take: Int = 50) async throws -> [SeerrRequestRow] {
+        var path = "/request?take=\(take)&skip=0&sort=added&filter=all"
+        if let requestedBy, requestedBy > 0 { path += "&requestedBy=\(requestedBy)" }
+        do {
+            let body = try await send(server: saved.server, path: path, session: saved).body
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return (body?["results"]?.rows ?? []).compactMap { row in
+                guard let id = row["id"]?.integer, let media = row["media"],
+                      let tmdbID = media["tmdbId"]?.integer else { return nil }
+                let type: SeerrMediaType = (row["type"]?.text ?? media["mediaType"]?.text) == "tv" ? .tv : .movie
+                let is4K = row["is4k"]?.boolean == true
+                let seasons = row["seasons"]?.rows.compactMap { $0["seasonNumber"]?.integer } ?? []
+                let info = SeerrRequestInfo(id: id, status: row["status"]?.integer, is4K: false, seasons: seasons.isEmpty ? nil : seasons)
+                let mediaStatus = is4K ? media["status4k"]?.integer : media["status"]?.integer
+                let user = row["requestedBy"].map(Self.userName) ?? "Someone"
+                return SeerrRequestRow(id: id, type: type, tmdbID: tmdbID,
+                                       state: seerrState(mediaStatus, requests: [info]),
+                                       requestStatus: row["status"]?.integer, is4K: is4K, seasons: seasons.sorted(),
+                                       requestedBy: user, createdAt: row["createdAt"]?.text.flatMap(iso.date(from:)))
+            }
+        } catch let error as SeerrError {
+            throw Self.sessionError(error)
+        }
+    }
+
+    /// A title's name and art for a request row.
+    public func media(_ saved: SeerrSession, type: SeerrMediaType, tmdbID: Int) async throws -> SeerrMediaItem? {
+        do {
+            let body = try await send(server: saved.server, path: "/\(type.rawValue)/\(tmdbID)", session: saved, timeout: 8).body
+            return body.flatMap { Self.mediaItem($0, fallbackType: type) }
+        } catch let error as SeerrError {
+            throw Self.sessionError(error)
+        }
+    }
+
+    public func deleteRequest(_ saved: SeerrSession, id: Int) async throws {
+        do {
+            _ = try await send(server: saved.server, path: "/request/\(id)", method: "DELETE", session: saved)
+        } catch let error as SeerrError {
+            throw error.status == 403 ? SeerrError("Seerr only lets you remove your own pending requests.", status: 403) : Self.sessionError(error)
+        }
+    }
+
+    /// Asks Seerr to retry a failed request.
+    public func retryRequest(_ saved: SeerrSession, id: Int) async throws {
+        do {
+            _ = try await send(server: saved.server, path: "/request/\(id)/retry", method: "POST", session: saved)
+        } catch let error as SeerrError {
+            throw Self.sessionError(error)
+        }
+    }
+}
+
+/// The advanced choices of a request: which Radarr or Sonarr, profile and folder.
+public struct SeerrRequestOptions: Sendable, Equatable {
+    public var serverID: Int?
+    public var profileID: Int?
+    public var rootFolder: String?
+    public var languageProfileID: Int?
+    public init(serverID: Int? = nil, profileID: Int? = nil, rootFolder: String? = nil, languageProfileID: Int? = nil) {
+        self.serverID = serverID
+        self.profileID = profileID
+        self.rootFolder = rootFolder
+        self.languageProfileID = languageProfileID
+    }
+}
+
+/// One Radarr or Sonarr server set up in Seerr.
+public struct SeerrServiceServer: Identifiable, Sendable, Hashable {
+    public let id: Int
+    public let name: String
+    public let is4K: Bool
+    public let isDefault: Bool
+    public let defaultProfileID: Int?
+    public let defaultRootFolder: String?
+    public let defaultLanguageProfileID: Int?
+}
+
+public struct SeerrNamedOption: Identifiable, Sendable, Hashable {
+    public let id: Int
+    public let name: String
+}
+
+public struct SeerrRootFolder: Identifiable, Sendable, Hashable {
+    public let path: String
+    public let freeSpace: Double?
+    public var id: String { path }
+}
+
+/// The quality profiles and folders one server offers.
+public struct SeerrServiceDetails: Sendable, Equatable {
+    public let profiles: [SeerrNamedOption]
+    public let rootFolders: [SeerrRootFolder]
+    public let languageProfiles: [SeerrNamedOption]
+}
+
+extension SeerrClient {
+    /// The Radarr (movies) or Sonarr (shows) servers Seerr sends requests to.
+    public func services(_ saved: SeerrSession, type: SeerrMediaType) async throws -> [SeerrServiceServer] {
+        let service = type == .movie ? "radarr" : "sonarr"
+        do {
+            let body = try await send(server: saved.server, path: "/service/\(service)", session: saved).body
+            return (body?.rows ?? []).compactMap { row in
+                guard let id = row["id"]?.integer else { return nil }
+                return SeerrServiceServer(id: id, name: row["name"]?.text ?? service.capitalized,
+                                          is4K: row["is4k"]?.boolean == true, isDefault: row["isDefault"]?.boolean == true,
+                                          defaultProfileID: row["activeProfileId"]?.integer,
+                                          defaultRootFolder: row["activeDirectory"]?.text,
+                                          defaultLanguageProfileID: row["activeLanguageProfileId"]?.integer)
+            }
+        } catch let error as SeerrError {
+            throw error.status == 403 ? SeerrError("Your Seerr account can't choose request options.", status: 403) : Self.sessionError(error)
+        }
+    }
+
+    public func serviceDetails(_ saved: SeerrSession, type: SeerrMediaType, serverID: Int) async throws -> SeerrServiceDetails {
+        let service = type == .movie ? "radarr" : "sonarr"
+        do {
+            let body = try await send(server: saved.server, path: "/service/\(service)/\(serverID)", session: saved).body
+            let profiles = (body?["profiles"]?.rows ?? []).compactMap { row -> SeerrNamedOption? in
+                guard let id = row["id"]?.integer else { return nil }
+                return SeerrNamedOption(id: id, name: row["name"]?.text ?? "Profile \(id)")
+            }
+            let roots = (body?["rootFolders"]?.rows ?? []).compactMap { row -> SeerrRootFolder? in
+                guard let path = row["path"]?.text else { return nil }
+                return SeerrRootFolder(path: path, freeSpace: row["freeSpace"]?.number)
+            }
+            let languages = (body?["languageProfiles"]?.rows ?? []).compactMap { row -> SeerrNamedOption? in
+                guard let id = row["id"]?.integer else { return nil }
+                return SeerrNamedOption(id: id, name: row["name"]?.text ?? "Language \(id)")
+            }
+            return SeerrServiceDetails(profiles: profiles, rootFolders: roots, languageProfiles: languages)
+        } catch let error as SeerrError {
+            throw Self.sessionError(error)
         }
     }
 }
