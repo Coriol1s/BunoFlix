@@ -126,7 +126,7 @@ private struct AutoplaySection: View {
             }
             .accessibilityIdentifier("settings-autoplay")
         case .loaded(let enabled):
-            Toggle("Autoplay next episode", isOn: Binding(get: { enabled }, set: save))
+            Toggle("Autoplay next episode", isOn: Binding(get: { enabled }, set: { save($0) }))
                 .disabled(saving)
                 .accessibilityIdentifier("settings-autoplay")
         }

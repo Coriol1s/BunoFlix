@@ -567,8 +567,8 @@ struct TitleScreen: View {
             model: model,
             metrics: metrics,
             fallback: app.artworkURL(model.item.backdrop, points: 272, scale: displayScale),
-            play: playEpisode,
-            selectSeason: selectSeason
+            play: { playEpisode($0) },
+            selectSeason: { selectSeason($0) }
         )
         #if os(iOS)
         rail.access = access
@@ -736,7 +736,7 @@ struct TitleScreen: View {
     }
 
     private func streamPage(_ streams: StreamRequest) -> some View {
-        StreamScreen(request: streams, close: { self.streams = nil }, choose: choose, download: streamDownload)
+        StreamScreen(request: streams, close: { self.streams = nil }, choose: { choose($0, $1) }, download: streamDownload)
             .id(streams.id)
             .navigationBackground()
             .zoomDestination(streamSource)
@@ -953,7 +953,7 @@ struct TitleToolbar: View {
                 .offset(y: reduceMotion ? 0 : 4 * (1 - progress.title))
                 .allowsHitTesting(false)
                 .accessibilityHidden(progress.title < 0.5)
-            BackControl(action: back)
+            BackControl(action: { back() })
                 .padding(.leading, toolbar.backGutter - (ControlMetrics.minHeight - ControlMetrics.compactHeight) / CGFloat(2))
                 .padding(.top, toolbar.paddingTop)
             // mirrors back: the compact title already keeps the same room on both sides. the account

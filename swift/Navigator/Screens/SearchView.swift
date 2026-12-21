@@ -172,7 +172,7 @@ struct SearchView: View {
 
     private var filters: some View {
         #if os(iOS)
-        Picker("Result type", selection: Binding(get: { store.filter }, set: selectFilter)) {
+        Picker("Result type", selection: Binding(get: { store.filter }, set: { selectFilter($0) })) {
             ForEach(SearchFilter.allCases, id: \.self) { filter in
                 filterLabel(filter)
                     .tag(filter)

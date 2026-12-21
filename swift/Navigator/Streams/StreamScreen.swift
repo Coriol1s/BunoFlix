@@ -826,7 +826,7 @@ private struct StreamToolbar: View {
                 HeaderSurface(color: surface, progress: progress.surface, fade: toolbar.paddingBottom)
             }
             HStack(spacing: Spacing.m) {
-                BackControl(identifier: "stream-selector-close", label: filterPane ? "Back to streams" : "Back to title", action: back)
+                BackControl(identifier: "stream-selector-close", label: filterPane ? "Back to streams" : "Back to title", action: { back() })
                 if page.columns == nil && movieLogo {
                     TitleWordmark(url: logoURL, title: request.title, plainTitle: request.plainTitle,
                                   slot: CGSize(width: wordmarkWidth, height: page.compact.height),

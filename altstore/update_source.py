@@ -45,7 +45,7 @@ if app is None:
     }
     src["apps"].append(app)
 app["versions"].insert(0, entry)
-app["versions"] = app["versions"][:10]
+app["versions"] = [v for v in app["versions"] if v.get("size", 0) >= 1_000_000][:10]
 # Legacy keys for older AltStore builds.
 for k in ("version", "versionDate", "size", "downloadURL"):
     app.pop(k, None)

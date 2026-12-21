@@ -101,7 +101,7 @@ private struct AskNavigatorCover: ViewModifier {
             // a cover over everything, so the composer floats above the
             // tab bar and the keyboard; it fades itself in and out instead
             // of the system slide
-            .fullScreenCover(isPresented: $presented, onDismiss: go) {
+            .fullScreenCover(isPresented: $presented, onDismiss: { go() }) {
                 AskNavigatorOverlay(actions: AskNavigatorActions(app: app, settings: settings, context: context)) { place in
                     destination = place
                     var transaction = Transaction()

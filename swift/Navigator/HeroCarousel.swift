@@ -221,10 +221,10 @@ struct HeroCarousel: View {
     private var indicators: some View {
         #if os(iOS)
         PageDots(count: items.count, index: selected, weights: dotWeights, titles: items.map(\.title.name),
-                 select: pick, scrub: scrub, release: finishScrub, cancel: { finishScrub(selected) })
+                 select: { pick($0) }, scrub: { scrub($0) }, release: { finishScrub($0) }, cancel: { finishScrub(selected) })
         #else
         PageDots(count: items.count, index: selected, weights: visible.weights, titles: items.map(\.title.name),
-                 select: pick)
+                 select: { pick($0) })
         #endif
     }
 

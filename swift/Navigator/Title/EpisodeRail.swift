@@ -227,11 +227,11 @@ struct SeasonMenu: View {
             selected: selected,
             accessibilityLabel: "Choose season, \(name)",
             style: colorScheme == .dark ? .dark : .light,
-            select: select
+            select: { select($0) }
         )
         #else
         Menu {
-            Picker("Season", selection: Binding(get: { selected }, set: select)) {
+            Picker("Season", selection: Binding(get: { selected }, set: { select($0) })) {
                 ForEach(seasons) { Text($0.name).tag($0.number) }
             }
         } label: {
