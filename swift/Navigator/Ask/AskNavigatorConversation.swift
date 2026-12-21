@@ -127,7 +127,7 @@ final class AskNavigatorConversation {
             // a question about a scene sometimes seek instead
             // a cancelled reply may have left titles behind
             _ = actions.takePicked()
-            let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 300)
+            let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: 300)
             for try await snapshot in session.streamResponse(to: prompt, options: options) {
                 update(reply.id) { $0.text = snapshot.content }
             }

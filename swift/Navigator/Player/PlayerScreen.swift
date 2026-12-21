@@ -347,8 +347,8 @@ private struct PlayerContent: View {
                     PlayerChromeButton(
                         accessibilityLabel: "Unlock controls",
                         identifier: "player-osd-unlock",
-                        pill: true,
-                        on: true
+                        on: true,
+                        pill: true
                     ) {
                         osdLocked = false
                         showUnlockHint = false
@@ -362,7 +362,7 @@ private struct PlayerContent: View {
                         }
                         .foregroundStyle(.black)
                     }
-                    .padding(.top, layout.topInset)
+                    .padding(.top, layout.topPadding)
                     .padding(.trailing, layout.horizontalInset)
                     .transition(.opacity)
                 }

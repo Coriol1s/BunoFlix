@@ -130,7 +130,9 @@ struct TitleScreen: View {
         #endif
     }
 
-    var body: some View {
+    private var trackedTMDB: Int? { model.tmdbID ?? artwork?.tmdbID }
+
+    private var mainGeometry: some View {
         GeometryReader { proxy in
             let metrics = LayoutMetrics(container: proxy)
             let topInset = streams == nil ? proxy.safeAreaInsets.top : openTopInset
@@ -172,20 +174,24 @@ struct TitleScreen: View {
                 #endif
             }
         }
-        .background(Palette.background)
-        #if os(iOS)
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top in
-            if streams == nil { openTopInset = top }
-        }
-        .toolbar(.hidden, for: .navigationBar)
-        .background { InteractivePopGesture(isEnabled: true) }
-        // Ask Buno uses this title while it is on screen.
-        .askContext(AskContext(page: model))
-        .onChange(of: model.tmdbID ?? artwork?.tmdbID, initial: true) { _, tmdb in
-            guard let tmdb else { return }
-            let kindKey = model.isSeries ? "tv" : "movie"
-            BunoTaste.shared.recordOpen("\(kindKey):\(tmdb)")
-        }
+    }
+
+    var body: some View {
+        mainGeometry
+            .background(Palette.background)
+            #if os(iOS)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top in
+                if streams == nil { openTopInset = top }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .background { InteractivePopGesture(isEnabled: true) }
+            // Ask Buno uses this title while it is on screen.
+            .askContext(AskContext(page: model))
+            .onChange(of: trackedTMDB, initial: true) { _, tmdb in
+                guard let tmdb else { return }
+                let kindKey = model.isSeries ? "tv" : "movie"
+                BunoTaste.shared.recordOpen("\(kindKey):\(tmdb)")
+            }
         // Several versions open the Streams page in download mode, so you
         // choose a file on the same cards, with the file names, as for Play.
         .onChange(of: downloadState.versionChoice?.id) {
@@ -959,7 +965,7 @@ struct TitleToolbar: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(progress.title < 0.5)
             BackControl(action: back)
-                .padding(.leading, toolbar.backGutter - (ControlMetrics.minHeight - ControlMetrics.compactHeight) / 2)
+                .padding(.leading, toolbar.backGutter - (ControlMetrics.minHeight - ControlMetrics.compactHeight) / CGFloat(2))
                 .padding(.top, toolbar.paddingTop)
             // mirrors back: the compact title already keeps the same room on both sides. the account
             // pill (ask and the profile picture, or the picture alone) sits here as on the tab roots,

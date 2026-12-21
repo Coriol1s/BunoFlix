@@ -90,7 +90,7 @@ struct ListPageHeaderModifier: ViewModifier {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHidden(large && progress.title < 0.5)
             BackControl(identifier: "page-back") { dismiss() }
-                .padding(.leading, toolbar.backGutter - (ControlMetrics.minHeight - ControlMetrics.compactHeight) / 2)
+                .padding(.leading, toolbar.backGutter - (ControlMetrics.minHeight - ControlMetrics.compactHeight) / CGFloat(2))
                 .padding(.top, toolbar.paddingTop)
         }
         .frame(height: toolbar.height)

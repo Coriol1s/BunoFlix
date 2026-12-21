@@ -422,7 +422,7 @@ enum BunoSceneFinder {
                 model: .default,
                 instructions: "Pick the exact numbered plot sentence matching the requested moment and list keywords/sound cues."
             )
-            if let out = try? await session.respond(to: prompt, generating: BunoScenePlanOut.self, options: GenerationOptions(samplingMode: .greedy)) {
+            if let out = try? await session.respond(to: prompt, generating: BunoScenePlanOut.self, options: GenerationOptions(sampling: .greedy)) {
                 return ScenePlan(
                     sentence: out.content.sentenceIndex,
                     percent: out.content.percent,
@@ -450,7 +450,7 @@ enum BunoSceneFinder {
             let list = moments.enumerated().map { "\($0.offset) [\(formatTime($0.element.start))]: \($0.element.text)" }.joined(separator: "\n")
             let prompt = "Requested moment: \(question)\nPlot hint: \(plot)\nMoments:\n\(list)"
             let session = LanguageModelSession(model: .default, instructions: "Choose the single best matching moment index.")
-            if let out = try? await session.respond(to: prompt, generating: BunoScenePickOut.self, options: GenerationOptions(samplingMode: .greedy)) {
+            if let out = try? await session.respond(to: prompt, generating: BunoScenePickOut.self, options: GenerationOptions(sampling: .greedy)) {
                 return out.content.index
             }
         }
@@ -473,7 +473,7 @@ enum BunoSceneFinder {
                 if excerpt.isEmpty { continue }
                 let clipped = String(excerpt.prefix(2400))
                 let prompt = "Scene: \(question)\nHint: \(plotLine)\nExcerpt:\n\(clipped)"
-                if let out = try? await session.respond(to: prompt, generating: BunoSceneChunkScore.self, options: GenerationOptions(samplingMode: .greedy)) {
+                if let out = try? await session.respond(to: prompt, generating: BunoSceneChunkScore.self, options: GenerationOptions(sampling: .greedy)) {
                     if out.content.score > bestScore {
                         bestScore = out.content.score
                         bestChunk = i

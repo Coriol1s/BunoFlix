@@ -859,7 +859,7 @@ private struct StreamToolbar: View {
                     controls
                 }
             }
-            .padding(.leading, page.insets.leading + toolbar.backGutter - (ControlMetrics.minHeight - ControlMetrics.compactHeight) / 2)
+            .padding(.leading, page.insets.leading + toolbar.backGutter - (ControlMetrics.minHeight - ControlMetrics.compactHeight) / CGFloat(2))
             .padding(.trailing, page.insets.trailing + page.column.gutter)
             .padding(.top, toolbar.paddingTop)
             .frame(height: toolbar.height, alignment: .top)
