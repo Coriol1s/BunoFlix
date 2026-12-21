@@ -163,11 +163,12 @@ final class BunoRanker {
 
         _ = await history()
         var results: [String: [BunoCand]] = [:]
-        await withTaskGroup(of: (String, [BunoCand]).self) { group in
-            for (id, _) in plan {
-                group.addTask { @MainActor in (id, await self.row(id)) }
-            }
-            for await (id, items) in group { results[id] = items }
+        let tasks: [(String, Task<[BunoCand], Never>)] = plan.map { entry in
+            let id = entry.0
+            return (id, Task { @MainActor in await self.row(id) })
+        }
+        for (id, task) in tasks {
+            results[id] = await task.value
         }
         return plan.compactMap { id, title in
             guard let items = results[id], !items.isEmpty else { return nil }
