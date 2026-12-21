@@ -5258,6 +5258,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   Widget _buildTopOverlay(BuildContext context) {
     _scheduleOverlayMeasurement();
+    if (NavPrefs.touchLayout) return _buildNavTopOverlay(context);
     final l10n = AppLocalizations.of(context);
     final padding = MediaQuery.of(context).padding;
     // Apple TV reports its overscan margins as side insets, so a TV keeps the
@@ -5324,6 +5325,77 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                   size: 22,
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The TV app's top: Back and the title's own art on the left, the
+  /// AirPlay, Picture in Picture and rotation buttons on the right.
+  Widget _buildNavTopOverlay(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final padding = MediaQuery.of(context).padding;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: Container(
+        key: _topOverlayKey,
+        padding: EdgeInsets.only(
+          top: padding.top + 10,
+          left: math.max(24, padding.left + 8),
+          right: math.max(24, padding.right + 8),
+          bottom: 28,
+        ),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x99000000), Color(0x00000000)],
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _navGlassControl(
+              Icons.arrow_back_ios_new_rounded,
+              onPressed: _exitPlayback,
+              size: 18,
+              extent: 40,
+              tooltip: l10n.back,
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: _buildTitleInfo()),
+            if (_canMinimize) ...[
+              const SizedBox(width: 10),
+              _navGlassControl(
+                Icons.picture_in_picture_alt_rounded,
+                onPressed: _minimizePlayer,
+                size: 19,
+                extent: 40,
+                tooltip: l10n.playerTooltipMinimize,
+              ),
+            ],
+            ValueListenableBuilder<CastTargetKind?>(
+              valueListenable: _castService.activeKindNotifier,
+              builder: (context, _, _) => _navTopButtons(context),
+            ),
+            if (_prefs.get(UserPreferences.osdLockEnabled)) ...[
+              const SizedBox(width: 10),
+              _navGlassControl(
+                Icons.lock_outline,
+                onPressed: () {
+                  _hideTimer?.cancel();
+                  setState(() {
+                    _controlsVisible = false;
+                    _isOsdLocked = true;
+                  });
+                },
+                size: 18,
+                extent: 40,
+              ),
+            ],
           ],
         ),
       ),
@@ -5562,23 +5634,32 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             padding: sidePadding.copyWith(
               bottom: padding.bottom + AppSpacing.spaceSm,
             ),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
-                colors: [Colors.black87, Colors.transparent],
+                colors: NavPrefs.touchLayout
+                    ? const [Color(0xB3000000), Color(0x00000000)]
+                    : const [Colors.black87, Colors.transparent],
               ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildSeekbar(),
-                const SizedBox(height: AppSpacing.spaceXs),
-                if (_transportDocked)
-                  _buildDockedControlsRow()
-                else
-                  _buildSecondaryControlsRow(),
-              ],
+              children: NavPrefs.touchLayout && !_transportDocked
+                  ? [
+                      const SizedBox(height: 24),
+                      _buildSecondaryControlsRow(),
+                      const SizedBox(height: 10),
+                      _buildSeekbar(),
+                    ]
+                  : [
+                      _buildSeekbar(),
+                      const SizedBox(height: AppSpacing.spaceXs),
+                      if (_transportDocked)
+                        _buildDockedControlsRow()
+                      else
+                        _buildSecondaryControlsRow(),
+                    ],
             ),
           ),
         ],
@@ -6313,259 +6394,405 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     child: button.child,
   );
 
+  /// Every OSD button the player can show right now, keyed by its slot,
+  /// with the hidden ones already left out.
+  ({Map<OsdButton, Widget> byButton, bool isLandscape, double extent})
+  _osdButtons(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final item = _queue.currentItem;
+    final canFavorite =
+        !_isPrerollQueueItem(item) &&
+        ((_itemIdForQueueItem(item)?.isNotEmpty) ?? false);
+    final isFavorite = canFavorite && _queueItemIsFavorite(item);
+    final hasChapters =
+        item is AggregatedItem && _playingChapters(item).isNotEmpty;
+    final canBrowse = _canBrowseEpisodes(item);
+    final hasCast = _hasCastCrew(item);
+    final showSubtitleButton = _hasSubtitleChoices;
+    final quickSubtitles =
+        !PlatformDetection.isTV &&
+        _hasSubtitleStreams &&
+        _prefs.get(UserPreferences.quickSubtitleToggle);
+    final subtitleButtonIcon = _hasSubtitleStreams
+        ? Icons.subtitles_outlined
+        : Icons.download_rounded;
+    final hidden = osdButtonLayout.hidden(_prefs);
+    bool shows(OsdButton button) => !hidden.contains(button.id);
+
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
+    final scale = _osdButtonScale;
+    final rowSize = osdRowButtonSize(landscape: isLandscape);
+    final nav = NavPrefs.touchLayout;
+    final secondaryIconSize = nav ? 19.0 : rowSize.icon * scale;
+    final secondaryExtent = nav ? 40.0 : rowSize.extent * scale;
+    final secondaryTextSize = nav
+        ? 13.0
+        : isLandscape
+        ? AppTypography.fontSizeMd
+        : AppTypography.fontSizeSm;
+
+    final Widget? speedButton;
+    if (!shows(OsdButton.speed)) {
+      speedButton = null;
+    } else if (PlatformDetection.isTV) {
+      speedButton = _TvFocusButton(
+        extent: secondaryExtent,
+        tooltip: l10n.playerTooltipPlaybackSpeed,
+        onPressed: () {
+          _showControls();
+          _showSpeedSelector();
+        },
+        child: Text(
+          '${_speedLabel}x',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: secondaryTextSize,
+          ),
+        ),
+      );
+    } else {
+      speedButton = _buildSpeedButton(
+        extent: secondaryExtent,
+        textSize: secondaryTextSize,
+        tooltip: l10n.playerTooltipPlaybackSpeed,
+      );
+    }
+
+    final byButton = <OsdButton, Widget>{
+      if (shows(OsdButton.syncPlay) &&
+          _syncPlayManager?.state.enabled == true)
+        OsdButton.syncPlay: SyncPlayPlayerButton(
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+        ),
+      if (canFavorite && shows(OsdButton.favorite))
+        OsdButton.favorite: _controlButton(
+          isFavorite ? Icons.favorite : Icons.favorite_border,
+          onPressed: _toggleCurrentItemFavorite,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: isFavorite
+              ? l10n.contextMenuRemoveFromFavorites
+              : l10n.contextMenuAddToFavorites,
+          iconColor: isFavorite
+              ? Theme.of(context).colorScheme.error
+              : Colors.white,
+        ),
+      OsdButton.speed: ?speedButton,
+      if (hasChapters && shows(OsdButton.chapters))
+        OsdButton.chapters: _controlButton(
+          Icons.bookmark_outline_rounded,
+          onPressed: _showChapters,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: l10n.chapters,
+        ),
+      if (shows(OsdButton.queue) && _queueButtonEligible)
+        OsdButton.queue: _controlButton(
+          Icons.playlist_play_rounded,
+          onPressed: _showQueue,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: l10n.playerQueue,
+        ),
+      if (canBrowse && shows(OsdButton.episodes))
+        OsdButton.episodes: _controlButton(
+          Icons.video_library_outlined,
+          onPressed: _showEpisodes,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: l10n.episodes,
+        ),
+      if (showSubtitleButton && shows(OsdButton.subtitles))
+        OsdButton.subtitles: _controlButton(
+          subtitleButtonIcon,
+          onPressed: quickSubtitles
+              ? () => unawaited(_toggleSubtitlesQuick())
+              : () => _showTrackSelector(audio: false),
+          onLongPress: quickSubtitles
+              ? () => _showTrackSelector(audio: false)
+              : null,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: l10n.subtitles,
+        ),
+      if (shows(OsdButton.audio))
+        OsdButton.audio: _controlButton(
+          Icons.audiotrack_outlined,
+          onPressed: () => _showTrackSelector(audio: true),
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: l10n.audio,
+        ),
+      if (hasCast && shows(OsdButton.castAndCrew))
+        OsdButton.castAndCrew: _controlButton(
+          Icons.people_outline_rounded,
+          onPressed: () {
+            unawaited(_showCast());
+          },
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: l10n.castAndCrew,
+        ),
+      if (!PlatformDetection.isTV && shows(OsdButton.cast))
+        OsdButton.cast: _controlButton(
+          Icons.cast,
+          onPressed: _castToDevice,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: l10n.cast,
+        ),
+      // The controls for an active cast answer to the same switch, hiding
+      // the cast button and keeping its controls would read as a bug.
+      if (!PlatformDetection.isTV &&
+          _castService.activeKind != null &&
+          shows(OsdButton.cast))
+        OsdButton.castControls: _controlButton(
+          switch (_castService.activeKind!) {
+            CastTargetKind.googleCast => Icons.cast_connected,
+            CastTargetKind.airPlay => Icons.airplay,
+            _ => Icons.router,
+          },
+          onPressed: _showCastControls,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: l10n.playerTooltipCastControls,
+        ),
+      if (PlatformDetection.useDesktopUi &&
+          _castService.activeKind == null &&
+          shows(OsdButton.volume))
+        OsdButton.volume: _buildVolumeButton(
+          extent: secondaryExtent,
+          iconSize: secondaryIconSize,
+          tooltip: l10n.playerTooltipVolume,
+        ),
+      if (shows(OsdButton.quality))
+        OsdButton.quality: _buildBitrateButton(
+          extent: secondaryExtent,
+          iconSize: secondaryIconSize,
+          tooltip: l10n.playerTooltipPlaybackQuality,
+        ),
+      if (shows(OsdButton.zoom))
+        OsdButton.zoom: _buildZoomButton(
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: _letterboxCropOsd
+              ? _tooltipMessage(
+                  l10n.shortcutRecropBlackBars,
+                  shortcut: _recropShortcutLabel(l10n),
+                )
+              : l10n.playerZoomMode,
+        ),
+      if (PlatformDetection.isMobile && shows(OsdButton.orientation))
+        OsdButton.orientation: _controlButton(
+          _forcedLandscape
+              ? Icons.screen_lock_landscape_outlined
+              : Icons.screen_rotation_outlined,
+          onPressed: _toggleOrientationLock,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: _forcedLandscape
+              ? l10n.playerTooltipUnlockOrientation
+              : l10n.playerTooltipLockLandscape,
+        ),
+      if (shows(OsdButton.info))
+        OsdButton.info: _controlButton(
+          Icons.info_outline_rounded,
+          onPressed: _showStreamInfo,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: _tooltipMessage(l10n.playbackInformation, shortcut: 'I'),
+        ),
+      if (shows(OsdButton.pictureInPicture) &&
+          !_castOwnsTransport &&
+          (_activeHtmlVideoBackend?.supportsPictureInPicture ?? false))
+        OsdButton.pictureInPicture: _controlButton(
+          _isInBrowserPiP
+              ? Icons.picture_in_picture_rounded
+              : Icons.picture_in_picture_alt_rounded,
+          onPressed: _toggleBrowserPiP,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: _isInBrowserPiP
+              ? _tooltipMessage(l10n.playerTooltipExitPictureInPicture)
+              : _tooltipMessage(l10n.playerTooltipPictureInPicture),
+        ),
+      if (PlatformDetection.useDesktopUi && shows(OsdButton.fullscreen))
+        OsdButton.fullscreen: _controlButton(
+          _isDesktopFullscreen
+              ? Icons.fullscreen_exit_rounded
+              : Icons.fullscreen_rounded,
+          onPressed: _toggleDesktopFullscreen,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: _isDesktopFullscreen
+              ? _tooltipMessage(
+                  l10n.playerTooltipExitFullscreen,
+                  shortcut: 'Esc',
+                )
+              : _tooltipMessage(
+                  l10n.playerTooltipEnterFullscreen,
+                  shortcut: 'F11',
+                ),
+        ),
+      if (PlatformDetection.useDesktopUi &&
+          !PlatformDetection.isWeb &&
+          !_isDesktopFullscreen &&
+          shows(OsdButton.floatOnTop))
+        OsdButton.floatOnTop: _controlButton(
+          _isAlwaysOnTop ? Icons.push_pin : Icons.push_pin_outlined,
+          onPressed: _toggleAlwaysOnTop,
+          size: secondaryIconSize,
+          extent: secondaryExtent,
+          tooltip: _isAlwaysOnTop
+              ? _tooltipMessage(l10n.playerTooltipExitFloatOnTop)
+              : _tooltipMessage(l10n.playerTooltipFloatOnTop),
+        ),
+    };
+    return (byButton: byButton, isLandscape: isLandscape, extent: secondaryExtent);
+  }
+
+  // ── Navigator / Apple TV layout ─────────────────────────────────────────
+
+  /// Up top on the right, as in the TV app.
+  static const _navTopSet = {
+    OsdButton.pictureInPicture,
+    OsdButton.cast,
+    OsdButton.castControls,
+    OsdButton.orientation,
+  };
+
+  /// Beside the timeline, always in view.
+  static const _navPrimarySet = {
+    OsdButton.subtitles,
+    OsdButton.audio,
+    OsdButton.speed,
+    OsdButton.quality,
+    OsdButton.syncPlay,
+    OsdButton.volume,
+  };
+
+  List<(OsdButton, Widget)> _navOrdered(Map<OsdButton, Widget> byButton) => [
+    for (final button in osdButtonLayout.ordered(
+      OsdButton.values,
+      (button) => button.id,
+      _prefs,
+    ))
+      if (byButton[button] != null) (button, byButton[button]!),
+  ];
+
+  Widget _navTopButtons(BuildContext context) {
+    final buttons = [
+      for (final (b, w) in _navOrdered(_osdButtons(context).byButton))
+        if (_navTopSet.contains(b)) w,
+    ];
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final w in buttons) ...[const SizedBox(width: 10), w],
+      ],
+    );
+  }
+
+  /// The buttons beside the timeline, with everything else behind "…".
+  Widget _navBottomButtons(Map<OsdButton, Widget> byButton) {
+    final ordered = _navOrdered(byButton);
+    final primary = [
+      for (final (b, w) in ordered)
+        if (_navPrimarySet.contains(b)) w,
+    ];
+    final more = [
+      for (final (b, w) in ordered)
+        if (!_navPrimarySet.contains(b) && !_navTopSet.contains(b)) w,
+    ];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        for (final w in primary) ...[w, const SizedBox(width: 8)],
+        if (more.isNotEmpty)
+          Builder(
+            builder: (buttonContext) => _navGlassControl(
+              Icons.more_horiz_rounded,
+              onPressed: () => _showNavMoreMenu(buttonContext, more),
+              size: 20,
+              extent: 40,
+              tooltip: AppLocalizations.of(context).more,
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _showNavMoreMenu(BuildContext anchor, List<Widget> buttons) {
+    final entries = [
+      for (final w in buttons)
+        if (w is _OsdMeta) w,
+    ];
+    if (entries.isEmpty) return;
+    _hideTimer?.cancel();
+    final box = anchor.findRenderObject() as RenderBox?;
+    final screen = MediaQuery.sizeOf(context);
+    final origin = box?.localToGlobal(Offset.zero) ?? Offset(screen.width - 60, screen.height - 80);
+    final right = screen.width - origin.dx - (box?.size.width ?? 40);
+    final bottom = screen.height - origin.dy + 8;
+    unawaited(
+      showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: AppLocalizations.of(context).close,
+        barrierColor: const Color(0x33000000),
+        transitionDuration: const Duration(milliseconds: 180),
+        transitionBuilder: (_, anim, _, child) => FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            alignment: Alignment.bottomRight,
+            scale: Tween(begin: 0.92, end: 1.0).animate(
+              CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
+        ),
+        pageBuilder: (dialogContext, _, _) => Stack(
+          children: [
+            Positioned(
+              right: right,
+              bottom: bottom,
+              child: NavGlassMenu(
+                children: [
+                  for (final e in entries)
+                    NavGlassMenuItem(
+                      icon: e.icon,
+                      iconColor: e.iconColor,
+                      label: e.label ?? '',
+                      onTap: () {
+                        Navigator.of(dialogContext).pop();
+                        _handleControlButtonPress(e.onPressed);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ).whenComplete(() {
+        if (mounted) _showControls();
+      }),
+    );
+  }
+
   Widget _buildSecondaryControlsRow() {
     return ValueListenableBuilder<CastTargetKind?>(
       valueListenable: _castService.activeKindNotifier,
       builder: (context, _, _) {
-        final l10n = AppLocalizations.of(context);
-        final item = _queue.currentItem;
-        final canFavorite =
-            !_isPrerollQueueItem(item) &&
-            ((_itemIdForQueueItem(item)?.isNotEmpty) ?? false);
-        final isFavorite = canFavorite && _queueItemIsFavorite(item);
-        final hasChapters =
-            item is AggregatedItem && _playingChapters(item).isNotEmpty;
-        final canBrowse = _canBrowseEpisodes(item);
-        final hasCast = _hasCastCrew(item);
-        final showSubtitleButton = _hasSubtitleChoices;
-        final quickSubtitles =
-            !PlatformDetection.isTV &&
-            _hasSubtitleStreams &&
-            _prefs.get(UserPreferences.quickSubtitleToggle);
-        final subtitleButtonIcon = _hasSubtitleStreams
-            ? Icons.subtitles_outlined
-            : Icons.download_rounded;
-        final hidden = osdButtonLayout.hidden(_prefs);
-        bool shows(OsdButton button) => !hidden.contains(button.id);
-
-        final isLandscape =
-            MediaQuery.of(context).orientation == Orientation.landscape;
-        final scale = _osdButtonScale;
-        final rowSize = osdRowButtonSize(landscape: isLandscape);
-        final secondaryIconSize = rowSize.icon * scale;
-        final secondaryExtent = rowSize.extent * scale;
-        final secondaryTextSize = isLandscape
-            ? AppTypography.fontSizeMd
-            : AppTypography.fontSizeSm;
-
-        final Widget? speedButton;
-        if (!shows(OsdButton.speed)) {
-          speedButton = null;
-        } else if (PlatformDetection.isTV) {
-          speedButton = _TvFocusButton(
-            extent: secondaryExtent,
-            tooltip: l10n.playerTooltipPlaybackSpeed,
-            onPressed: () {
-              _showControls();
-              _showSpeedSelector();
-            },
-            child: Text(
-              '${_speedLabel}x',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: secondaryTextSize,
-              ),
-            ),
-          );
-        } else {
-          speedButton = _buildSpeedButton(
-            extent: secondaryExtent,
-            textSize: secondaryTextSize,
-            tooltip: l10n.playerTooltipPlaybackSpeed,
-          );
+        final built = _osdButtons(context);
+        final byButton = built.byButton;
+        final isLandscape = built.isLandscape;
+        final secondaryExtent = built.extent;
+        if (NavPrefs.touchLayout && !_transportDocked) {
+          return _navBottomButtons(byButton);
         }
-
-        final byButton = <OsdButton, Widget>{
-          if (shows(OsdButton.syncPlay) &&
-              _syncPlayManager?.state.enabled == true)
-            OsdButton.syncPlay: SyncPlayPlayerButton(
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-            ),
-          if (canFavorite && shows(OsdButton.favorite))
-            OsdButton.favorite: _controlButton(
-              isFavorite ? Icons.favorite : Icons.favorite_border,
-              onPressed: _toggleCurrentItemFavorite,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: isFavorite
-                  ? l10n.contextMenuRemoveFromFavorites
-                  : l10n.contextMenuAddToFavorites,
-              iconColor: isFavorite
-                  ? Theme.of(context).colorScheme.error
-                  : Colors.white,
-            ),
-          OsdButton.speed: ?speedButton,
-          if (hasChapters && shows(OsdButton.chapters))
-            OsdButton.chapters: _controlButton(
-              Icons.bookmark_outline_rounded,
-              onPressed: _showChapters,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: l10n.chapters,
-            ),
-          if (shows(OsdButton.queue) && _queueButtonEligible)
-            OsdButton.queue: _controlButton(
-              Icons.playlist_play_rounded,
-              onPressed: _showQueue,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: l10n.playerQueue,
-            ),
-          if (canBrowse && shows(OsdButton.episodes))
-            OsdButton.episodes: _controlButton(
-              Icons.video_library_outlined,
-              onPressed: _showEpisodes,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: l10n.episodes,
-            ),
-          if (showSubtitleButton && shows(OsdButton.subtitles))
-            OsdButton.subtitles: _controlButton(
-              subtitleButtonIcon,
-              onPressed: quickSubtitles
-                  ? () => unawaited(_toggleSubtitlesQuick())
-                  : () => _showTrackSelector(audio: false),
-              onLongPress: quickSubtitles
-                  ? () => _showTrackSelector(audio: false)
-                  : null,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: l10n.subtitles,
-            ),
-          if (shows(OsdButton.audio))
-            OsdButton.audio: _controlButton(
-              Icons.audiotrack_outlined,
-              onPressed: () => _showTrackSelector(audio: true),
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: l10n.audio,
-            ),
-          if (hasCast && shows(OsdButton.castAndCrew))
-            OsdButton.castAndCrew: _controlButton(
-              Icons.people_outline_rounded,
-              onPressed: () {
-                unawaited(_showCast());
-              },
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: l10n.castAndCrew,
-            ),
-          if (!PlatformDetection.isTV && shows(OsdButton.cast))
-            OsdButton.cast: _controlButton(
-              Icons.cast,
-              onPressed: _castToDevice,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: l10n.cast,
-            ),
-          // The controls for an active cast answer to the same switch, hiding
-          // the cast button and keeping its controls would read as a bug.
-          if (!PlatformDetection.isTV &&
-              _castService.activeKind != null &&
-              shows(OsdButton.cast))
-            OsdButton.castControls: _controlButton(
-              switch (_castService.activeKind!) {
-                CastTargetKind.googleCast => Icons.cast_connected,
-                CastTargetKind.airPlay => Icons.airplay,
-                _ => Icons.router,
-              },
-              onPressed: _showCastControls,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: l10n.playerTooltipCastControls,
-            ),
-          if (PlatformDetection.useDesktopUi &&
-              _castService.activeKind == null &&
-              shows(OsdButton.volume))
-            OsdButton.volume: _buildVolumeButton(
-              extent: secondaryExtent,
-              iconSize: secondaryIconSize,
-              tooltip: l10n.playerTooltipVolume,
-            ),
-          if (shows(OsdButton.quality))
-            OsdButton.quality: _buildBitrateButton(
-              extent: secondaryExtent,
-              iconSize: secondaryIconSize,
-              tooltip: l10n.playerTooltipPlaybackQuality,
-            ),
-          if (shows(OsdButton.zoom))
-            OsdButton.zoom: _buildZoomButton(
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: _letterboxCropOsd
-                  ? _tooltipMessage(
-                      l10n.shortcutRecropBlackBars,
-                      shortcut: _recropShortcutLabel(l10n),
-                    )
-                  : l10n.playerZoomMode,
-            ),
-          if (PlatformDetection.isMobile && shows(OsdButton.orientation))
-            OsdButton.orientation: _controlButton(
-              _forcedLandscape
-                  ? Icons.screen_lock_landscape_outlined
-                  : Icons.screen_rotation_outlined,
-              onPressed: _toggleOrientationLock,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: _forcedLandscape
-                  ? l10n.playerTooltipUnlockOrientation
-                  : l10n.playerTooltipLockLandscape,
-            ),
-          if (shows(OsdButton.info))
-            OsdButton.info: _controlButton(
-              Icons.info_outline_rounded,
-              onPressed: _showStreamInfo,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: _tooltipMessage(l10n.playbackInformation, shortcut: 'I'),
-            ),
-          if (shows(OsdButton.pictureInPicture) &&
-              !_castOwnsTransport &&
-              (_activeHtmlVideoBackend?.supportsPictureInPicture ?? false))
-            OsdButton.pictureInPicture: _controlButton(
-              _isInBrowserPiP
-                  ? Icons.picture_in_picture_rounded
-                  : Icons.picture_in_picture_alt_rounded,
-              onPressed: _toggleBrowserPiP,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: _isInBrowserPiP
-                  ? _tooltipMessage(l10n.playerTooltipExitPictureInPicture)
-                  : _tooltipMessage(l10n.playerTooltipPictureInPicture),
-            ),
-          if (PlatformDetection.useDesktopUi && shows(OsdButton.fullscreen))
-            OsdButton.fullscreen: _controlButton(
-              _isDesktopFullscreen
-                  ? Icons.fullscreen_exit_rounded
-                  : Icons.fullscreen_rounded,
-              onPressed: _toggleDesktopFullscreen,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: _isDesktopFullscreen
-                  ? _tooltipMessage(
-                      l10n.playerTooltipExitFullscreen,
-                      shortcut: 'Esc',
-                    )
-                  : _tooltipMessage(
-                      l10n.playerTooltipEnterFullscreen,
-                      shortcut: 'F11',
-                    ),
-            ),
-          if (PlatformDetection.useDesktopUi &&
-              !PlatformDetection.isWeb &&
-              !_isDesktopFullscreen &&
-              shows(OsdButton.floatOnTop))
-            OsdButton.floatOnTop: _controlButton(
-              _isAlwaysOnTop ? Icons.push_pin : Icons.push_pin_outlined,
-              onPressed: _toggleAlwaysOnTop,
-              size: secondaryIconSize,
-              extent: secondaryExtent,
-              tooltip: _isAlwaysOnTop
-                  ? _tooltipMessage(l10n.playerTooltipExitFloatOnTop)
-                  : _tooltipMessage(l10n.playerTooltipFloatOnTop),
-            ),
-        };
 
         final secondaryButtons = _wireTvSecondaryEnds([
           for (final button in osdButtonLayout.ordered(
@@ -7547,6 +7774,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               onPressed: _manager.previous,
               size: size,
               extent: extent,
+              center: true,
               tooltip: l10n.playerTooltipPrevious,
             ),
             OsdTransportButton.seekBack => _controlButton(
@@ -7555,6 +7783,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                   _seekRelative(-_prefs.get(UserPreferences.skipBackLength)),
               size: size,
               extent: extent,
+              center: true,
               tooltip: _tooltipMessage(
                 l10n.playerTooltipSeekBack,
                 shortcut: 'Left',
@@ -7566,6 +7795,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                   isPlaying ? _manager.pause() : _resumeWithConfiguredRewind(),
               size: size,
               extent: extent,
+              center: true,
               focusNode: _primaryPlayFocus,
               tooltip: _tooltipMessage(
                 isPlaying ? l10n.pause : l10n.play,
@@ -7578,6 +7808,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                   _seekRelative(_prefs.get(UserPreferences.skipForwardLength)),
               size: size,
               extent: extent,
+              center: true,
               tooltip: _tooltipMessage(
                 l10n.playerTooltipSeekForward,
                 shortcut: 'Right',
@@ -7588,6 +7819,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               onPressed: _manager.next,
               size: size,
               extent: extent,
+              center: true,
               tooltip: l10n.next,
             ),
           },
@@ -7606,6 +7838,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     FocusNode? focusNode,
     Color iconColor = Colors.white,
     VoidCallback? onRightBoundary,
+    bool center = false,
   }) {
     if (PlatformDetection.isTV) {
       return _TvFocusButton(
@@ -7618,15 +7851,24 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       );
     }
     final Widget button = NavPrefs.touchLayout
-        ? _navGlassControl(
-            icon,
-            onPressed: onPressed,
-            size: size,
-            extent: extent,
-            focusNode: focusNode,
-            iconColor: iconColor,
-            tooltip: tooltip,
-          )
+        ? (center
+              ? _navBareControl(
+                  icon,
+                  onPressed: onPressed,
+                  size: size,
+                  extent: extent,
+                  focusNode: focusNode,
+                  tooltip: tooltip,
+                )
+              : _navGlassControl(
+                  icon,
+                  onPressed: onPressed,
+                  size: size,
+                  extent: extent,
+                  focusNode: focusNode,
+                  iconColor: iconColor,
+                  tooltip: tooltip,
+                ))
         : SizedBox(
             width: extent,
             height: extent,
@@ -7639,10 +7881,63 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               constraints: const BoxConstraints(),
             ),
           );
-    if (onLongPress == null) return button;
-    return GestureDetector(
-      onLongPress: () => _handleControlButtonPress(onLongPress),
-      child: button,
+    final Widget wrapped = onLongPress == null
+        ? button
+        : GestureDetector(
+            onLongPress: () => _handleControlButtonPress(onLongPress),
+            child: button,
+          );
+    if (!NavPrefs.touchLayout) return wrapped;
+    return _OsdMeta(
+      icon: icon,
+      label: tooltip,
+      iconColor: iconColor,
+      onPressed: onPressed,
+      child: wrapped,
+    );
+  }
+
+  /// The TV app's centre controls: bare white symbols with a soft shadow.
+  Widget _navBareControl(
+    IconData icon, {
+    required VoidCallback onPressed,
+    required double size,
+    required double extent,
+    FocusNode? focusNode,
+    String? tooltip,
+  }) {
+    final glyph = size * (extent >= 64 ? 1.18 : 1.0);
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: SizedBox(
+        width: extent,
+        height: extent,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkResponse(
+            focusNode: focusNode,
+            radius: extent * 0.55,
+            splashColor: const Color(0x22FFFFFF),
+            highlightColor: const Color(0x12FFFFFF),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              _handleControlButtonPress(onPressed);
+            },
+            child: Center(
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  boxShadow: [
+                    BoxShadow(color: Color(0x40000000), blurRadius: 18),
+                  ],
+                  shape: BoxShape.circle,
+                ),
+                child: AdaptiveIcon(icon, color: Colors.white, size: glyph),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -7818,6 +8113,38 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     double textSize = AppTypography.fontSizeSm,
     String? tooltip,
   }) {
+    if (NavPrefs.touchLayout) {
+      return Semantics(
+        button: true,
+        label: tooltip,
+        child: SizedBox(
+          width: extent,
+          height: extent,
+          child: Material(
+            color: const Color(0x24FFFFFF),
+            shape: const CircleBorder(side: BorderSide(color: Color(0x33FFFFFF))),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                _showControls();
+                _showSpeedSelector();
+              },
+              child: Center(
+                child: Text(
+                  '${_speedLabel}×',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       width: extent,
       height: extent,
@@ -7992,11 +8319,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   void _showBitrateSelector() {
     final l10n = AppLocalizations.of(context);
-    final options = <int?>[null, 40, 20, 12, 8, 4, 2];
+    // The same steps as Settings › Max streaming bitrate. Auto is that
+    // setting, so it says what it comes to.
+    final options = <int?>[null, 200, 120, 80, 60, 40, 20, 10, 5, 2, 1];
     final current = _manager.maxBitrateOverrideMbps;
+    final setting = _prefs.get(UserPreferences.maxBitrate);
+    final settingMbps = int.tryParse(setting);
 
-    String label(int? mbps) =>
-        mbps == null ? l10n.auto : l10n.bitrateValueMbps(mbps);
+    String label(int? mbps) => mbps == null
+        ? (settingMbps == null
+              ? l10n.auto
+              : '${l10n.auto} (up to ${l10n.bitrateValueMbps(settingMbps)})')
+        : l10n.bitrateValueMbps(mbps);
 
     final trackOptions = options
         .map((mbps) => TrackOption(label: label(mbps)))
@@ -9412,4 +9746,26 @@ class _PlayerRowTileState extends State<_PlayerRowTile> {
       ),
     );
   }
+}
+
+
+/// A player button with what it does, so Navigator style can list it in the
+/// "…" menu as well as draw it.
+class _OsdMeta extends StatelessWidget {
+  final IconData icon;
+  final String? label;
+  final Color iconColor;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  const _OsdMeta({
+    required this.icon,
+    required this.label,
+    required this.iconColor,
+    required this.onPressed,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) => child;
 }

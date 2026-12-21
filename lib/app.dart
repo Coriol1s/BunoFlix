@@ -1,4 +1,5 @@
 import 'navigator/nav_ask.dart';
+import 'navigator/nav_prefs.dart';
 import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
@@ -103,6 +104,7 @@ class _MoonfinAppState extends State<MoonfinApp> {
         _prefs.set(UserPreferences.keyboardStyle, style);
     _themeController = AppThemeController.fromPreferences(_prefs);
     unawaited(NavAsk.init());
+    NavPrefs.applyOnce();
     attachPreviewBridge(_themeController);
     _lastResolvedLocale = _resolveLocale();
     AppUiIdiomResolver.setOverride(_prefs.get(UserPreferences.interfaceStyle));

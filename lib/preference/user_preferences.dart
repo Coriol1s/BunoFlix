@@ -2099,7 +2099,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final continueWatchingDefaultAction = EnumPreference(
     key: 'pref_continue_watching_default_action',
-    defaultValue: ContinueWatchingDefaultAction.details,
+    defaultValue: ContinueWatchingDefaultAction.play,
     values: ContinueWatchingDefaultAction.values,
   );
 
@@ -3562,7 +3562,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final skipForwardLength = Preference(
     key: 'skipForwardLength',
-    defaultValue: 30000,
+    defaultValue: 10000,
   );
 
   static final appleTvClickpadSeekMode = EnumPreference(

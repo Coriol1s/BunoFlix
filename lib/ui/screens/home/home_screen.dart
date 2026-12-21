@@ -7251,7 +7251,12 @@ class _ContentRowsState extends State<_ContentRows>
       return false;
     }
     context.push(
-      Destinations.item(item.id, serverId: item.serverId, autoPlay: true),
+      Destinations.item(
+        item.id,
+        serverId: item.serverId,
+        autoPlay: true,
+        playOnly: true,
+      ),
     );
     return true;
   }

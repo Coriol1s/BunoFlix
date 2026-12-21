@@ -48,6 +48,23 @@ class NavPrefs {
     defaultValue: true,
   );
 
+  static const _seekTenDone = Preference<bool>(
+    key: 'buno_seek_ten_done',
+    defaultValue: false,
+  );
+
+  /// Once: skips become 10 seconds both ways, as asked. Settings › Video
+  /// playback still changes them.
+  static void applyOnce() {
+    if (!GetIt.instance.isRegistered<UserPreferences>()) return;
+    final p = _prefs;
+    if (p.get(_seekTenDone)) return;
+    if (p.get(UserPreferences.skipForwardLength) == 30000) {
+      p.set(UserPreferences.skipForwardLength, 10000);
+    }
+    p.set(_seekTenDone, true);
+  }
+
   static UserPreferences get _prefs => GetIt.instance<UserPreferences>();
 
   static bool get enabled =>

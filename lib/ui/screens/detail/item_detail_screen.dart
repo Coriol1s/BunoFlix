@@ -63,6 +63,7 @@ import 'frost/frost_detail_content.dart';
 import 'marquee/marquee_detail_content.dart';
 import 'marquee/marquee_ticket.dart';
 import 'navigator/navigator_detail_content.dart';
+import '../../../navigator/nav_launch.dart';
 import '../../../navigator/nav_prefs.dart';
 import 'premiere/premiere_detail_content.dart';
 import 'quick_look/quick_look_detail_content.dart';
@@ -326,6 +327,10 @@ class ItemDetailScreen extends StatefulWidget {
   final String itemId;
   final String? serverId;
   final bool autoPlay;
+
+  /// Continue Watching's tap: play straight away, show only a loading screen
+  /// meanwhile, and close along with the player.
+  final bool playOnly;
   final String? libraryId;
 
   /// Only used to resolve an IMDb-keyed Seerr id by searching for it.
@@ -348,6 +353,7 @@ class ItemDetailScreen extends StatefulWidget {
     required this.itemId,
     this.serverId,
     this.autoPlay = false,
+    this.playOnly = false,
     this.seerrTitle,
     this.contextSeasonId,
     this.quickLook = false,
@@ -445,9 +451,19 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
     routeLifecycleObserver.subscribe(this, route);
   }
 
+  bool _playOnlyLeft = false;
+
   @override
   void didPopNext() {
     super.didPopNext();
+    if (widget.playOnly && _playOnlyLeft) {
+      // Back from the player: Continue Watching never showed this page, so
+      // it goes too.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
+      });
+      return;
+    }
 
     unawaited(_viewModel.syncUserDataIfStale());
 
@@ -487,6 +503,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
   @override
   void didPushNext() {
     super.didPushNext();
+    if (widget.playOnly) _playOnlyLeft = true;
     _focusedBackdropDebounce?.cancel();
     // This screen stays mounted under the pushed route, so dispose does not run.
     // Stop the theme so it does not keep playing over the screen on top; the
@@ -778,6 +795,22 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
       return RequestInitialFocus(
         targetNode: node,
         child: QuickLookFrame(child: _buildBody(context)),
+      );
+    }
+
+    if (widget.playOnly) {
+      // The page still builds underneath, since it does the playing, but all
+      // that shows is a black loading screen until the player opens.
+      return Stack(
+        children: [
+          Offstage(child: _buildBody(context)),
+          const Positioned.fill(
+            child: ColoredBox(
+              color: Colors.black,
+              child: Center(child: NavLaunchMark()),
+            ),
+          ),
+        ],
       );
     }
 

@@ -215,6 +215,7 @@ class Destinations {
     String? seasonContext,
     bool full = false,
     String? libraryId,
+    bool playOnly = false,
   }) {
     // A book series id carries its name, which can hold a slash or a question
     // mark.
@@ -222,6 +223,7 @@ class Destinations {
     final params = <String>[
       if (serverId != null) 'serverId=$serverId',
       if (autoPlay) 'autoPlay=true',
+      if (autoPlay && playOnly) 'playOnly=true',
       if (seasonContext != null && seasonContext.isNotEmpty)
         'seasonContext=${Uri.encodeQueryComponent(seasonContext)}',
       if (full) 'full=true',

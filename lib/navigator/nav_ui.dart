@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -516,6 +517,116 @@ class NavAskButton extends StatelessWidget {
         ),
         alignment: Alignment.center,
         child: NavAskGlyph(size: size * 0.62),
+      ),
+    );
+  }
+}
+
+/// The TV app's pop-up menu: a frosted panel of rows.
+class NavGlassMenu extends StatelessWidget {
+  final List<Widget> children;
+  final double width;
+  final String? title;
+  const NavGlassMenu({super.key, required this.children, this.width = 248, this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: Container(
+            width: width,
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+            ),
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: const Color(0xB8343438),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0x29FFFFFF)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (title != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                      child: Text(
+                        title!,
+                        style: Nav.style(13, weight: FontWeight.w600, color: Nav.textMuted),
+                      ),
+                    ),
+                  ...children,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class NavGlassMenuItem extends StatelessWidget {
+  final IconData? icon;
+  final Color iconColor;
+  final String label;
+  final String? detail;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const NavGlassMenuItem({
+    super.key,
+    this.icon,
+    this.iconColor = Colors.white,
+    required this.label,
+    this.detail,
+    this.selected = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      splashColor: const Color(0x1FFFFFFF),
+      highlightColor: const Color(0x14FFFFFF),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 22,
+                child: selected
+                    ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
+                    : (icon != null ? Icon(icon, size: 19, color: iconColor) : null),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label, style: Nav.style(15, weight: selected ? FontWeight.w600 : FontWeight.w500)),
+                    if (detail != null && detail!.isNotEmpty)
+                      Text(detail!, style: Nav.style(12, color: Nav.textMuted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

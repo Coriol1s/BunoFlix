@@ -513,6 +513,8 @@ final appRouter = GoRouter(
           itemId: itemId,
           serverId: serverId,
           autoPlay: autoPlay,
+          playOnly:
+              autoPlay && state.uri.queryParameters['playOnly'] == 'true',
           contextSeasonId: contextSeasonId,
           quickLook: quickLook,
           libraryId: libraryId,

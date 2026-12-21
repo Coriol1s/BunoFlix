@@ -1,3 +1,6 @@
+import 'dart:ui' show ImageFilter;
+
+import '../../navigator/nav_prefs.dart';
 import 'dart:math' as math;
 
 import 'package:custom_tv_text_field/custom_tv_text_field.dart';
@@ -152,6 +155,25 @@ Widget playerDialogPanel({
   required EdgeInsets padding,
   required Widget child,
 }) {
+  if (NavPrefs.touchLayout) {
+    // The TV app's frosted pop-up.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+        child: Container(
+          constraints: constraints,
+          padding: padding,
+          decoration: BoxDecoration(
+            color: const Color(0xC22C2C30),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0x29FFFFFF)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
   final glass = AppColorScheme.isGlass;
   final panel = Container(
     constraints: constraints,
@@ -331,7 +353,9 @@ class _TrackRowState extends State<_TrackRow> {
         onTap: widget.onTap,
         child: Container(
           width: double.infinity,
-          color: _isFocused ? focusColor.withValues(alpha: 0.2) : Colors.transparent,
+          color: _isFocused
+              ? (NavPrefs.touchLayout ? const Color(0x1FFFFFFF) : focusColor.withValues(alpha: 0.2))
+              : Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           child: Row(
             children: [
@@ -343,8 +367,12 @@ class _TrackRowState extends State<_TrackRow> {
               else if (widget.isSelected)
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
-                  child: Icon(Icons.check_circle, color: AppColorScheme.accent, size: 20),
+                  child: NavPrefs.touchLayout
+                      ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
+                      : Icon(Icons.check_circle, color: AppColorScheme.accent, size: 20),
                 )
+              else if (NavPrefs.touchLayout)
+                const SizedBox(width: 32)
               else
                 const Padding(
                   padding: EdgeInsets.only(right: 12),
