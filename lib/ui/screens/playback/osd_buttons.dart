@@ -1,3 +1,4 @@
+import '../../../navigator/nav_prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 import 'package:playback_core/playback_core.dart';
@@ -259,7 +260,7 @@ Widget osdButtonRow({
 
 /// The seek bar's look. A TV whitens the thumb while the bar has focus.
 SliderThemeData osdSeekBarTheme({required bool thumbFocused}) =>
-    SliderThemeData(
+    NavPrefs.touchLayout ? _navSeekBarTheme() : SliderThemeData(
       trackHeight: 4,
       thumbShape: const RoundSliderThumbShape(
         enabledThumbRadius: TrickplayPreviewLayout.seekThumbRadius,
@@ -272,4 +273,23 @@ SliderThemeData osdSeekBarTheme({required bool thumbFocused}) =>
           ? Colors.white
           : AppColorScheme.rangeThumb,
       overlayColor: AppColorScheme.rangeThumb.withValues(alpha: 0.2),
+    );
+
+
+/// Navigator's pill timeline: a thick rounded track, a white fill, the
+/// buffered range in a fainter white and a small thumb.
+SliderThemeData _navSeekBarTheme() => const SliderThemeData(
+      trackHeight: 7,
+      thumbShape: RoundSliderThumbShape(
+        enabledThumbRadius: 7,
+        elevation: 0,
+        pressedElevation: 0,
+      ),
+      overlayShape: RoundSliderOverlayShape(overlayRadius: 20),
+      trackShape: RoundedRectSliderTrackShape(),
+      activeTrackColor: Color(0xFFFAFAFA),
+      secondaryActiveTrackColor: Color(0x59FFFFFF),
+      inactiveTrackColor: Color(0x33FFFFFF),
+      thumbColor: Color(0xFFFFFFFF),
+      overlayColor: Color(0x1FFFFFFF),
     );

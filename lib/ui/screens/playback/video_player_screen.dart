@@ -1,3 +1,6 @@
+import '../../../navigator/nav_prefs.dart';
+import '../../../navigator/nav_ui.dart';
+import '../../../navigator/nav_detail_bits.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -5419,7 +5422,27 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             overflow: TextOverflow.ellipsis,
           ),
         ],
+        if (NavPrefs.touchLayout && item is AggregatedItem)
+          _navPlayerBadges(item),
       ],
+    );
+  }
+
+  /// Dolby Vision, HDR, Atmos and 4K, as chips under the title.
+  Widget _navPlayerBadges(AggregatedItem item) {
+    final b = NavVideoBadges.of(item);
+    final chips = <Widget>[
+      if (b.uhd) const NavChip(text: '4K'),
+      if (b.dolbyVision)
+        const NavChip(leading: NavDolbyMark(), text: 'Vision')
+      else if (b.hdr)
+        const NavChip(text: 'HDR'),
+      if (b.atmos) const NavChip(leading: NavDolbyMark(), text: 'Atmos'),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(spacing: 6, runSpacing: 6, children: chips),
     );
   }
 
@@ -7594,22 +7617,72 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         child: AdaptiveIcon(icon, color: iconColor, size: size),
       );
     }
-    final button = SizedBox(
-      width: extent,
-      height: extent,
-      child: IconButton(
-        focusNode: focusNode,
-        onPressed: () => _handleControlButtonPress(onPressed),
-        tooltip: PlatformDetection.useDesktopUi ? tooltip : null,
-        icon: AdaptiveIcon(icon, color: iconColor, size: size),
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
-      ),
-    );
+    final Widget button = NavPrefs.touchLayout
+        ? _navGlassControl(
+            icon,
+            onPressed: onPressed,
+            size: size,
+            extent: extent,
+            focusNode: focusNode,
+            iconColor: iconColor,
+            tooltip: tooltip,
+          )
+        : SizedBox(
+            width: extent,
+            height: extent,
+            child: IconButton(
+              focusNode: focusNode,
+              onPressed: () => _handleControlButtonPress(onPressed),
+              tooltip: PlatformDetection.useDesktopUi ? tooltip : null,
+              icon: AdaptiveIcon(icon, color: iconColor, size: size),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+            ),
+          );
     if (onLongPress == null) return button;
     return GestureDetector(
       onLongPress: () => _handleControlButtonPress(onLongPress),
       child: button,
+    );
+  }
+
+  /// Navigator's round glass control over the video. A static translucent
+  /// fill rather than a live blur, since moving video is a new blur target
+  /// every frame.
+  Widget _navGlassControl(
+    IconData icon, {
+    required VoidCallback onPressed,
+    required double size,
+    required double extent,
+    FocusNode? focusNode,
+    Color iconColor = Colors.white,
+    String? tooltip,
+  }) {
+    final big = extent >= 56;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: SizedBox(
+        width: extent,
+        height: extent,
+        child: Material(
+          color: big ? const Color(0x33FFFFFF) : const Color(0x24FFFFFF),
+          shape: const CircleBorder(
+            side: BorderSide(color: Color(0x33FFFFFF)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            focusNode: focusNode,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              _handleControlButtonPress(onPressed);
+            },
+            splashColor: const Color(0x22FFFFFF),
+            highlightColor: const Color(0x14FFFFFF),
+            child: Center(child: AdaptiveIcon(icon, color: iconColor, size: size * (big ? 0.92 : 0.82))),
+          ),
+        ),
+      ),
     );
   }
 

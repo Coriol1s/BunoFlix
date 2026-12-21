@@ -1,3 +1,4 @@
+import '../../../navigator/nav_prefs.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -210,7 +211,9 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                             children: [
                               Icon(
                                 Icons.skip_next_rounded,
-                                color: AppColorScheme.accent,
+                                color: NavPrefs.touchLayout
+                                    ? Colors.white
+                                    : AppColorScheme.accent,
                                 size: 20,
                               ),
                               const SizedBox(width: 9),
@@ -282,7 +285,10 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                               borderRadius: AppRadius.circular(effectiveRadius),
                               border: Border.fromBorderSide(
                                 borders.focusBorder.copyWith(
-                                  color: AppColorScheme.accent,
+                                  color: NavPrefs.touchLayout
+                                      ? const Color(0x4DFFFFFF)
+                                      : AppColorScheme.accent,
+                                  width: NavPrefs.touchLayout ? 1 : null,
                                 ),
                               ),
                             ),
