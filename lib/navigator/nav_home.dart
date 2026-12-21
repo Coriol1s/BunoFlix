@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:server_core/server_core.dart' show ImageApi;
 
@@ -246,7 +247,7 @@ class _NavigatorHomeState extends State<NavigatorHome> {
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
-          scrollCacheExtent: const ScrollCacheExtent.pixels(900),
+          scrollCacheExtent: ScrollCacheExtent.pixels(900),
           slivers: [
             SliverToBoxAdapter(
               child: slides.isEmpty

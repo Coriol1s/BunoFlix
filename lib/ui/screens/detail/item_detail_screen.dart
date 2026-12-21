@@ -62,6 +62,8 @@ import 'spotlight/spotlight_detail_content.dart';
 import 'frost/frost_detail_content.dart';
 import 'marquee/marquee_detail_content.dart';
 import 'marquee/marquee_ticket.dart';
+import 'navigator/navigator_detail_content.dart';
+import '../../../navigator/nav_prefs.dart';
 import 'premiere/premiere_detail_content.dart';
 import 'quick_look/quick_look_detail_content.dart';
 import 'stage/stage_detail_content.dart';
@@ -635,9 +637,14 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
     );
   }
 
+  bool get _navigatorPage =>
+      NavPrefs.touchLayout && !_prefs.get(UserPreferences.kidsModeEnabled);
+
   /// Quick Look's full page is Modern.
   DetailScreenStyle get _style {
     if (widget.quickLook) return DetailScreenStyle.quickLook;
+    // Navigator style's page is built on Premiere's.
+    if (_navigatorPage) return DetailScreenStyle.premiere;
     final style = _prefs.effectiveDetailScreenStyle;
     return style == DetailScreenStyle.quickLook
         ? DetailScreenStyle.modern
@@ -1060,6 +1067,25 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
                 onCollapseBiography: () => setState(() {}),
               )
             : _buildModernContent(),
+
+        DetailScreenStyle.premiere when _navigatorPage &&
+            detailPageDraws(_viewModel.item?.type) =>
+          NavigatorDetailContent(
+            viewModel: _viewModel,
+            prefs: _prefs,
+            backdropUrl: _backdropUrl,
+            selectedMediaSourceId: _selectedMediaSourceId,
+            initialFocusNode: _ensureInitialFocusNode(),
+            onSelectedMediaSourceChanged: (id) {
+              setState(() => _selectedMediaSourceId = id);
+              _viewModel.load(mediaSourceId: id);
+            },
+            autoPlay: widget.autoPlay,
+            actionsExpanded: _actionsExpanded,
+            onActionsExpandedChanged: (val) =>
+                setState(() => _actionsExpanded = val),
+            onToggleNavbar: (show) => setState(() => _showNavbar = show),
+          ),
 
         DetailScreenStyle.premiere =>
           detailPageDraws(_viewModel.item?.type)
