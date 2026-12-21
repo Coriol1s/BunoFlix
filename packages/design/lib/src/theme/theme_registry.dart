@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 
 import 'oled_derivation.dart';
 import 'oled_tuning.dart';
@@ -7,6 +8,7 @@ import 'themes/moonfin_theme_spec.dart';
 import 'themes/neon_pulse_theme_spec.dart';
 import 'themes/glass_theme_spec.dart';
 import 'themes/eightbit_hero_theme_spec.dart';
+import 'themes/navigator_theme_spec.dart';
 
 class ThemeRegistry {
   const ThemeRegistry._();
@@ -15,6 +17,10 @@ class ThemeRegistry {
   static const String neonPulseId = 'neon_pulse';
   static const String glassId = 'glass';
   static const String eightbitHeroId = '8bit_hero';
+  static const String navigatorId = 'navigator';
+
+  /// BunoFlix's default accent: blue.
+  static const Color defaultNavigatorAccent = Color(0xFF3B8BFF);
 
   /// IDs that are bundled with the app and cannot be removed.
   static const Set<String> builtInIds = {
@@ -22,14 +28,30 @@ class ThemeRegistry {
     neonPulseId,
     glassId,
     eightbitHeroId,
+    navigatorId,
   };
 
-  static const Map<String, ThemeSpec> _builtIns = {
+  static final Map<String, ThemeSpec> _builtIns = {
     moonfinId: moonfinThemeSpec,
     neonPulseId: neonPulseThemeSpec,
     glassId: glassThemeSpec,
     eightbitHeroId: eightbitHeroThemeSpec,
+    navigatorId: navigatorThemeSpec(defaultNavigatorAccent),
   };
+
+  /// Rebuilds the Navigator theme around [accent], and redraws it if it's the
+  /// one showing.
+  static void setNavigatorAccent(Color accent) {
+    final current = _builtIns[navigatorId]!;
+    if (current.colors.accent == accent) return;
+    final next = navigatorThemeSpec(accent);
+    _builtIns[navigatorId] = next;
+    if (_base.id == navigatorId) {
+      _base = next;
+      _recompute();
+    }
+    _revision.value++;
+  }
 
   static final Map<String, ThemeSpec> _custom = {};
 

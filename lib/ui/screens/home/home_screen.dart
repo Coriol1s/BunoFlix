@@ -25,6 +25,9 @@ import '../../../data/models/aggregated_item.dart';
 import '../../../personal/buno_ranker.dart';
 import '../../../personal/buno_widgets.dart';
 import '../../../personal/buno_taste.dart';
+import '../../../navigator/nav_home.dart';
+import '../../../navigator/nav_prefs.dart';
+import '../../../navigator/nav_ask.dart';
 import '../../../data/models/aggregated_library.dart';
 import '../../../data/models/home_row.dart';
 import '../../../data/repositories/mdblist_repository.dart';
@@ -636,7 +639,8 @@ class _HomeShellState extends State<_HomeShell>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (backdropStyle != UserPreferences.homeBackdropOff)
+                  if (backdropStyle != UserPreferences.homeBackdropOff &&
+                      !NavPrefs.touchLayout)
                     ValueListenableBuilder<String?>(
                       valueListenable: _backdropUrlNotifier,
                       builder: (context, url, _) {
@@ -649,7 +653,7 @@ class _HomeShellState extends State<_HomeShell>
                         );
                       },
                     ),
-                  const HomeGradientScrim(),
+                  if (!NavPrefs.touchLayout) const HomeGradientScrim(),
                   Positioned.fill(
                     child: _ContentRows(
                       key: _contentRowsKey,
@@ -746,6 +750,9 @@ class _ContentRowsState extends State<_ContentRows>
     milliseconds: 200,
   );
   final _scrollController = WheelScrollController();
+
+  /// Navigator style's own Home scrolls separately from the classic rows.
+  final _navScroll = ScrollController();
   final _mediaBarFocusNode = FocusNode(debugLabel: 'home_media_bar_focus');
   // Holds focus while Back scrolls up to a top row that isn't built yet.
   // Focusable only for that, so the scope's focus history never falls back to
@@ -1489,6 +1496,7 @@ class _ContentRowsState extends State<_ContentRows>
 
   @override
   void dispose() {
+    _navScroll.dispose();
     _focusedGame.dispose();
     _screensaver.setHomePreviewActive(false);
     HardwareKeyboard.instance.removeHandler(_handleGlobalHardwareKey);
@@ -4084,6 +4092,13 @@ class _ContentRowsState extends State<_ContentRows>
   }
 
   void returnToTop() {
+    if (_navScroll.hasClients) {
+      unawaited(_navScroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      ));
+    }
     _returnScrollRowId = null;
     // A row step still queued would start its own scroll and cut this one
     // short.
@@ -5008,6 +5023,7 @@ class _ContentRowsState extends State<_ContentRows>
 
   @override
   Widget build(BuildContext context) {
+    if (NavPrefs.touchLayout) return _buildNavigatorHome(context);
     final rows = widget.viewModel.rows;
     // Guard against a stale focused-row index pointing past the end of the
     // (potentially shorter) new row list
@@ -7029,6 +7045,141 @@ class _ContentRowsState extends State<_ContentRows>
         _finishSharedPreview(releaseResources: true);
         unawaited(_openSeeAll(row));
       },
+    );
+  }
+
+  /// Navigator style's Home: the same rows, taps and menus as the classic
+  /// rows, drawn as Navigator draws them.
+  Widget _buildNavigatorHome(BuildContext context) {
+    NavAsk.candidates = _navAskCandidates;
+    NavAsk.openItem = (item, {required play}) {
+      if (item.serverId == 'seerr') {
+        _openSeerrCard(context, item);
+      } else if (play) {
+        BunoTaste.i.recordOpen(item);
+        context.push(
+          Destinations.item(item.id, serverId: item.serverId, autoPlay: true),
+        );
+      } else {
+        _openItem(item);
+      }
+    };
+    return ListenableBuilder(
+      listenable: widget.mediaBarViewModel,
+      builder: (context, _) => NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.axis == Axis.vertical && n.depth == 0) {
+            final atTop = n.metrics.pixels <= _kHomeStartThreshold;
+            if (atTop != widget.isScrolledToTopNotifier.value) {
+              widget.onScrolledToTopChanged?.call(atTop);
+            }
+          }
+          return false;
+        },
+        child: NavigatorHome(
+          controller: _navScroll,
+          bottomInset: _bottomNavbarInset() + MediaQuery.paddingOf(context).bottom,
+          host: NavHomeHost(
+            rows: widget.viewModel.rows,
+            slides: widget.mediaBarViewModel.items,
+            loading: widget.viewModel.isLoading,
+            imageApiFor: widget.viewModel.imageApiForServer,
+            onTap: _navTap,
+            onLongPress: (row, item) => showContextMenu(
+              context,
+              item,
+              onChanged: () => setState(() {}),
+              isContinueWatchingOrNextUp: _isContinueWatchingOrNextUp(row),
+            ),
+            onOpenSlide: _navOpenSlide,
+            onNearRowEnd: (index) {
+              if (index >= 0) unawaited(widget.viewModel.loadMoreForRow(index));
+            },
+            onRowShown: (row) => widget.viewModel.loadSectionsNear([row]),
+            onRefresh: () => widget.viewModel.refresh(),
+            onAsk: NavAsk.available ? () => NavAsk.open(context) : null,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Everything on Home that Ask may suggest, BunoFlix's own picks first.
+  List<NavAskCandidate> _navAskCandidates() {
+    final out = <NavAskCandidate>[];
+    final scale = MediaQuery.devicePixelRatioOf(context);
+    var order = 0;
+    final rows = [...widget.viewModel.rows]..sort((a, b) {
+        int w(HomeRow r) => r.items.firstOrNull?.rawData['BunoRow'] == true ? 0 : 1;
+        return w(a).compareTo(w(b));
+      });
+    for (final row in rows) {
+      if (row.rowType == HomeRowType.libraryTiles ||
+          row.rowType == HomeRowType.libraryTilesSmall ||
+          row.rowType == HomeRowType.genres ||
+          row.rowType == HomeRowType.studios ||
+          row.isAudio) {
+        continue;
+      }
+      for (final item in row.items) {
+        if (item.type == 'Episode' || item.type == 'Season') continue;
+        String? image;
+        if (item.serverId == 'seerr') {
+          image = seerrTmdbImageUrl(item.rawData['PosterPath'] as String?, 185);
+        } else {
+          image = resolveRowImageUrl(
+            item,
+            widget.viewModel.imageApiForServer(item.serverId),
+            72,
+            ImageType.poster,
+            false,
+            scale,
+          );
+        }
+        out.add(NavAskCandidate(item: item, imageUrl: image, rank: order++));
+      }
+    }
+    return out;
+  }
+
+  /// A Navigator card does what the same card does in the classic rows.
+  void _navTap(HomeRow row, AggregatedItem item) {
+    if (_playedOnSelect(row, item)) return;
+    if (row.rowType == HomeRowType.libraryTiles ||
+        row.rowType == HomeRowType.libraryTilesSmall) {
+      _navigateToLibrary(context, item);
+    } else if (row.rowType == HomeRowType.genres && row.id == 'genres') {
+      context.push(
+        Destinations.genre(item.name, genreId: item.id, serverId: item.serverId),
+      );
+    } else if (row.rowType == HomeRowType.studios && row.id == 'studios') {
+      context.push(Destinations.studio(item.name, serverId: item.serverId));
+    } else if (item.serverId == 'seerr') {
+      _openSeerrCard(context, item);
+    } else {
+      _openItem(item);
+    }
+  }
+
+  void _navOpenSlide(NavHeroSlide slide, {required bool play}) {
+    final row = slide.row;
+    final item = slide.item;
+    if (row != null && item != null && !play) return _navTap(row, item);
+    if (slide.external) {
+      if (item != null) return _openSeerrCard(context, item);
+      final s = slide.slide;
+      context.push(
+        Destinations.seerrMedia(
+          s?.tmdbId ?? slide.id,
+          mediaType: s?.itemType == 'Series' ? 'tv' : 'movie',
+          title: slide.title,
+        ),
+      );
+      return;
+    }
+    if (item != null) BunoTaste.i.recordOpen(item);
+    context.push(
+      Destinations.item(slide.id, serverId: slide.serverId, autoPlay: play),
     );
   }
 

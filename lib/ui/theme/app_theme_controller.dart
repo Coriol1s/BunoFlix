@@ -5,6 +5,7 @@ import 'package:moonfin_design/moonfin_design.dart';
 
 import '../../preference/preference_constants.dart';
 import '../../preference/user_preferences.dart';
+import '../../navigator/nav_prefs.dart';
 import 'oled_mode_tuning.dart';
 import 'vibrance.dart';
 
@@ -88,6 +89,12 @@ class AppThemeController extends ChangeNotifier {
   /// A reserved [customId] picks that built-in. A custom id that isn't
   /// registered (yet) draws [builtIn] and leaves the stored choice alone.
   static (ThemeSpec, String) _resolve(VisualThemeId builtIn, String customId) {
+    // Navigator style draws its own theme over whatever was picked, and
+    // turning it off brings that pick straight back.
+    if (NavPrefs.enabled) {
+      ThemeRegistry.setNavigatorAccent(NavPrefs.accentColor);
+      return (ThemeRegistry.resolveById(ThemeRegistry.navigatorId), '');
+    }
     final reserved = _builtInThemeForId(customId);
     if (reserved == null &&
         customId.isNotEmpty &&

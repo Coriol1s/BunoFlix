@@ -165,6 +165,7 @@ private final class NativeAirPlayEventStreamHandler: NSObject, FlutterStreamHand
   /// from Dart over `backgroundRefreshChannel`.
   private(set) var backgroundRefresh: BackgroundRefreshScheduler?
   private var backgroundRefreshChannel: FlutterMethodChannel?
+  private var askChannel: BunoAskChannel?
 
   func startEngineIfNeeded() {
     guard !engineStarted else { return }
@@ -462,6 +463,7 @@ private final class NativeAirPlayEventStreamHandler: NSObject, FlutterStreamHand
     setUpWidgetChannel(messenger: messenger)
     setUpBackgroundRefreshChannel(messenger: messenger)
     setUpDeviceStorageChannel(messenger: messenger)
+    askChannel = BunoAskChannel(messenger: messenger)
 
     let storageChannel = FlutterMethodChannel(
       name: "com.moonfin/ios_storage",

@@ -71,6 +71,8 @@ import '../../../playback/letterbox_croppers.dart';
 import '../../../preference/bottom_nav_tabs.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preference/user_preferences.dart';
+import '../../../navigator/nav_prefs.dart';
+import '../../../navigator/nav_ask.dart';
 import '../../../preference/home_section_config.dart';
 import '../../../preference/home_rows.dart';
 import '../../../preference/seerr_preferences.dart';

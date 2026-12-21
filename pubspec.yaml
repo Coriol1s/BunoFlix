@@ -341,6 +341,16 @@ flutter:
           weight: 500
         - asset: assets/fonts/ArchivoNarrow-Bold.ttf
           weight: 700
+    # Navigator style's face (Sunghyun Sans, SIL OFL 1.1), Latin subset.
+    - family: SunghyunSans
+      fonts:
+        - asset: assets/fonts/SunghyunSans-Regular.otf
+        - asset: assets/fonts/SunghyunSans-Medium.otf
+          weight: 500
+        - asset: assets/fonts/SunghyunSans-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/SunghyunSans-Bold.otf
+          weight: 700
     # The After Hours arcade's display face.
     - family: Jersey10
       fonts:

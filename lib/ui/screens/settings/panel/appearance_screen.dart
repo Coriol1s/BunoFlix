@@ -48,6 +48,34 @@ class _AppearanceScreenState extends State<_AppearanceScreen> {
           builder: (context, _) => ListView(
             padding: EdgeInsets.only(bottom: bottomPad),
             children: [
+              const _SectionHeader('Navigator style'),
+              adaptiveListSection(
+                children: [
+                  SwitchPreferenceTile(
+                    preference: NavPrefs.style,
+                    title: 'Navigator style',
+                    subtitle:
+                        "BunoFlix's own look: Home, title pages, player and theme. Turn off to use the styles picked below.",
+                    icon: Icons.auto_awesome_mosaic_outlined,
+                  ),
+                  if (GetIt.instance<UserPreferences>().get(NavPrefs.style))
+                    EnumPreferenceTile<NavAccent>(
+                      preference: NavPrefs.accent,
+                      title: 'Accent colour',
+                      description: 'Used for highlights, progress and buttons.',
+                      icon: Icons.palette_outlined,
+                      labelOf: (v) => v.label,
+                    ),
+                  if (NavAsk.status.value != 'unsupported')
+                    SwitchPreferenceTile(
+                      preference: NavPrefs.ask,
+                      title: 'Ask BunoFlix',
+                      subtitle:
+                          'Describe what you feel like watching. Runs on this device with Apple Intelligence.',
+                      icon: Icons.auto_awesome_outlined,
+                    ),
+                ],
+              ),
               _SectionHeader(l10n.navigation),
               adaptiveListSection(
                 children: [

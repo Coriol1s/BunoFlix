@@ -21,6 +21,7 @@ class AppTheme {
     'NotoSans',
     'Literata',
     'Jersey10',
+    'SunghyunSans',
   };
 
   static String? _font(String? name) =>

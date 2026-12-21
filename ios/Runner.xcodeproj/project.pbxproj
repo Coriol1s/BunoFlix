@@ -47,6 +47,7 @@
 		AD7ADFA26C3862F20679724E /* ContinueWatchingSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1032E39F79360CD779E97D50 /* ContinueWatchingSnapshot.swift */; };
 		B4017AACBF56D76ED5D22E59 /* NativeApplePlayerChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09F431BFFA0E6CF94CC0C9B1 /* NativeApplePlayerChannel.swift */; };
 		B6A0D1E2F3C4B5A69788A002 /* BackgroundRefreshScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A0D1E2F3C4B5A69788A001 /* BackgroundRefreshScheduler.swift */; };
+		B0F1A5C0000000000000A002 /* BunoAskChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0F1A5C0000000000000A001 /* BunoAskChannel.swift */; };
 		B6A0D1E2F3C4B5A69788A004 /* BackgroundRefreshSchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A0D1E2F3C4B5A69788A003 /* BackgroundRefreshSchedulerTests.swift */; };
 		C4B055F383D161397353F3F9 /* MoonfinTvosStubs.swift in Sources */ = {isa = PBXBuildFile; fileRef = B43803CCF1D9787347AF7A13 /* MoonfinTvosStubs.swift */; };
 		D5E13C07B3DD6E4F8B9E4526 /* ClientIdentityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FE099D9D41EF0452CF42166 /* ClientIdentityStore.swift */; };
@@ -148,6 +149,7 @@
 		B1BFDAD54F78C69458FEFD17 /* SubtitleOverlay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SubtitleOverlay.swift; path = ../../../tvos/Runner/Playback/Aether/SubtitleOverlay.swift; sourceTree = "<group>"; };
 		B43803CCF1D9787347AF7A13 /* MoonfinTvosStubs.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MoonfinTvosStubs.swift; path = ../../../tvos/Runner/Playback/MoonfinTvosStubs.swift; sourceTree = "<group>"; };
 		B6A0D1E2F3C4B5A69788A001 /* BackgroundRefreshScheduler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshScheduler.swift; sourceTree = "<group>"; };
+		B0F1A5C0000000000000A001 /* BunoAskChannel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BunoAskChannel.swift; sourceTree = "<group>"; };
 		B6A0D1E2F3C4B5A69788A003 /* BackgroundRefreshSchedulerTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshSchedulerTests.swift; sourceTree = "<group>"; };
 		B86A26279E87412069D8F6E4 /* MoonfinWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MoonfinWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BA90E277C62118D7E411055C /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
@@ -303,6 +305,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				B6A0D1E2F3C4B5A69788A001 /* BackgroundRefreshScheduler.swift */,
+				B0F1A5C0000000000000A001 /* BunoAskChannel.swift */,
 				1A2B3C4D5E6F708190A1B2D0 /* SceneDelegate.swift */,
 				1A2B3C4D5E6F708190A1B2D2 /* CarPlaySceneDelegate.swift */,
 				1A2B3C4D5E6F708190A1B2D4 /* CarPlayBridge.swift */,
@@ -606,6 +609,7 @@
 				1A2B3C4D5E6F708190A1B2C3 /* DlnaController.swift in Sources */,
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				B6A0D1E2F3C4B5A69788A002 /* BackgroundRefreshScheduler.swift in Sources */,
+				B0F1A5C0000000000000A002 /* BunoAskChannel.swift in Sources */,
 				1A2B3C4D5E6F708190A1B2D1 /* SceneDelegate.swift in Sources */,
 				1A2B3C4D5E6F708190A1B2D3 /* CarPlaySceneDelegate.swift in Sources */,
 				1A2B3C4D5E6F708190A1B2D5 /* CarPlayBridge.swift in Sources */,
