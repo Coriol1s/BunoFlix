@@ -52,13 +52,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.DERIVED_DATA }}
-          key: swift-dd-${{ steps.toolchain.outputs.id }}-${{ github.sha }}
-          restore-keys: swift-dd-${{ steps.toolchain.outputs.id }}-
+          key: swift-dd-v2-${{ steps.toolchain.outputs.id }}-${{ github.sha }}
+          restore-keys: swift-dd-v2-${{ steps.toolchain.outputs.id }}-
 
       - name: Build the unsigned Release app
         run: |
-          set -o pipefail
           VERSION="1.0.${{ github.run_number }}"
+          rm -rf "$DERIVED_DATA/Build/Products/Release-iphoneos/Navigator.app"
+          set +e
           xcodebuild build \
             -project swift/Navigator.xcodeproj -scheme Navigator \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
@@ -69,18 +70,33 @@ jobs:
             DEBUG_INFORMATION_FORMAT=dwarf \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
-            | tee "$RUNNER_TEMP/build.log" | grep -E '^(\*\*|.*error:)' || true
-          test -d "$DERIVED_DATA/Build/Products/Release-iphoneos/Navigator.app" || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | head -150; exit 1; }
+            2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E '^(\*\*|.*error:)'
+          XCODE_STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$XCODE_STATUS" -ne 0 ]; then
+            echo "=== UNIQUE ERRORS ==="
+            grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | head -150 || true
+            echo "=== LOG TAIL ==="
+            tail -n 60 "$RUNNER_TEMP/build.log" || true
+            exit "$XCODE_STATUS"
+          fi
+          APP="$DERIVED_DATA/Build/Products/Release-iphoneos/Navigator.app"
+          test -f "$APP/Info.plist"
+          test -f "$APP/Navigator"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Package the IPA
         run: |
           app="$DERIVED_DATA/Build/Products/Release-iphoneos/Navigator.app"
           out="$RUNNER_TEMP/ipa"
+          rm -rf "$out"
           mkdir -p "$out/Payload"
           ditto "$app" "$out/Payload/BunoFlix.app"
           (cd "$out" && ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/BunoFlix-Swift.ipa")
           ls -lh BunoFlix-Swift.ipa
+          IPA_SIZE=$(stat -f%z BunoFlix-Swift.ipa)
+          echo "IPA size: $IPA_SIZE bytes"
+          test "$IPA_SIZE" -gt 1000000
 
       - uses: actions/upload-artifact@v6
         with:
