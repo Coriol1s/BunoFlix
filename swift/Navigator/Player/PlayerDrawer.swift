@@ -15,6 +15,7 @@ struct PlayerDrawer: View {
     @State private var drag: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(AppSettings.self) private var settings
 
     private var width: CGFloat { layout.drawerWidth }
     private var slideOffset: CGFloat { width + layout.drawerTrailingInset + 24 }
@@ -155,6 +156,7 @@ struct PlayerDrawer: View {
             }
         }
         secondarySubtitles
+        subtitleSize
         if audio.isEmpty, subtitles.isEmpty {
             Text("No audio or subtitle tracks are available for this stream.")
                 .playerFont(.drawerEmpty)
@@ -206,6 +208,46 @@ struct PlayerDrawer: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 2) { rows() }
         }
+    }
+
+    // BunoFlix: resize subtitles while watching; the same setting as
+    // Settings > Subtitle appearance, so the choice sticks.
+    @ViewBuilder private var subtitleSize: some View {
+        if !engine.subtitleTracks.isEmpty || model.secondarySubtitleOptions.isEmpty == false {
+            section("Subtitle size") {
+                HStack(spacing: 8) {
+                    sizeStep(icon: .minus, label: "Smaller subtitles", by: -1)
+                    Text(settings.subtitleSize.title)
+                        .playerFont(.drawerRow)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("player-subtitle-size")
+                    sizeStep(icon: .plus, label: "Larger subtitles", by: 1)
+                }
+                .padding(.horizontal, 10)
+                .frame(minHeight: 48)
+            }
+        }
+    }
+
+    private func sizeStep(icon: PlayerIcon, label: String, by step: Int) -> some View {
+        let all = SubtitleSize.allCases
+        let index = all.firstIndex(of: settings.subtitleSize) ?? 1
+        let target = index + step
+        let enabled = all.indices.contains(target)
+        return Button {
+            guard enabled else { return }
+            PlayerHaptics.selection()
+            settings.subtitleSize = all[target]
+        } label: {
+            PlayerIconView(icon: icon, size: 18)
+                .frame(width: 44, height: 36)
+                .background(.white.opacity(enabled ? 0.14 : 0.05), in: Capsule())
+                .foregroundStyle(.white.opacity(enabled ? 1 : 0.35))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .disabled(!enabled)
     }
 
     // MARK: Quality
