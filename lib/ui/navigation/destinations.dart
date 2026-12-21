@@ -223,7 +223,7 @@ class Destinations {
     final params = <String>[
       if (serverId != null) 'serverId=$serverId',
       if (autoPlay) 'autoPlay=true',
-      if (autoPlay && playOnly) 'playOnly=true',
+      if (playOnly) 'playOnly=true',
       if (seasonContext != null && seasonContext.isNotEmpty)
         'seasonContext=${Uri.encodeQueryComponent(seasonContext)}',
       if (full) 'full=true',

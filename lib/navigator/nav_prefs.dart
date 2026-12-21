@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
 
+import '../preference/preference_constants.dart';
 import '../preference/user_preferences.dart';
 import '../util/platform_detection.dart';
 
@@ -56,16 +57,27 @@ class NavPrefs {
   static void applyOnce() {
     if (!GetIt.instance.isRegistered<UserPreferences>()) return;
     final p = _prefs;
-    final scope = p.activeProfileScopeSuffix();
-    if (scope == null) return;
-    final done = Preference(key: 'buno_seek_ten_done_$scope', defaultValue: false);
+    // Settings may not be kept per account at all; then there's one set.
+    final scope = p.activeProfileScopeSuffix() ?? 'device';
+    final done = Preference(key: 'buno_seek_ten_v3_$scope', defaultValue: false);
     if (p.get(done)) return;
-    if (p.get(UserPreferences.skipForwardLength) == 30000) {
-      p.set(UserPreferences.skipForwardLength, 10000);
-    }
-    if (p.get(UserPreferences.skipBackLength) == 30000) {
-      p.set(UserPreferences.skipBackLength, 10000);
-    }
+    // Both ways 10 seconds, as asked; Settings › Video playback changes it.
+    p.set(UserPreferences.skipForwardLength, 10000);
+    p.set(UserPreferences.skipBackLength, 10000);
+    p.set(done, true);
+  }
+
+  /// Continue Watching plays where you left off, as asked, even where an
+  /// older setting on this account said to open the title page. Once per
+  /// account; the setting can still be changed afterwards.
+  static void applyPlayOnSelectOnce() {
+    if (!GetIt.instance.isRegistered<UserPreferences>()) return;
+    final p = _prefs;
+    // Settings may not be kept per account at all; then there's one set.
+    final scope = p.activeProfileScopeSuffix() ?? 'device';
+    final done = Preference(key: 'buno_cw_play_v3_$scope', defaultValue: false);
+    if (p.get(done)) return;
+    p.set(UserPreferences.continueWatchingDefaultAction, ContinueWatchingDefaultAction.play);
     p.set(done, true);
   }
 

@@ -1,10 +1,10 @@
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
 import '../ui/widgets/bottom_nav/bottom_nav_indicator.dart';
 import '../ui/widgets/bottom_nav/bottom_nav_metrics.dart';
 import '../ui/widgets/bottom_nav/bottom_nav_tab.dart';
+import 'nav_glass.dart';
 import 'nav_ask.dart';
 import 'nav_ui.dart';
 
@@ -37,23 +37,14 @@ class NavCapsuleBarView extends StatelessWidget {
     final side = BottomNavMetrics.floatingInset + horizontalInset;
     final ask = NavAsk.available;
 
-    final capsule = ClipRRect(
-      borderRadius: BorderRadius.circular(_height / 2),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+    final capsule = SizedBox(
+      height: _height,
+      child: NavGlass(
+        radius: _height / 2,
+        blur: 22,
+        tint: 0.1,
         child: Container(
           height: _height,
-          decoration: BoxDecoration(
-            color: const Color(0x9E262628),
-            borderRadius: BorderRadius.circular(_height / 2),
-            border: Border.all(color: const Color(0x24FFFFFF)),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x1AFFFFFF), Color(0x00FFFFFF)],
-              stops: [0, 0.5],
-            ),
-          ),
           padding: const EdgeInsets.symmetric(horizontal: 5),
           child: Stack(
             children: [

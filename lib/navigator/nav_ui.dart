@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../ui/widgets/offline_aware_image.dart';
+import 'nav_glass.dart';
 import 'nav_prefs.dart';
 import 'nav_zoom.dart';
 
@@ -529,31 +530,13 @@ class NavAskButton extends StatelessWidget {
               HapticFeedback.lightImpact();
               onPressed!();
             },
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0x57FFFFFF)),
-          gradient: const RadialGradient(
-            center: Alignment(-0.1, 0.25),
-            radius: 0.85,
-            colors: [Color(0xC0687292), Color(0xD6323A4E)],
-          ),
-          boxShadow: const [
-            BoxShadow(color: Color(0x59000000), blurRadius: 18, offset: Offset(0, 6)),
-          ],
+      child: SizedBox.square(
+        dimension: size,
+        child: NavGlass(
+          blur: 22,
+          tint: 0.12,
+          child: Center(child: NavAskGlyph(size: size * 0.58)),
         ),
-        foregroundDecoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            center: Alignment(-0.36, -0.52),
-            radius: 0.6,
-            colors: [Color(0x4DFFFFFF), Color(0x00FFFFFF)],
-          ),
-        ),
-        alignment: Alignment.center,
-        child: NavAskGlyph(size: size * 0.62),
       ),
     );
   }

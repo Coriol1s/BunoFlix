@@ -1,3 +1,4 @@
+import '../../../navigator/nav_glass.dart';
 import '../../../navigator/nav_party.dart';
 import '../../../navigator/nav_prefs.dart';
 import '../../../navigator/nav_ui.dart';
@@ -4475,10 +4476,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                               maintainFocusability: true,
                               child: Stack(
                                 children: [
-                                  const Positioned.fill(
+                                  Positioned.fill(
                                     child: IgnorePointer(
                                       child: ColoredBox(
-                                        color: Color(0x4D000000),
+                                        color: NavPrefs.touchLayout
+                                            ? const Color(0x1F000000)
+                                            : const Color(0x4D000000),
                                       ),
                                     ),
                                   ),
@@ -4487,17 +4490,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                                   // WS_EX_TRANSPARENT, so these widgets are still
                                   // what gets hit-tested. Only their pixels are
                                   // re-sent by HdrOverlayCapture.
-                                  _buildTopOverlay(context),
-                                  if (!PlatformDetection.useLeanbackUi &&
-                                      !_transportDocked)
-                                    Positioned.fill(
-                                      top:
-                                          DeviceHinge.laptopFoldY(context) ?? 0,
-                                      child: Center(
-                                        child: _buildCenterTransportControls(),
+                                  if (NavPrefs.touchLayout)
+                                    Positioned.fill(child: _buildNavChrome(context))
+                                  else ...[
+                                    _buildTopOverlay(context),
+                                    if (!PlatformDetection.useLeanbackUi &&
+                                        !_transportDocked)
+                                      Positioned.fill(
+                                        top:
+                                            DeviceHinge.laptopFoldY(context) ?? 0,
+                                        child: Center(
+                                          child: _buildCenterTransportControls(),
+                                        ),
                                       ),
-                                    ),
-                                  _buildBottomOverlay(context),
+                                    _buildBottomOverlay(context),
+                                  ],
                                 ],
                               ),
                             ),
@@ -4547,6 +4554,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                           positionStream: _state.positionStream,
                           initialPosition: _state.position,
                           nextItem: _nextUpItem,
+                          rightInset: NavPrefs.touchLayout ? _navSide : 24,
                           bottomInset:
                               (_bottomOverlayHeight ??
                                   TrickplayPreviewLayout
@@ -6519,6 +6527,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           size: secondaryIconSize,
           extent: secondaryExtent,
           tooltip: l10n.subtitles,
+          // Navigator's subtitles button turns solid white while they show.
+          filled: nav && (_manager.subtitleStreamIndex ?? -1) >= 0,
         ),
       if (shows(OsdButton.audio))
         OsdButton.audio: _controlButton(
@@ -7811,6 +7821,482 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     );
   }
 
+  // ── Navigator's player ─────────────────────────────────────────────────
+  //
+  // Close top left, the picture's own buttons top right, three glass circles
+  // in the middle, the title bottom left with the controls beside it, and a
+  // thin timeline with the time either side. While scrubbing everything but
+  // the timeline steps aside for a big preview of where you'd land.
+
+  bool get _navTablet => MediaQuery.sizeOf(context).shortestSide >= 600;
+  double get _navSide {
+    final pad = MediaQuery.paddingOf(context);
+    return math.max(_navTablet ? 32.0 : 20.0, math.max(pad.left, pad.right) + 6);
+  }
+
+  Widget _buildNavChrome(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    final side = _navSide;
+    final scrubbing = _isSeeking;
+    final small = _navTablet ? 44.0 : 38.0;
+    return Stack(
+      children: [
+        const Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x73000000), Color(0x00000000), Color(0x00000000), Color(0xB3000000)],
+                  stops: [0, 0.2, 0.55, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Top: close, then the picture's own buttons.
+        Positioned(
+          top: math.max(pad.top, 14.0) + 6,
+          left: side,
+          right: side,
+          child: Row(
+            children: [
+              NavGlassButton(
+                icon: Icons.close_rounded,
+                size: small,
+                iconSize: small * 0.48,
+                tooltip: AppLocalizations.of(context).back,
+                onPressed: () => unawaited(_exitPlayback()),
+              ),
+              const Spacer(),
+              AnimatedOpacity(
+                opacity: scrubbing ? 0 : 1,
+                duration: const Duration(milliseconds: 180),
+                child: IgnorePointer(
+                  ignoring: scrubbing,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_syncPlayManager?.syncPlayServerSupported ?? false) _navPartyButton(),
+                      if (_canMinimize) ...[
+                        const SizedBox(width: 10),
+                        _navGlassControl(
+                          Icons.picture_in_picture_alt_rounded,
+                          onPressed: _minimizePlayer,
+                          size: small * 0.46,
+                          extent: small,
+                          tooltip: AppLocalizations.of(context).playerTooltipMinimize,
+                        ),
+                      ],
+                      ValueListenableBuilder<CastTargetKind?>(
+                        valueListenable: _castService.activeKindNotifier,
+                        builder: (context, _, _) => _navTopButtons(context),
+                      ),
+                      if (_prefs.get(UserPreferences.osdLockEnabled)) ...[
+                        const SizedBox(width: 10),
+                        _navGlassControl(
+                          Icons.lock_outline_rounded,
+                          onPressed: () {
+                            _hideTimer?.cancel();
+                            setState(() {
+                              _controlsVisible = false;
+                              _isOsdLocked = true;
+                            });
+                          },
+                          size: small * 0.46,
+                          extent: small,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Middle: back, play or pause, forward.
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: scrubbing,
+            child: AnimatedOpacity(
+              opacity: scrubbing ? 0 : 1,
+              duration: const Duration(milliseconds: 180),
+              child: Center(child: _navCentreTrio()),
+            ),
+          ),
+        ),
+        // Bottom: title and buttons, then the timeline.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            key: _bottomOverlayKey,
+            padding: EdgeInsets.fromLTRB(side, 0, side, math.max(pad.bottom, 12.0) + 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AnimatedOpacity(
+                  opacity: scrubbing ? 0 : 1,
+                  duration: const Duration(milliseconds: 180),
+                  child: IgnorePointer(
+                    ignoring: scrubbing,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(child: _navTitleBlock()),
+                        const SizedBox(width: 16),
+                        _navControlsRow(),
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(height: _navTablet ? 18 : 12),
+                _navTimeline(),
+              ],
+            ),
+          ),
+        ),
+        if (scrubbing) _navScrubPreview(),
+      ],
+    );
+  }
+
+  Widget _navCentreTrio() {
+    final big = _navTablet ? 96.0 : 76.0;
+    final side = _navTablet ? 70.0 : 56.0;
+    final gap = _navTablet ? 56.0 : 40.0;
+    final back = _prefs.get(UserPreferences.skipBackLength);
+    final fwd = _prefs.get(UserPreferences.skipForwardLength);
+    return StreamBuilder<bool>(
+      stream: _state.playingStream,
+      initialData: _state.isPlaying,
+      builder: (context, _) {
+        final playing = _isPlayingShown;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            NavGlassButton(
+              icon: seekBackIcon(back),
+              size: side,
+              iconSize: side * 0.5,
+              tint: 0.16,
+              tooltip: AppLocalizations.of(context).playerTooltipSeekBack,
+              onPressed: () => _handleControlButtonPress(() => _seekRelative(-back)),
+            ),
+            SizedBox(width: gap),
+            NavGlassButton(
+              icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: big,
+              iconSize: big * 0.5,
+              tint: 0.18,
+              tooltip: playing ? AppLocalizations.of(context).pause : AppLocalizations.of(context).play,
+              onPressed: () => _handleControlButtonPress(
+                () => playing ? _manager.pause() : unawaited(_resumeWithConfiguredRewind()),
+              ),
+            ),
+            SizedBox(width: gap),
+            NavGlassButton(
+              icon: seekForwardIcon(fwd),
+              size: side,
+              iconSize: side * 0.5,
+              tint: 0.16,
+              tooltip: AppLocalizations.of(context).playerTooltipSeekForward,
+              onPressed: () => _handleControlButtonPress(() => _seekRelative(fwd)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// "S6 E1 · Honeymoon" over the show's own title art (or its name).
+  Widget _navTitleBlock() {
+    final item = _queue.currentItem;
+    if (item is! AggregatedItem) return const SizedBox.shrink();
+    final episode = item.type == 'Episode';
+    final line = episode
+        ? [
+            if (item.parentIndexNumber != null && item.indexNumber != null)
+              'S${item.parentIndexNumber} E${item.indexNumber}',
+            item.name,
+          ].join(' · ')
+        : [
+            if (item.productionYear != null) '${item.productionYear}',
+            if (item.genres.isNotEmpty) item.genres.first,
+          ].join(' · ');
+    final name = episode ? (item.seriesName ?? item.name) : item.name;
+    final logoUrl = _logoUrlForQueueItem(item);
+    final titleText = Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: _navTablet ? 28 : 22,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+        shadows: const [Shadow(color: Color(0x66000000), blurRadius: 12)],
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (line.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              line,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: const Color(0xC7FFFFFF),
+                fontSize: _navTablet ? 16 : 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        if (logoUrl != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: _navTablet ? 72 : 52,
+              maxWidth: _navTablet ? 340 : 230,
+            ),
+            child: Image(
+              image: offlineAwareImageProvider(logoUrl, headers: serverImageHeaders),
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomLeft,
+              errorBuilder: (_, _, _) => titleText,
+            ),
+          )
+        else
+          titleText,
+        _navPlayerBadges(item),
+      ],
+    );
+  }
+
+  /// Next episode, then the primary buttons, then "…".
+  Widget _navControlsRow() {
+    final size = _navTablet ? 52.0 : 44.0;
+    return ValueListenableBuilder<CastTargetKind?>(
+      valueListenable: _castService.activeKindNotifier,
+      builder: (context, _, _) {
+        final built = _osdButtons(context);
+        final hasNext = _queue.hasNext;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasNext) ...[
+              _navGlassControl(
+                Icons.skip_next_rounded,
+                onPressed: _manager.next,
+                size: size * 0.46,
+                extent: size,
+                tooltip: AppLocalizations.of(context).next,
+              ),
+              const SizedBox(width: 10),
+            ],
+            _navBottomButtons(built.byButton),
+          ],
+        );
+      },
+    );
+  }
+
+  static String _navClock(Duration d) {
+    final s = d.inSeconds.abs();
+    final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
+    final mm = h > 0 ? m.toString().padLeft(2, '0') : m.toString().padLeft(2, '0');
+    final ss = sec.toString().padLeft(2, '0');
+    return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
+  }
+
+  Widget _navTimeline() {
+    final timeStyle = TextStyle(
+      color: const Color(0xE6FFFFFF),
+      fontSize: _navTablet ? 15 : 13,
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return StreamBuilder<Duration>(
+      stream: _state.positionStream,
+      initialData: _state.position,
+      builder: (context, posSnap) => StreamBuilder<Duration>(
+        stream: _state.durationStream,
+        initialData: _state.duration,
+        builder: (context, durSnap) {
+          final duration = durSnap.data ?? Duration.zero;
+          final total = math.max(duration.inMilliseconds, 1).toDouble();
+          final live = _castOwnsTransport ? _transportPosition : posSnap.data ?? Duration.zero;
+          final ms = _isSeeking ? _seekValue : live.inMilliseconds.clamp(0, duration.inMilliseconds).toDouble();
+          final shown = Duration(milliseconds: ms.round());
+          final marks = _prefs.get(UserPreferences.showChapterMarkers)
+              ? chapterMarkerPositions(_chapters, duration.inMilliseconds)
+              : const <double>[];
+          return Row(
+            children: [
+              SizedBox(
+                width: _navTablet ? 64 : 52,
+                child: Text(_navClock(shown), style: timeStyle),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final width = math.max(c.maxWidth, 1.0);
+                    double at(double x) => (x / width).clamp(0.0, 1.0) * total;
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragStart: (d) {
+                        _suppressSeekPrompts(duration: _seekDragPromptSuppressionDuration);
+                        _pendingScrubSeekTarget = null;
+                        _beginScrub();
+                        _hideTimer?.cancel();
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _isSeeking = true;
+                          _seekValue = at(d.localPosition.dx);
+                        });
+                      },
+                      onHorizontalDragUpdate: (d) {
+                        _suppressSeekPrompts(
+                          duration: _seekDragPromptSuppressionDuration,
+                          dismissVisiblePrompts: false,
+                        );
+                        final v = at(d.localPosition.dx);
+                        setState(() => _seekValue = v);
+                        _prefetchVisibleTrickplayPreview(Duration(milliseconds: v.round()));
+                      },
+                      onHorizontalDragEnd: (_) => _navEndScrub(),
+                      onHorizontalDragCancel: _navEndScrub,
+                      onTapUp: (d) {
+                        _suppressSeekPrompts();
+                        _accumulateScrub(Duration(milliseconds: at(d.localPosition.dx).round()), showControls: false);
+                        _commitPendingScrub();
+                        _scheduleHide();
+                      },
+                      child: SizedBox(
+                        height: 34,
+                        child: Center(
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: _isSeeking ? 12 : 6),
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            builder: (_, h, _) => SizedBox(
+                              height: h,
+                              width: double.infinity,
+                              child: CustomPaint(
+                                painter: _NavTrackPainter(
+                                  played: ms / total,
+                                  marks: [for (final m in marks) m / total],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SizedBox(
+                width: _navTablet ? 76 : 62,
+                child: Text(
+                  '-${_navClock(duration - shown)}',
+                  textAlign: TextAlign.right,
+                  style: timeStyle,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _navEndScrub() {
+    if (!_isSeeking) return;
+    _suppressSeekPrompts();
+    _accumulateScrub(Duration(milliseconds: _seekValue.round()), showControls: false);
+    _commitPendingScrub();
+    _scheduleHide();
+  }
+
+  /// The big picture of where you'd land, riding above the finger.
+  Widget _navScrubPreview() {
+    final size = MediaQuery.sizeOf(context);
+    final duration = _state.duration;
+    final total = math.max(duration.inMilliseconds, 1);
+    final fraction = (_seekValue / total).clamp(0.0, 1.0);
+    final pos = Duration(milliseconds: _seekValue.round());
+    final tile = _getTrickplayTile(pos);
+    final side = _navSide;
+    final trackLeft = side + (_navTablet ? 64 : 52);
+    final trackWidth = size.width - trackLeft - side - (_navTablet ? 76 : 62);
+    final width = math.min(size.width * (_navTablet ? 0.36 : 0.42), 560.0);
+    final aspect = tile == null ? 16 / 9 : tile.thumbWidth / math.max(tile.thumbHeight, 1);
+    final height = width / aspect;
+    final centreX = trackLeft + fraction * trackWidth;
+    final left = (centreX - width / 2).clamp(side, math.max(side, size.width - side - width)).toDouble();
+    final bottom = math.max(MediaQuery.paddingOf(context).bottom, 12.0) + 8 + 34 + 24;
+    return Positioned(
+      left: left,
+      bottom: bottom,
+      width: width,
+      height: tile == null ? 64 : height,
+      child: IgnorePointer(
+        child: tile == null
+            ? Center(
+                child: SizedBox(
+                  height: 56,
+                  child: NavGlass(
+                    radius: 28,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          _navClock(pos),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 12))],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      FittedBox(fit: BoxFit.cover, child: _trickplayTileImage(tile)),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0x40FFFFFF)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
   Widget _buildCenterTransportControls() {
     // Hide the center controls while scrubbing with a trickplay preview so the
     // preview is not covered by the play and pause buttons.
@@ -7898,6 +8384,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     Color iconColor = Colors.white,
     VoidCallback? onRightBoundary,
     bool center = false,
+    bool filled = false,
   }) {
     if (PlatformDetection.isTV) {
       return _TvFocusButton(
@@ -7927,6 +8414,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                   focusNode: focusNode,
                   iconColor: iconColor,
                   tooltip: tooltip,
+                  filled: filled,
                 ))
         : SizedBox(
             width: extent,
@@ -8018,32 +8506,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     FocusNode? focusNode,
     Color iconColor = Colors.white,
     String? tooltip,
+    bool filled = false,
   }) {
-    final big = extent >= 56;
-    return Semantics(
-      button: true,
-      label: tooltip,
-      child: SizedBox(
-        width: extent,
-        height: extent,
-        child: Material(
-          color: big ? const Color(0x33FFFFFF) : const Color(0x24FFFFFF),
-          shape: const CircleBorder(
-            side: BorderSide(color: Color(0x33FFFFFF)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            focusNode: focusNode,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              _handleControlButtonPress(onPressed);
-            },
-            splashColor: const Color(0x22FFFFFF),
-            highlightColor: const Color(0x14FFFFFF),
-            child: Center(child: AdaptiveIcon(icon, color: iconColor, size: size * (big ? 0.92 : 1.0))),
-          ),
-        ),
-      ),
+    return NavGlassButton(
+      icon: icon,
+      size: extent,
+      iconSize: math.max(size, extent * 0.44),
+      filled: filled,
+      iconColor: filled ? const Color(0xFF111114) : iconColor,
+      tooltip: tooltip,
+      onPressed: () => _handleControlButtonPress(onPressed),
     );
   }
 
@@ -9834,4 +10306,39 @@ class _OsdMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => child;
+}
+
+/// Navigator's timeline: a thin rounded bar, white for what's been watched,
+/// split into chapters by small gaps.
+class _NavTrackPainter extends CustomPainter {
+  final double played;
+  final List<double> marks;
+  const _NavTrackPainter({required this.played, required this.marks});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height;
+    final r = Radius.circular(h / 2);
+    final cuts = [0.0, ...marks.where((m) => m > 0.01 && m < 0.99), 1.0]..sort();
+    const gap = 3.0;
+    final rest = Paint()..color = const Color(0x52FFFFFF);
+    final done = Paint()..color = Colors.white;
+    final px = played.clamp(0.0, 1.0) * size.width;
+    for (var i = 0; i + 1 < cuts.length; i++) {
+      final a = cuts[i] * size.width + (i == 0 ? 0 : gap / 2);
+      final b = cuts[i + 1] * size.width - (i + 2 == cuts.length ? 0 : gap / 2);
+      if (b <= a) continue;
+      final seg = RRect.fromRectAndRadius(Rect.fromLTRB(a, 0, b, h), r);
+      canvas.drawRRect(seg, rest);
+      if (px > a) {
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(a, 0, math.min(px, b), h));
+        canvas.drawRRect(seg, done);
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NavTrackPainter old) => old.played != played || old.marks.length != marks.length;
 }

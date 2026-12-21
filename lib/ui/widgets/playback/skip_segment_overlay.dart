@@ -1,3 +1,4 @@
+import '../../../navigator/nav_glass.dart';
 import '../../../navigator/nav_prefs.dart';
 import 'dart:async';
 
@@ -150,6 +151,8 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
     // TV dismisses with the back button, so this is for touch and desktop.
     final bool showDismissButton = !PlatformDetection.isTV;
 
+    if (NavPrefs.touchLayout) return _navPill(progress);
+
     final effectiveRadius = AppColorScheme.isPixel ? 0.0 : _capsuleRadius;
     final borders = ThemeRegistry.active.borders;
 
@@ -300,6 +303,84 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+extension on _SkipSegmentOverlayState {
+  /// Navigator's skip button: a glass capsule, "» Skip intro", whose lighter
+  /// left part shrinks as the intro runs out. A tap skips; it leaves on its
+  /// own when the part ends.
+  Widget _navPill(double progress) {
+    final label = widget.actionLabel ??
+        switch (widget.segment.type) {
+          MediaSegmentType.intro => 'Skip intro',
+          MediaSegmentType.outro => 'Skip outro',
+          MediaSegmentType.recap => 'Skip recap',
+          MediaSegmentType.preview => 'Skip preview',
+          MediaSegmentType.commercial => 'Skip ad',
+          _ => 'Skip',
+        };
+    return Positioned(
+      right: widget.rightInset,
+      bottom: widget.bottomInset,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutBack,
+        builder: (_, t, child) => Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.scale(scale: 0.85 + 0.15 * t, alignment: Alignment.centerRight, child: child),
+        ),
+        child: Focus(
+          focusNode: widget.focusNode,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              HapticFeedback.lightImpact();
+              widget.onSkip();
+            },
+            onLongPress: widget.onDismiss,
+            child: SizedBox(
+              height: 46,
+              child: NavGlass(
+                radius: 23,
+                tint: 0.14,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: progress.clamp(0.0, 1.0),
+                        child: const ColoredBox(color: Color(0x24FFFFFF)),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 20, 0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.keyboard_double_arrow_right_rounded, color: Colors.white, size: 22),
+                          const SizedBox(width: 8),
+                          Text(
+                            label,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

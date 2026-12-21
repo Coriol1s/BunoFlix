@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -14,7 +15,7 @@ import '../preference/user_preferences.dart';
 import '../ui/navigation/destinations.dart';
 import '../ui/navigation/playback_launcher.dart';
 import '../util/platform_detection.dart';
-import 'nav_detail_bits.dart';
+import 'nav_glass.dart';
 import 'nav_prefs.dart';
 import 'nav_scene.dart';
 import 'nav_ui.dart';
@@ -94,17 +95,21 @@ class NavAsk {
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Close Ask Buno',
-      barrierColor: const Color(0x66000000),
-      transitionDuration: const Duration(milliseconds: 240),
+      barrierColor: const Color(0x2E000000),
+      transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (dialogContext, _, _) => _AskOverlay(host: context),
-      transitionBuilder: (_, anim, _, child) => FadeTransition(
-        opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
-        child: SlideTransition(
-          position: Tween(begin: const Offset(0, 0.04), end: Offset.zero)
-              .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
-          child: child,
-        ),
-      ),
+      // Rises out of the Ask button at the bottom, like Navigator's.
+      transitionBuilder: (_, anim, _, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            alignment: Alignment.bottomCenter,
+            scale: Tween(begin: 0.94, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
     );
   }
 
@@ -606,12 +611,6 @@ class _AskOverlayState extends State<_AskOverlay> {
   StreamSubscription<(int, String)>? _partialSub;
   StreamSubscription<(String, bool)>? _heardSub;
 
-  static const _suggestions = [
-    'Something light in Hindi',
-    'Play the next episode',
-    "A short thriller I haven't seen",
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -715,14 +714,25 @@ class _AskOverlayState extends State<_AskOverlay> {
     if (widget.host.mounted) go(widget.host);
   }
 
+  /// Stops waiting on the answer; a late reply is ignored.
+  void _stop() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _token++;
+      _busy = false;
+      _result ??= const _AskResult.message('Stopped.');
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
-    final bottom = keyboard > 0 ? keyboard + 10 : media.padding.bottom + 16;
+    final bottom = keyboard > 0 ? keyboard + 10 : media.padding.bottom + 14;
     final width = media.size.width;
-    final panelWidth = width > 640 ? 560.0 : width - 24;
+    final panelWidth = math.min(width - 24, 560.0);
     final hasTurn = _question != null;
+    final anim = ModalRoute.of(context)?.animation;
 
     return Material(
       type: MaterialType.transparency,
@@ -732,14 +742,10 @@ class _AskOverlayState extends State<_AskOverlay> {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(context).maybePop(),
-              child: NavRouteBlur(
-                sigma: 14,
-                child: const SizedBox.expand(),
-              ),
             ),
           ),
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 200),
+            duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
             left: (width - panelWidth) / 2,
             width: panelWidth,
@@ -748,72 +754,74 @@ class _AskOverlayState extends State<_AskOverlay> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (hasTurn)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: media.size.height * 0.58),
-                    child: _Glass(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(16),
-                        child: _turnView(),
-                      ),
-                    ),
-                  )
-                else
-                  SizedBox(
-                    height: 36,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _suggestions.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (_, i) => NavPressable(
-                        onTap: () => _send(_suggestions[i]),
-                        semanticLabel: _suggestions[i],
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: const Color(0x29FFFFFF),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: const Color(0x1FFFFFFF)),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 360),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.bottomCenter,
+                  child: !hasTurn
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxHeight: media.size.height * 0.5),
+                            child: NavGlass(
+                              radius: 30,
+                              tint: 0.1,
+                              fade: anim,
+                              child: SingleChildScrollView(
+                                reverse: true,
+                                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                                child: _turnView(),
+                              ),
+                            ),
                           ),
-                          child: Text(_suggestions[i], style: Nav.style(14)),
                         ),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                _composer(),
+                ),
+                _composer(anim),
               ],
             ),
           ),
-          if (!hasTurn)
-            Positioned(
-              top: media.padding.top + 14,
-              left: 0,
-              right: 0,
-              child: const Center(
-                child: NavChip(
-                  leading: Icon(Icons.lock_outline_rounded, size: 12, color: Nav.textMuted),
-                  text: 'Runs on this device · Apple Intelligence',
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
 
-  Widget _composer() {
+  Widget _composer(Animation<double>? anim) {
     final empty = _field.text.trim().isEmpty;
-    final mic = empty || _listening;
-    return _Glass(
-      radius: 27,
-      child: SizedBox(
-        height: 54,
+    final Widget action;
+    if (_busy) {
+      action = _CircleAction(
+        light: true,
+        onTap: _stop,
+        child: Container(width: 11, height: 11, decoration: BoxDecoration(color: const Color(0xFF111114), borderRadius: BorderRadius.circular(2.5))),
+      );
+    } else if (!empty) {
+      action = _CircleAction(
+        light: true,
+        onTap: _send,
+        child: const Icon(Icons.arrow_upward_rounded, color: Color(0xFF111114), size: 20),
+      );
+    } else {
+      action = _CircleAction(
+        light: _listening,
+        onTap: _toggleMic,
+        child: Icon(
+          _listening ? Icons.graphic_eq_rounded : Icons.mic_none_rounded,
+          color: _listening ? const Color(0xFF111114) : const Color(0xB3FFFFFF),
+          size: 20,
+        ),
+      );
+    }
+    return SizedBox(
+      height: 54,
+      child: NavGlass(
+        radius: 27,
+        tint: 0.12,
+        fade: anim,
         child: Row(
           children: [
-            const SizedBox(width: 12),
-            const NavAskGlyph(size: 28),
+            const SizedBox(width: 14),
+            const NavAskGlyph(size: 26),
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
@@ -821,42 +829,17 @@ class _AskOverlayState extends State<_AskOverlay> {
                 focusNode: _focus,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
-                style: Nav.style(16),
-                cursorColor: Nav.accent,
+                style: Nav.style(17),
+                cursorColor: Colors.white,
                 decoration: InputDecoration(
                   isCollapsed: true,
                   border: InputBorder.none,
                   hintText: _listening ? 'Listening…' : 'Ask about a movie or show…',
-                  hintStyle: Nav.style(16, color: _listening ? Nav.accent : Nav.textMuted),
+                  hintStyle: Nav.style(17, color: const Color(0x8CFFFFFF)),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Material(
-                color: _listening ? Nav.accent : const Color(0x29FFFFFF),
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _busy ? null : (mic ? _toggleMic : _send),
-                  child: SizedBox(
-                    width: 38,
-                    height: 38,
-                    child: _busy
-                        ? const Padding(
-                            padding: EdgeInsets.all(11),
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : Icon(
-                            mic ? Icons.mic_none_rounded : Icons.arrow_upward_rounded,
-                            color: Colors.white,
-                            size: 20,
-                            semanticLabel: mic ? 'Talk' : 'Send',
-                          ),
-                  ),
-                ),
-              ),
-            ),
+            Padding(padding: const EdgeInsets.all(8), child: action),
           ],
         ),
       ),
@@ -868,40 +851,23 @@ class _AskOverlayState extends State<_AskOverlay> {
     final card = result?.card;
     final reply = result?.reply ?? _streamed;
     final seerr = result?.seerrQuery;
+    final thinking = _busy && _streamed.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Align(
           alignment: Alignment.centerRight,
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 300),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            constraints: const BoxConstraints(maxWidth: 320),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
             decoration: BoxDecoration(
               color: const Color(0x24FFFFFF),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
             ),
-            child: Text(_question!, style: Nav.style(15, height: 1.35)),
+            child: Text(_question!, style: Nav.style(16, height: 1.3)),
           ),
         ),
         const SizedBox(height: 14),
-        if (result == null && _streamed.isEmpty)
-          Row(
-            children: [
-              const SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Nav.textMuted),
-              ),
-              const SizedBox(width: 8),
-              ValueListenableBuilder<String?>(
-                valueListenable: NavSceneFinder.progress,
-                builder: (_, step, _) => Text(
-                  step ?? 'Thinking…',
-                  style: Nav.style(13, color: Nav.textMuted),
-                ),
-              ),
-            ],
-          ),
         if (card != null) ...[
           if (card.scenes.isNotEmpty) _sceneCard(card) else _titleCard(card.item),
           const SizedBox(height: 12),
@@ -913,20 +879,23 @@ class _AskOverlayState extends State<_AskOverlay> {
               onPlay: () => _leaveThen((h) => NavAsk.play(h, p.candidate.item)),
               onOpen: () => _leaveThen((h) => NavAsk.openTitle(h, p.candidate.item)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
           ],
-        if (reply.isNotEmpty) Text(reply, style: Nav.style(16, height: 1.45)),
+        if (thinking)
+          ValueListenableBuilder<String?>(
+            valueListenable: NavSceneFinder.progress,
+            builder: (_, step, _) => _Thinking(label: step ?? 'Thinking'),
+          )
+        else if (reply.isNotEmpty)
+          Text(reply, style: Nav.style(17, height: 1.4)),
         if (seerr != null) ...[
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,
-            child: NavGlassPill(
+            child: _SmallPill(
               label: 'Find it on Seerr',
               icon: Icons.search_rounded,
-              height: 40,
-              onPressed: () => _leaveThen(
-                (h) => h.push(Destinations.searchRequestsWith(seerr)),
-              ),
+              onTap: () => _leaveThen((h) => h.push(Destinations.searchRequestsWith(seerr))),
             ),
           ),
         ],
@@ -937,16 +906,25 @@ class _AskOverlayState extends State<_AskOverlay> {
   Widget _titleCard(AggregatedItem item) {
     final inLibrary = item.serverId != 'seerr';
     final resume = (item.playedPercentage ?? 0) > 0 && !item.isPlayed;
+    final kind = switch (item.type) {
+      'Series' => 'TV show',
+      'Episode' => 'Episode',
+      'Movie' => 'Movie',
+      _ => item.type,
+    };
+    final line = [kind, ...item.genres.take(2)].join(' · ');
+    final seasons = item.rawData['ChildCount'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: NavArtwork(url: NavAsk.posterFor(item), width: 58, height: 86),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,14 +933,25 @@ class _AskOverlayState extends State<_AskOverlay> {
                     item.type == 'Episode' ? (item.seriesName ?? item.name) : item.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: Nav.style(17, weight: FontWeight.w600),
+                    style: Nav.style(18, weight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 6),
-                  NavTitleFacts(
-                    item: item,
-                    ratings: const {},
-                    episodes: const [],
-                    compact: true,
+                  const SizedBox(height: 3),
+                  Text(line, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: Nav.style(14, color: const Color(0xA6FFFFFF))),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (item.productionYear != null) _FactChip(text: '${item.productionYear}'),
+                      if (seasons is num && item.type == 'Series')
+                        _FactChip(text: '$seasons Season${seasons == 1 ? '' : 's'}'),
+                      if (item.runtime != null && item.type != 'Series')
+                        _FactChip(text: _runtime(item.runtime!)),
+                      if (item.communityRating != null)
+                        _FactChip(leading: const NavImdbMark(), text: item.communityRating!.toStringAsFixed(1)),
+                      if ((item.officialRating ?? '').isNotEmpty) _FactChip(text: item.officialRating!),
+                    ],
                   ),
                 ],
               ),
@@ -973,23 +962,23 @@ class _AskOverlayState extends State<_AskOverlay> {
           const SizedBox(height: 12),
           Row(
             children: [
-              NavPrimaryPill(
+              _SmallPill(
                 label: resume ? 'Resume' : 'Play',
-                height: 40,
-                onPressed: () => _leaveThen((h) => NavAsk.play(h, item)),
+                icon: Icons.play_arrow_rounded,
+                light: true,
+                onTap: () => _leaveThen((h) => NavAsk.play(h, item)),
               ),
               const SizedBox(width: 8),
-              NavGlassPill(
-                label: 'Open',
-                height: 40,
-                onPressed: () => _leaveThen((h) => NavAsk.openTitle(h, item)),
-              ),
+              _SmallPill(label: 'Open', onTap: () => _leaveThen((h) => NavAsk.openTitle(h, item))),
             ],
           ),
         ],
       ],
     );
   }
+
+  static String _runtime(Duration d) =>
+      d.inHours > 0 ? '${d.inHours}h ${d.inMinutes % 60}m' : '${d.inMinutes}m';
 
   Widget _sceneCard(_AskCard card) {
     final m = card.scenes[_sceneIndex.clamp(0, card.scenes.length - 1)];
@@ -1000,112 +989,229 @@ class _AskOverlayState extends State<_AskOverlay> {
       return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: ColoredBox(
-        color: const Color(0x0FFFFFFF),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 170,
-              child: LayoutBuilder(
-                builder: (context, c) => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    NavArtwork(url: NavAsk.backdropFor(card.item), width: c.maxWidth, height: 170),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x00000000), Color(0xB3000000)],
-                          stops: [0.35, 1],
-                        ),
-                      ),
-                    ),
-                    Positioned(left: 10, top: 10, child: NavChip(text: clock(m.at))),
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      bottom: 12,
-                      child: Text(
-                        m.approximate ? m.line : '\u201C${m.line}\u201D',
-                        textAlign: TextAlign.center,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: Nav.style(16, weight: FontWeight.w600, height: 1.3),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-              child: Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            height: 160,
+            child: LayoutBuilder(
+              builder: (context, c) => Stack(
+                fit: StackFit.expand,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(card.item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: Nav.style(15, weight: FontWeight.w600)),
-                        Text(
-                            m.approximate
-                                ? 'Roughly where the plot puts it'
-                                : 'Starts 10 seconds before it',
-                            style: Nav.style(12, color: Nav.textMuted)),
-                      ],
+                  NavArtwork(url: NavAsk.backdropFor(card.item), width: c.maxWidth, height: 160),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00000000), Color(0xC0000000)],
+                        stops: [0.3, 1],
+                      ),
                     ),
                   ),
-                  NavPrimaryPill(
-                    label: 'Play scene',
-                    height: 40,
-                    onPressed: () => _leaveThen((h) => NavAsk.playAt(h, card.item, m.start)),
+                  Positioned(left: 10, top: 10, child: _FactChip(text: clock(m.at))),
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 12,
+                    child: Text(
+                      m.approximate ? m.line : '\u201C${m.line}\u201D',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: Nav.style(15, weight: FontWeight.w600, height: 1.3),
+                    ),
                   ),
                 ],
               ),
             ),
-            if (card.scenes.length > 1)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: NavGlassPill(
-                    label: 'Not this one, next match',
-                    height: 34,
-                    onPressed: () => setState(
-                      () => _sceneIndex = (_sceneIndex + 1) % card.scenes.length,
-                    ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(card.item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: Nav.style(16, weight: FontWeight.w600)),
+                  Text(
+                    m.approximate ? 'Roughly where the plot puts it' : 'Starts 10 seconds before it',
+                    style: Nav.style(13, color: const Color(0x99FFFFFF)),
                   ),
-                ),
+                ],
               ),
+            ),
+            _SmallPill(
+              label: 'Play scene',
+              icon: Icons.play_arrow_rounded,
+              light: true,
+              onTap: () => _leaveThen((h) => NavAsk.playAt(h, card.item, m.start)),
+            ),
           ],
         ),
+        if (card.scenes.length > 1) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _SmallPill(
+              label: 'Not this one',
+              icon: Icons.arrow_forward_rounded,
+              onTap: () => setState(() => _sceneIndex = (_sceneIndex + 1) % card.scenes.length),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// "Thinking", with Navigator's little grid of dots pulsing beside it and a
+/// light sweep across the word.
+class _Thinking extends StatefulWidget {
+  final String label;
+  const _Thinking({required this.label});
+
+  @override
+  State<_Thinking> createState() => _ThinkingState();
+}
+
+class _ThinkingState extends State<_Thinking> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) {
+        final t = _c.value;
+        return Row(
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: GridView.count(
+                crossAxisCount: 3,
+                mainAxisSpacing: 2.5,
+                crossAxisSpacing: 2.5,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [
+                  for (var i = 0; i < 9; i++)
+                    Builder(builder: (_) {
+                      final phase = ((t * 9 - (i % 3 + i ~/ 3)) % 9) / 9;
+                      final o = 0.35 + 0.65 * (1 - (phase - 0.15).abs().clamp(0.0, 1.0));
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: o.clamp(0.3, 1.0)),
+                          borderRadius: BorderRadius.circular(1),
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            ShaderMask(
+              shaderCallback: (r) => LinearGradient(
+                colors: const [Color(0x80FFFFFF), Colors.white, Color(0x80FFFFFF)],
+                stops: [(t - 0.3).clamp(0.0, 1.0), t, (t + 0.3).clamp(0.0, 1.0)],
+              ).createShader(r),
+              child: Text(widget.label, style: Nav.style(16, color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CircleAction extends StatelessWidget {
+  final bool light;
+  final VoidCallback onTap;
+  final Widget child;
+  const _CircleAction({required this.light, required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: light ? const Color(0xF2FFFFFF) : const Color(0x00FFFFFF),
+        ),
+        child: child,
       ),
     );
   }
 }
 
-class _Glass extends StatelessWidget {
-  final Widget child;
-  final double radius;
-  const _Glass({required this.child, this.radius = 28});
+class _FactChip extends StatelessWidget {
+  final String text;
+  final Widget? leading;
+  const _FactChip({required this.text, this.leading});
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: NavRouteBlur(
-        sigma: 30,
-        child: Container(
-          decoration: BoxDecoration(
-            color: const Color(0x9E303032),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: const Color(0x1FFFFFFF)),
-          ),
-          child: child,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0x1FFFFFFF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x1AFFFFFF)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 5)],
+          Text(text, style: Nav.style(13, weight: FontWeight.w500)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SmallPill extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final bool light;
+  final VoidCallback onTap;
+  const _SmallPill({required this.label, this.icon, this.light = false, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = light ? const Color(0xFF111114) : Colors.white;
+    return NavPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: Container(
+        height: 38,
+        padding: EdgeInsets.fromLTRB(icon == null ? 16 : 12, 0, 16, 0),
+        decoration: BoxDecoration(
+          color: light ? const Color(0xF2FFFFFF) : const Color(0x24FFFFFF),
+          borderRadius: BorderRadius.circular(19),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 6)],
+            Text(label, style: Nav.style(15, weight: FontWeight.w600, color: fg)),
+          ],
         ),
       ),
     );
@@ -1130,41 +1236,37 @@ class _PickRow extends StatelessWidget {
     return NavPressable(
       onTap: onOpen,
       semanticLabel: item.name,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: const Color(0x0FFFFFFF),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: NavArtwork(url: pick.candidate.imageUrl, width: 48, height: 72),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: NavArtwork(url: pick.candidate.imageUrl, width: 46, height: 68),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: Nav.style(16, weight: FontWeight.w600)),
+                if (facts.isNotEmpty) Text(facts, style: Nav.style(13, color: const Color(0x99FFFFFF))),
+                if (pick.why.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(pick.why, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: Nav.style(13, color: const Color(0xCCFFFFFF))),
+                  ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: Nav.style(15, weight: FontWeight.w600)),
-                  if (facts.isNotEmpty) Text(facts, style: Nav.style(12, color: Nav.textMuted)),
-                  if (pick.why.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(pick.why, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: Nav.style(12, color: Nav.accent)),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            inLibrary
-                ? NavPrimaryPill(label: 'Play', height: 34, icon: null, onPressed: onPlay)
-                : NavGlassPill(label: 'Request', height: 34, onPressed: onOpen),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          _SmallPill(
+            label: inLibrary ? 'Play' : 'Request',
+            icon: inLibrary ? Icons.play_arrow_rounded : null,
+            light: inLibrary,
+            onTap: inLibrary ? onPlay : onOpen,
+          ),
+        ],
       ),
     );
   }

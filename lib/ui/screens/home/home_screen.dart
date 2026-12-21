@@ -7245,6 +7245,7 @@ class _ContentRowsState extends State<_ContentRows>
   /// Plays a Continue Watching or Next Up card when the user set those rows
   /// to play on select, and says whether it did.
   bool _playedOnSelect(HomeRow row, AggregatedItem item) {
+    NavPrefs.applyPlayOnSelectOnce();
     if (!_isContinueWatchingOrNextUp(row) ||
         widget.prefs.get(UserPreferences.continueWatchingDefaultAction) !=
             ContinueWatchingDefaultAction.play) {

@@ -7382,11 +7382,14 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
       // Consume autoPlay from the current detail route so back navigation
       // doesn't re-trigger playback. The browsed season has to survive the
       // rewrite, or the screen reloads against the item's own season.
+      // A Continue Watching play stays a black loading page, never the title
+      // page, and closes itself when playback ends.
       context.replace(
         Destinations.item(
           item.id,
           serverId: item.serverId,
           seasonContext: viewModel.contextSeasonId,
+          playOnly: GoRouterState.of(context).uri.queryParameters['playOnly'] == 'true',
         ),
       );
 
