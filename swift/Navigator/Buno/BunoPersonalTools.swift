@@ -29,8 +29,14 @@ struct BunoPersonalToolsView: View {
     }
 
     @State private var traktItems: [CalendarRow] = []
+    @State private var calendarFilter = "All"
     @State private var traktBusy = false
     @State private var traktMessage = ""
+    @State private var newReminderTitle = ""
+    @State private var newReminderDate = ""
+    @State private var pinInput = ""
+    @State private var pinMessage = ""
+    @State private var notifyMessage = ""
 
     @State private var orderQuery = ""
     @State private var orderItems: [OrderRow] = []
@@ -54,9 +60,11 @@ struct BunoPersonalToolsView: View {
 
     private struct CalendarRow: Identifiable {
         let id: String
+        let source: String
         let title: String
         let subtitle: String
         let date: String
+        let reminderId: String?
     }
 
     private struct OrderRow: Identifiable {
@@ -74,6 +82,7 @@ struct BunoPersonalToolsView: View {
                     Text("Arr").tag(1)
                     Text("Calendar").tag(2)
                     Text("Order").tag(3)
+                    Text("Moonbase").tag(4)
                 }
                 .pickerStyle(.segmented)
             }
@@ -83,7 +92,8 @@ struct BunoPersonalToolsView: View {
             case 0: healthSection
             case 1: arrSection
             case 2: traktCalendarSection
-            default: watchOrderSection
+            case 3: watchOrderSection
+            default: moonbaseSection
             }
         }
         .groupedList()
@@ -99,6 +109,7 @@ struct BunoPersonalToolsView: View {
             Task {
                 if next == 1, arrQueue.isEmpty, arrCalendar.isEmpty { await loadArr() }
                 if next == 2, traktItems.isEmpty { await loadTraktCalendar() }
+                if next == 4 { await BunoMoonbaseExtras.shared.refreshStatus() }
             }
         }
         .sheet(item: $pickerTarget) { target in
@@ -381,16 +392,28 @@ struct BunoPersonalToolsView: View {
         }
     }
 
-    // MARK: Trakt Calendar
+    // MARK: Unified Calendar (Trakt + Radarr + Sonarr + Moonbase Reminders)
 
+    private var filteredCalendar: [CalendarRow] {
+        let base = calendarFilter == "All" ? traktItems : traktItems.filter { $0.source == calendarFilter }
+        return base.sorted { $0.date < $1.date }
+    }
+
+    @ViewBuilder
     private var traktCalendarSection: some View {
         Section {
+            Picker("Source", selection: $calendarFilter) {
+                ForEach(["All", "Trakt", "Radarr", "Sonarr", "Reminder"], id: \.self) { src in
+                    Text(src).tag(src)
+                }
+            }
+            .pickerStyle(.segmented)
             Button {
                 haptics.play(.selection)
                 Task { await loadTraktCalendar() }
             } label: {
                 HStack {
-                    Text("Refresh 14-day calendar")
+                    Text("Refresh unified 14-day calendar")
                     Spacer()
                     if traktBusy { ProgressView().controlSize(.small) }
                 }
@@ -400,51 +423,216 @@ struct BunoPersonalToolsView: View {
             if !traktMessage.isEmpty {
                 Text(traktMessage).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
             }
-            ForEach(traktItems) { row in
+            ForEach(filteredCalendar) { row in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(row.title)
-                        Text(row.subtitle).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                        HStack(spacing: 6) {
+                            Text(row.source.uppercased())
+                                .font(.system(size: 9, weight: .bold))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(sourceColor(row.source).opacity(0.22), in: Capsule())
+                                .foregroundStyle(sourceColor(row.source))
+                            Text(row.title).lineLimit(1)
+                        }
+                        if !row.subtitle.isEmpty {
+                            Text(row.subtitle).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                        }
                     }
                     Spacer()
                     Text(row.date).font(.caption.monospacedDigit()).foregroundStyle(Palette.mutedForeground)
+                    if let rid = row.reminderId {
+                        Button(role: .destructive) {
+                            Task {
+                                _ = await BunoMoonbaseExtras.shared.deleteReminder(id: rid)
+                                await loadTraktCalendar()
+                            }
+                        } label: {
+                            Image(systemName: "trash").font(.caption)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         } header: {
-            ListHeader("Trakt Upcoming Shows")
+            ListHeader("Unified Calendar")
         }
         .groupedRows()
+
+        if BunoMoonbase.shared.installed {
+            Section {
+                TextField("Reminder title", text: $newReminderTitle)
+                TextField("Date (YYYY-MM-DD)", text: $newReminderDate)
+                Button("Add Moonbase Reminder") {
+                    let t = newReminderTitle.bunoTrim
+                    let d = newReminderDate.bunoTrim.isEmpty ? Self.ymd(Date()) : newReminderDate.bunoTrim
+                    guard !t.isEmpty else { return }
+                    Task {
+                        let ok = await BunoMoonbaseExtras.shared.addReminder(title: t, date: d)
+                        haptics.play(ok ? .impact : .failure)
+                        if ok {
+                            newReminderTitle = ""
+                            newReminderDate = ""
+                            await loadTraktCalendar()
+                        }
+                    }
+                }
+                .disabled(newReminderTitle.bunoTrim.isEmpty)
+            } header: {
+                ListHeader("Add Reminder")
+            }
+            .groupedRows()
+        }
+    }
+
+    private func sourceColor(_ source: String) -> Color {
+        switch source {
+        case "Trakt": .red
+        case "Radarr": .orange
+        case "Sonarr": .blue
+        default: .purple
+        }
     }
 
     private func loadTraktCalendar() async {
-        guard BunoConfig.shared.traktSignedIn else {
-            traktMessage = "Sign in to Trakt in Settings › BunoFlix first."
-            return
-        }
         traktBusy = true
         traktMessage = ""
         defer { traktBusy = false }
-        await BunoConfig.shared.traktEnsureFresh()
-        let start = Self.ymd(Date())
-        guard let url = URL(string: "https://api.trakt.tv/calendars/my/shows/\(start)/14"),
-              let res = await BunoHTTP.send(BunoHTTP.request(url, headers: BunoConfig.shared.traktHeaders)),
-              res.status == 200,
-              let list = BunoJSON.array(res.data) else {
-            traktMessage = "Could not load Trakt calendar."
-            return
-        }
         var out: [CalendarRow] = []
-        for case let entry as JSONObject in list {
-            let show = entry[obj: "show"]?.str("title") ?? "Show"
-            let ep = entry[obj: "episode"]
-            let s = ep?.int("season") ?? 0
-            let e = ep?.int("number") ?? 0
-            let epTitle = ep?.str("title") ?? ""
-            let date = String((entry.str("first_aired") ?? "").prefix(10))
-            out.append(CalendarRow(id: "\(show)-\(s)-\(e)-\(date)", title: show, subtitle: "S\(s)E\(e) · \(epTitle)", date: date))
+        let start = Self.ymd(Date())
+        let end = Self.ymd(Date().addingTimeInterval(14 * 86_400))
+
+        // 1. Trakt
+        if BunoConfig.shared.traktSignedIn {
+            await BunoConfig.shared.traktEnsureFresh()
+            if let url = URL(string: "https://api.trakt.tv/calendars/my/shows/\(start)/14"),
+               let res = await BunoHTTP.send(BunoHTTP.request(url, headers: BunoConfig.shared.traktHeaders)),
+               res.status == 200,
+               let list = BunoJSON.array(res.data) {
+                for case let entry as JSONObject in list {
+                    let show = entry[obj: "show"]?.str("title") ?? "Show"
+                    let ep = entry[obj: "episode"]
+                    let s = ep?.int("season") ?? 0
+                    let e = ep?.int("number") ?? 0
+                    let epTitle = ep?.str("title") ?? ""
+                    let date = String((entry.str("first_aired") ?? "").prefix(10))
+                    out.append(CalendarRow(id: "trakt-\(show)-\(s)-\(e)-\(date)", source: "Trakt", title: show, subtitle: "S\(s)E\(e) · \(epTitle)", date: date, reminderId: nil))
+                }
+            }
         }
-        traktItems = out
-        if out.isEmpty { traktMessage = "No upcoming episodes in the next 14 days." }
+
+        // 2. Radarr & Sonarr
+        let c = BunoConfig.shared
+        for (label, candidates, key) in [
+            ("Radarr", c.radarrCandidates, c.radarrKey.bunoTrim),
+            ("Sonarr", c.sonarrCandidates, c.sonarrKey.bunoTrim),
+        ] {
+            guard !candidates.isEmpty, !key.isEmpty,
+                  let base = await BunoNetwork.firstReachable(candidates, path: "/api/v3/system/status"),
+                  let cURL = BunoHTTP.url(base, "/api/v3/calendar", ["start": start, "end": end]),
+                  let res = await BunoHTTP.send(BunoHTTP.request(cURL, headers: ["X-Api-Key": key, "Accept": "application/json"])),
+                  res.status == 200,
+                  let arr = BunoJSON.array(res.data) else { continue }
+            for case let item as JSONObject in arr.prefix(25) {
+                let title = item.str("title") ?? "Untitled"
+                let date = String((item.str("airDateUtc") ?? item.str("inCinemas") ?? item.str("digitalRelease") ?? "").prefix(10))
+                let ep = item.int("seasonNumber").flatMap { s in item.int("episodeNumber").map { "S\(s)E\($0)" } } ?? ""
+                out.append(CalendarRow(id: "\(label)-\(item.int("id") ?? title.hashValue)", source: label, title: title, subtitle: ep, date: date, reminderId: nil))
+            }
+        }
+
+        // 3. Moonbase Reminders
+        if BunoMoonbase.shared.installed {
+            await BunoMoonbaseExtras.shared.refreshReminders()
+            for r in BunoMoonbaseExtras.shared.reminders {
+                out.append(CalendarRow(id: "rem-\(r.id)", source: "Reminder", title: r.title, subtitle: "Moonbase reminder", date: r.date, reminderId: r.id))
+            }
+        }
+
+        traktItems = out.sorted { $0.date < $1.date }
+        if out.isEmpty {
+            traktMessage = "No upcoming releases or reminders in the next 14 days."
+        }
+    }
+
+    // MARK: Moonbase
+
+    @ViewBuilder
+    private var moonbaseSection: some View {
+        let moon = BunoMoonbase.shared
+        let extras = BunoMoonbaseExtras.shared
+        Section {
+            LabeledContent("Status", value: moon.installed ? "Connected" : "Not detected")
+            if !moon.version.isEmpty {
+                LabeledContent("Version", value: moon.version)
+            }
+            if !extras.accessWindowSummary.isEmpty {
+                LabeledContent("Access window", value: extras.accessWindowSummary)
+            }
+            if let count = extras.watchingNowCount {
+                LabeledContent("Watching now", value: "\(count)")
+            }
+            if !extras.resolvedSettingsSummary.isEmpty {
+                Text(extras.resolvedSettingsSummary)
+                    .font(TypeRole.rowDetail.font)
+                    .foregroundStyle(Palette.mutedForeground)
+            }
+            Button("Refresh Moonbase status") {
+                Task { await extras.refreshStatus() }
+            }
+        } header: {
+            ListHeader("Moonbase Plugin")
+        }
+        .groupedRows()
+
+        if moon.installed {
+            Section {
+                if !extras.notificationsSummary.isEmpty {
+                    Text(extras.notificationsSummary).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                }
+                Button("Send test notification") {
+                    Task {
+                        let ok = await extras.sendTestNotification()
+                        notifyMessage = ok ? "Test notification sent." : "Could not send notification."
+                        haptics.play(ok ? .impact : .failure)
+                    }
+                }
+                if !notifyMessage.isEmpty {
+                    Text(notifyMessage).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                }
+                HStack {
+                    SecureField("Profile PIN", text: $pinInput)
+                    Button("Verify") {
+                        Task {
+                            let ok = await extras.verifyPin(pinInput)
+                            pinMessage = ok ? "PIN valid." : "PIN rejected."
+                            haptics.play(ok ? .impact : .failure)
+                        }
+                    }
+                    .disabled(pinInput.isEmpty)
+                }
+                if !pinMessage.isEmpty {
+                    Text(pinMessage).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                }
+            } header: {
+                ListHeader("Notifications & PIN")
+            }
+            .groupedRows()
+
+            if !extras.messages.isEmpty {
+                Section {
+                    ForEach(extras.messages) { msg in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(msg.title)
+                            Text(msg.body).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                        }
+                    }
+                } header: {
+                    ListHeader("Messages")
+                }
+                .groupedRows()
+            }
+        }
     }
 
     // MARK: Watch Order

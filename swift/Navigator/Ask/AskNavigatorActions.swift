@@ -234,8 +234,10 @@ final class AskNavigatorActions: AskToolActions {
     func requestTitle(title: String, year: Int?, kind: String?) async -> String {
         let cfg = BunoConfig.shared
         let key = cfg.seerrApiKey.bunoTrim
-        guard !key.isEmpty, let base = await BunoNetwork.firstReachable(cfg.seerrCandidates, path: "/api/v1/status") else {
-            return "notConfigured: Add your Seerr address and API key in Settings › BunoFlix to request titles."
+        let directBase: String? = key.isEmpty ? nil : await BunoNetwork.firstReachable(cfg.seerrCandidates, path: "/api/v1/status")
+        let canProxy = BunoMoonbase.shared.installed && BunoMoonbase.shared.jellyseerrEnabled
+        guard directBase != nil || canProxy else {
+            return "notConfigured: Add your Seerr address and API key in Settings › BunoFlix (or enable Seerr in Moonbase) to request titles."
         }
         onActivity("Requesting “\(title)”…")
         let mediaKind: CatalogKind? = {
@@ -254,21 +256,28 @@ final class AskNavigatorActions: AskToolActions {
         }
         guard let tmdb else { return "notFound: Could not find a TMDB ID for \(entry.title.name)." }
         let mediaType = (mediaKind ?? entry.title.kind) == .movie ? "movie" : "tv"
-        guard let url = BunoHTTP.url(base, "/api/v1/request") else { return "failed: Bad Seerr URL." }
-        var body: JSONObject = ["mediaType": mediaType, "mediaId": tmdb]
-        if mediaType == "tv" { body["seasons"] = "all" }
-        var headers = ["X-Api-Key": key, "Accept": "application/json"]
-        if let uid = Int(cfg.seerrUserId.bunoTrim) { body["userId"] = uid }
-        guard let res = await BunoHTTP.send(BunoHTTP.request(url, method: "POST", headers: headers, json: body)) else {
-            return "failed: Could not reach Seerr."
+        if let base = directBase {
+            guard let url = BunoHTTP.url(base, "/api/v1/request") else { return "failed: Bad Seerr URL." }
+            var body: JSONObject = ["mediaType": mediaType, "mediaId": tmdb]
+            if mediaType == "tv" { body["seasons"] = "all" }
+            let headers = ["X-Api-Key": key, "Accept": "application/json"]
+            if let uid = Int(cfg.seerrUserId.bunoTrim) { body["userId"] = uid }
+            guard let res = await BunoHTTP.send(BunoHTTP.request(url, method: "POST", headers: headers, json: body)) else {
+                return "failed: Could not reach Seerr."
+            }
+            if (200..<300).contains(res.status) {
+                return "requested: Requested \(entry.title.name) on Seerr."
+            }
+            if res.status == 409 {
+                return "alreadyRequested: \(entry.title.name) is already requested or available."
+            }
+            return "failed: Seerr returned status \(res.status)."
+        } else {
+            let result = await BunoMoonbaseExtras.shared.proxySeerrRequest(mediaType: mediaType, tmdbID: tmdb)
+            if result.ok { return "requested: Requested \(entry.title.name) via Moonbase Seerr proxy." }
+            if result.status == 409 { return "alreadyRequested: \(entry.title.name) is already requested or available." }
+            return "failed: Moonbase Seerr proxy returned status \(result.status)."
         }
-        if (200..<300).contains(res.status) {
-            return "requested: Requested \(entry.title.name) on Seerr."
-        }
-        if res.status == 409 {
-            return "alreadyRequested: \(entry.title.name) is already requested or available."
-        }
-        return "failed: Seerr returned status \(res.status)."
     }
 
     func recommend(topic: String?) async -> String {

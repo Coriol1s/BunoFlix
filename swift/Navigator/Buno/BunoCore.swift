@@ -139,10 +139,29 @@ extension Dictionary where Key == String, Value == Any {
 
 // MARK: - Keychain
 
-/// Secrets for BunoFlix, in the keychain, with a copy in the app's own
-/// defaults for LiveContainer, where the keychain can come back empty.
+/// Secrets for BunoFlix, mirrored across three stores (Keychain, UserDefaults,
+/// and `Application Support/buno_vault.json`) so LiveContainer re-signing never
+/// wipes tokens or credentials.
 enum BunoKeychain {
     private static let service = "com.coriolis.bunoflix.secrets"
+
+    private static var vaultURL: URL? {
+        guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("buno_vault.json")
+    }
+
+    private static func readVault() -> [String: String] {
+        guard let url = vaultURL,
+              let data = try? Data(contentsOf: url),
+              let dict = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return dict
+    }
+
+    private static func writeVault(_ dict: [String: String]) {
+        guard let url = vaultURL, let data = try? JSONEncoder().encode(dict) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
 
     static func read(_ key: String) -> String {
         let query: [String: Any] = [
@@ -157,7 +176,10 @@ enum BunoKeychain {
            let data = out as? Data, let s = String(data: data, encoding: .utf8), !s.isEmpty {
             return s
         }
-        return UserDefaults.standard.string(forKey: "buno.sec.\(key)") ?? ""
+        if let ud = UserDefaults.standard.string(forKey: "buno.sec.\(key)"), !ud.isEmpty {
+            return ud
+        }
+        return readVault()[key] ?? ""
     }
 
     static func write(_ key: String, _ value: String) {
@@ -167,8 +189,11 @@ enum BunoKeychain {
             kSecAttrAccount as String: key,
         ]
         SecItemDelete(base as CFDictionary)
+        var vault = readVault()
         if value.isEmpty {
             UserDefaults.standard.removeObject(forKey: "buno.sec.\(key)")
+            vault.removeValue(forKey: key)
+            writeVault(vault)
             return
         }
         var add = base
@@ -176,6 +201,8 @@ enum BunoKeychain {
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         SecItemAdd(add as CFDictionary, nil)
         UserDefaults.standard.set(value, forKey: "buno.sec.\(key)")
+        vault[key] = value
+        writeVault(vault)
     }
 }
 

@@ -17,6 +17,32 @@ public enum AppearancePreference: String, CaseIterable, Sendable {
     }
 }
 
+public enum AccentPreference: String, CaseIterable, Sendable {
+    case blue
+    case monochrome
+    case purple
+    case indigo
+    case teal
+    case green
+    case orange
+    case red
+    case pink
+
+    public var title: String {
+        switch self {
+        case .blue: "Blue"
+        case .monochrome: "Monochrome"
+        case .purple: "Purple"
+        case .indigo: "Indigo"
+        case .teal: "Teal"
+        case .green: "Green"
+        case .orange: "Orange"
+        case .red: "Red"
+        case .pink: "Pink"
+        }
+    }
+}
+
 /// Person-facing preferences, saved in `UserDefaults`. The app reads one
 /// shared instance from the environment and applies it app-wide.
 @MainActor
@@ -24,6 +50,7 @@ public enum AppearancePreference: String, CaseIterable, Sendable {
 public final class AppSettings {
     public enum Key {
         public static let appearance = "navigator.appearance"
+        public static let accent = "buno.accent"
         public static let hapticsEnabled = "navigator.haptics.enabled"
         public static let liquidGlassEnabled = "navigator.liquidGlass.enabled"
         public static let askNavigatorEnabled = "navigator.askNavigator.enabled"
@@ -40,6 +67,11 @@ public final class AppSettings {
         didSet { defaults.set(appearance.rawValue, forKey: Key.appearance) }
     }
 
+    /// Accent color used for interactive highlights and active mood tiles.
+    public var accent: AccentPreference {
+        didSet { defaults.set(accent.rawValue, forKey: Key.accent) }
+    }
+
     /// When off, the app triggers no haptics at all. On by default.
     public var hapticsEnabled: Bool {
         didSet { defaults.set(hapticsEnabled, forKey: Key.hapticsEnabled) }
@@ -52,7 +84,7 @@ public final class AppSettings {
         didSet { defaults.set(liquidGlassEnabled, forKey: Key.liquidGlassEnabled) }
     }
 
-    /// Shows Ask Navigator in the tab bar. On by default.
+    /// Shows Ask Buno in the tab bar. On by default.
     public var askNavigatorEnabled: Bool {
         didSet { defaults.set(askNavigatorEnabled, forKey: Key.askNavigatorEnabled) }
     }
@@ -117,6 +149,7 @@ public final class AppSettings {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         appearance = defaults.string(forKey: Key.appearance).flatMap(AppearancePreference.init(rawValue:)) ?? .system
+        accent = defaults.string(forKey: Key.accent).flatMap(AccentPreference.init(rawValue:)) ?? .blue
         hapticsEnabled = defaults.object(forKey: Key.hapticsEnabled) as? Bool ?? true
         liquidGlassEnabled = defaults.object(forKey: Key.liquidGlassEnabled) as? Bool ?? true
         askNavigatorEnabled = defaults.object(forKey: Key.askNavigatorEnabled) as? Bool ?? true

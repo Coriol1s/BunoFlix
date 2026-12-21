@@ -350,6 +350,7 @@ enum HomeScrollSpace: Hashable {
 private struct BunoMoodChipBar: View {
     let gutter: CGFloat
     let onSelect: () -> Void
+    @Environment(AppSettings.self) private var settings
     @Environment(HapticsService.self) private var haptics
     @State private var selected = BunoRanker.shared.mood
 
@@ -365,12 +366,36 @@ private struct BunoMoodChipBar: View {
                         haptics.play(.selection)
                         onSelect()
                     } label: {
-                        Text(item.label)
-                            .navigatorFont(.chip)
-                            .foregroundStyle(isSelected ? Palette.background : Palette.foreground)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .modifier(BunoChipSurface(selected: isSelected))
+                        ZStack(alignment: .bottomLeading) {
+                            Image("mood-\(item.id)")
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 124, height: 66)
+                                .clipped()
+                            LinearGradient(
+                                colors: [.clear, .black.opacity(0.75)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            Text(item.label)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .padding(.horizontal, 10)
+                                .padding(.bottom, 8)
+                        }
+                        .frame(width: 124, height: 66)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(
+                                    isSelected ? settings.accent.highlightColor : Color.white.opacity(0.16),
+                                    lineWidth: isSelected ? 2.5 : 0.75
+                                )
+                        )
+                        .shadow(color: isSelected ? settings.accent.highlightColor.opacity(0.35) : .clear, radius: 6, y: 2)
+                        .scaleEffect(isSelected ? 1.03 : 1)
+                        .animation(.spring(duration: 0.25, bounce: 0.2), value: isSelected)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -378,33 +403,25 @@ private struct BunoMoodChipBar: View {
                 }
             }
             .padding(.horizontal, gutter)
-            .padding(.vertical, 2)
+            .padding(.vertical, 4)
         }
         .onAppear { selected = BunoRanker.shared.mood }
     }
 }
 
-private struct BunoChipSurface: ViewModifier {
-    let selected: Bool
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        if #available(iOS 26, *), !reduceTransparency {
-            content.glassEffect(
-                selected ? Glass.regular.tint(Palette.foreground).interactive() : Glass.regular.interactive(),
-                in: Capsule()
-            )
-        } else {
-            content.background(
-                Capsule().fill(selected ? Palette.foreground : Palette.muted.opacity(0.85))
-            )
+private extension AccentPreference {
+    var highlightColor: Color {
+        switch self {
+        case .blue: .blue
+        case .monochrome: .white
+        case .purple: .purple
+        case .indigo: .indigo
+        case .teal: .teal
+        case .green: .green
+        case .orange: .orange
+        case .red: .red
+        case .pink: .pink
         }
-        #else
-        content.background(
-            Capsule().fill(selected ? Palette.foreground : Palette.muted.opacity(0.85))
-        )
-        #endif
     }
 }
 

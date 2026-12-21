@@ -152,6 +152,22 @@ struct MediaCard: View {
         }
         .frame(width: width, height: (width * (landscape ? 9 / 16 : 1.5)).rounded())
         .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        .overlay(alignment: .topLeading) {
+            let labels = BunoMoonbaseExtras.shared.badges[item.id]
+                ?? artworkTitle.flatMap { BunoMoonbaseExtras.shared.badges[$0.id] }
+                ?? []
+            if let badge = labels.first, !landscape {
+                Text(badge)
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(.black.opacity(0.68), in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
         .task(id: artworkLookupID) { await findArtwork() }
     }
 
@@ -452,7 +468,7 @@ struct ContinueCard: View {
     }
 
     var body: some View {
-        Button(action: { open(selectEpisode: true) }) {
+        Button(action: resume) {
             face
                 .environment(\.colorScheme, .dark)
                 .zoomSource(zoomID, cornerRadius: Radius.card)

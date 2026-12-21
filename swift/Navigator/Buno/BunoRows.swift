@@ -109,6 +109,10 @@ enum BunoRows {
             sections.insert(CatalogSection(id: "buno:mood", name: "In the mood: \(moodLabel)", items: []), at: min(1, sections.count))
         }
 
+        // Append Moonbase custom rows, seasonal row & collections when installed.
+        let moonRows = await BunoMoonbaseExtras.shared.loadExtraHomeSections(index: index)
+        sections.append(contentsOf: moonRows)
+
         return sections
     }
 

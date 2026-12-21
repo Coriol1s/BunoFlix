@@ -28,6 +28,8 @@ struct BunoSettingsView: View {
 
     @State private var showReport = false
     @State private var clearedTaste = false
+    @State private var showImport = false
+    @State private var importText = ""
 
     var body: some View {
         Form {
@@ -58,6 +60,42 @@ struct BunoSettingsView: View {
         .onDisappear {
             traktTask?.cancel()
             simklTask?.cancel()
+        }
+        .sheet(isPresented: $showImport) {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Paste exported BunoFlix config JSON below.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    TextEditor(text: $importText)
+                        .font(.system(.caption, design: .monospaced))
+                        .padding(8)
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.3)))
+                }
+                .padding()
+                .navigationTitle("Import Backup")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showImport = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Import") {
+                            if let obj = BunoJSON.object(Data(importText.utf8)) {
+                                config.apply(obj)
+                                config.save(fromSync: false)
+                                syncMessage = "Imported backup JSON."
+                                BunoRanker.shared.clearCache()
+                                model.homeStore.refreshExtraSections()
+                                haptics.play(.impact)
+                                showImport = false
+                            } else {
+                                syncMessage = "Invalid JSON backup."
+                                haptics.play(.failure)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -102,10 +140,22 @@ struct BunoSettingsView: View {
                 Text("Push to Jellyfin")
             }
             .disabled(syncBusy || model.service == nil)
+
+            #if os(iOS)
+            Button("Copy Config Backup (JSON)") {
+                UIPasteboard.general.string = BunoJSON.encode(config.toSyncJSON())
+                syncMessage = "Config JSON copied to clipboard."
+                haptics.play(.selection)
+            }
+            Button("Import Config Backup (JSON)") {
+                importText = UIPasteboard.general.string ?? ""
+                showImport = true
+            }
+            #endif
         } header: {
-            ListHeader("Profile Sync")
+            ListHeader("Profile Sync & Vault")
         } footer: {
-            ListFooter(syncMessage.isEmpty ? "Shares settings with Flutter BunoFlix on your Jellyfin profile." : syncMessage)
+            ListFooter(syncMessage.isEmpty ? "Shares settings with Flutter BunoFlix on your Jellyfin profile, plus Keychain, UserDefaults, and vault file backup." : syncMessage)
         }
         .groupedRows()
     }

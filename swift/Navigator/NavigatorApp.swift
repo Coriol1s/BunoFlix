@@ -97,6 +97,22 @@ extension AppearancePreference {
     }
 }
 
+extension AccentPreference {
+    var swiftUIColor: Color {
+        switch self {
+        case .blue: .blue
+        case .monochrome: Palette.foreground
+        case .purple: .purple
+        case .indigo: .indigo
+        case .teal: .teal
+        case .green: .green
+        case .orange: .orange
+        case .red: .red
+        case .pink: .pink
+        }
+    }
+}
+
 /// What the player opens: an item and, optionally, one of its versions
 /// and the catalog artwork to show while it loads.
 struct PlaybackRequest: Identifiable, Hashable {
@@ -146,6 +162,7 @@ struct RootView: View {
         .overlay { SplashReveal(ready: model.phase != .launching) }
         #endif
         .font(TypeRole.body.font)
+        .tint(settings.accent.swiftUIColor)
         .environment(\.usesLiquidGlass, LiquidGlassPolicy.usesNativeGlass(
             systemSupportsGlass: LiquidGlass.isSupported,
             reduceTransparency: reduceTransparency,

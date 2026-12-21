@@ -37,6 +37,13 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("settings-appearance")
+                Picker("Accent colour", selection: $settings.accent) {
+                    ForEach(AccentPreference.allCases, id: \.self) { accent in
+                        Text(accent.title).tag(accent)
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("settings-accent")
                 #if !os(tvOS)
                 Toggle("Haptic feedback", isOn: $settings.hapticsEnabled)
                     .accessibilityIdentifier("settings-haptics")
