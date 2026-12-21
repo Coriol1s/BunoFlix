@@ -155,6 +155,14 @@ class NavAsk {
       if (onScreen != null) 'onScreen': onScreen!.name,
     });
     final r = Map<String, dynamic>.from(raw ?? const {});
+    // "Go to the scene where…", "the part where…": a moment, whatever the
+    // model called it.
+    final lower = q.toLowerCase();
+    if (RegExp(r'\b(scene|moment|part where|bit where|jump to where|skip to where)\b').hasMatch(lower) &&
+        r['action'] != 'scene') {
+      r['action'] = 'scene';
+    }
+    if (r['action'] == 'scene' && '${r['scene'] ?? ''}'.trim().isEmpty) r['scene'] = q;
     // A line in quotes is the line, whatever the model made of it.
     final quoted = _quoteRx.firstMatch(q)?.group(1);
     if (quoted != null &&
@@ -361,10 +369,15 @@ class NavAsk {
             question: question,
           );
           if (found.matches.isEmpty) {
-            return _AskResult(found.problem ?? "I couldn't find that scene.", const [],
+            return _AskResult(
+                [found.problem ?? "I couldn't find that scene.", ?found.note].join(' '), const [],
                 card: _AskCard(item: found.item));
           }
-          return _AskResult('Found it in ${found.item.name}.', const [],
+          return _AskResult(
+              found.matches.first.approximate
+                  ? found.note ?? ''
+                  : ['Found it in ${found.item.name}.', ?found.note].join(' '),
+              const [],
               card: _AskCard(item: found.item, scenes: found.matches));
         } catch (_) {
           return _AskResult("I couldn't read ${item.name}'s subtitles.", const [],
@@ -1012,7 +1025,7 @@ class _AskOverlayState extends State<_AskOverlay> {
                       right: 16,
                       bottom: 12,
                       child: Text(
-                        '\u201C${m.line}\u201D',
+                        m.approximate ? m.line : '\u201C${m.line}\u201D',
                         textAlign: TextAlign.center,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
@@ -1033,7 +1046,10 @@ class _AskOverlayState extends State<_AskOverlay> {
                       children: [
                         Text(card.item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: Nav.style(15, weight: FontWeight.w600)),
-                        Text('Starts 10 seconds before the line',
+                        Text(
+                            m.approximate
+                                ? 'Roughly where the plot puts it'
+                                : 'Starts 10 seconds before it',
                             style: Nav.style(12, color: Nav.textMuted)),
                       ],
                     ),

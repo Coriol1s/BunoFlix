@@ -123,6 +123,9 @@ String remoteSubtitleErrorMessage(
       return l10n.remoteSubtitleHttpError(action, status);
     }
   }
+  // SubDL's own reasons are already written for people.
+  final text = '$error'.replaceFirst('Bad state: ', '');
+  if (text.startsWith('SubDL') || text.startsWith("Couldn't reach SubDL")) return text;
 
   return l10n.remoteSubtitleGenericError(action);
 }

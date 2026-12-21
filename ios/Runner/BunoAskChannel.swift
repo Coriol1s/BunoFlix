@@ -50,7 +50,7 @@ final class BunoAskChannel: NSObject {
     case "listenStop":
       listener.stop()
       result(nil)
-    case "prewarm", "route", "pick", "pickScene", "answer":
+    case "prewarm", "route", "pick", "pickScene", "planScene", "answer":
       #if canImport(FoundationModels)
       if #available(iOS 26.0, *) {
         if call.method == "prewarm" {
@@ -73,7 +73,14 @@ final class BunoAskChannel: NSObject {
             case "pickScene":
               value = try await BunoAskModel.pickScene(
                 args["question"] as? String ?? "",
-                moments: args["moments"] as? [[String: Any]] ?? [])
+                moments: args["moments"] as? [[String: Any]] ?? [],
+                plot: args["plot"] as? String ?? "")
+            case "planScene":
+              value = try await BunoAskModel.planScene(
+                args["question"] as? String ?? "",
+                title: args["title"] as? String ?? "",
+                cast: args["cast"] as? String ?? "",
+                plot: args["plot"] as? [String] ?? [])
             default:
               let token = args["token"] as? Int ?? 0
               value = try await BunoAskModel.answer(
@@ -243,6 +250,19 @@ struct BunoAskMoment {
 }
 
 @available(iOS 26.0, *)
+@Generable
+struct BunoScenePlan {
+  @Guide(description: "The number of the plot sentence that describes the moment the person wants, copied exactly. -1 if no sentence fits.")
+  var sentence: Int
+  @Guide(description: "Where in the film the moment falls, from 0 (the start) to 100 (the end). Use the plot's order.")
+  var percent: Int
+  @Guide(description: "Up to 8 single words likely to be spoken in the dialogue at that moment: character names, places, objects, cries like no or help. Lowercase.", .maximumCount(8))
+  var keywords: [String]
+  @Guide(description: "Up to 3 lines characters probably say at that moment, if the film is well known. Empty if unsure.", .maximumCount(3))
+  var lines: [String]
+}
+
+@available(iOS 26.0, *)
 enum BunoAskModel {
   static let instructions = """
     You are Ask Buno, the assistant inside a personal streaming app called \
@@ -307,13 +327,45 @@ enum BunoAskModel {
     return ["reply": response.content.reply, "picks": picks]
   }
 
-  static func pickScene(_ question: String, moments: [[String: Any]]) async throws -> [String: Any] {
+  static func planScene(
+    _ question: String,
+    title: String,
+    cast: String,
+    plot: [String]
+  ) async throws -> [String: Any] {
+    let numbered = plot.enumerated().map { "\($0.offset): \($0.element)" }.joined(separator: "\n")
+    let prompt = """
+      Film: \(title)
+      Characters and cast: \(cast)
+
+      The plot, one numbered sentence per line, in the order things happen:
+      \(numbered)
+
+      The person wants to jump to this moment: \(question)
+
+      Pick the plot sentence for that moment, say how far into the film it is, \
+      and list words and lines likely spoken there.
+      """
+    let r = try await session().respond(
+      to: prompt,
+      generating: BunoScenePlan.self,
+      options: GenerationOptions(temperature: 0)
+    ).content
+    return [
+      "sentence": r.sentence, "percent": r.percent,
+      "keywords": r.keywords, "lines": r.lines,
+    ]
+  }
+
+  static func pickScene(_ question: String, moments: [[String: Any]], plot: String = "") async throws -> [String: Any] {
     let list = moments.compactMap { m -> String? in
       guard let i = m["index"] as? Int, let line = m["line"] as? String else { return nil }
       return "\(i): \(line)"
     }.joined(separator: "\n")
+    let plotLine = plot.isEmpty ? "" : "What happens then, from the plot: " + plot
     let prompt = """
       The person wants this moment: \(question)
+      \(plotLine)
 
       Numbered moments, each a few lines of dialogue from the film:
       \(list)

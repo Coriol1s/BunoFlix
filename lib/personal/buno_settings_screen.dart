@@ -9,6 +9,7 @@ import 'buno_config.dart';
 import 'buno_health_screen.dart';
 import 'buno_net.dart';
 import 'buno_ranker.dart';
+import 'buno_subdl.dart';
 import 'buno_sync.dart';
 import 'buno_taste.dart';
 
@@ -453,6 +454,22 @@ class _BunoSettingsScreenState extends State<BunoSettingsScreen> {
                     secret: true,
                     help:
                         'subdl.com → Panel → API. Adds SubDL to Download subtitles.'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.network_check, size: 18),
+                      label: const Text('Test SubDL'),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        await _save();
+                        final text = await BunoSubdl.test();
+                        messenger.showSnackBar(SnackBar(content: Text(text)));
+                      },
+                    ),
+                  ),
+                ),
                 _h('Server addresses'),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),

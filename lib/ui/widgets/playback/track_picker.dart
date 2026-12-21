@@ -150,7 +150,7 @@ abstract final class TrackPicker {
         if (canDownloadRemote)
           TrackOption(
             label: l10n.downloadSubtitlesLabel,
-            subtitle: l10n.searchOpenSubtitlesPlugin,
+            subtitle: BunoSubdl.sourcesLabel(l10n.searchOpenSubtitlesPlugin),
           ),
       ],
     ];
@@ -548,6 +548,10 @@ abstract final class TrackPicker {
         ),
       );
       return;
+    }
+    final subdlProblem = BunoSubdl.lastError;
+    if (subdlProblem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(subdlProblem)));
     }
 
     final result = await _whileOpen(

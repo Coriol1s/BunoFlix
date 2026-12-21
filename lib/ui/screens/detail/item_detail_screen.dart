@@ -11598,6 +11598,10 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
       );
       return;
     }
+    final subdlProblem = BunoSubdl.lastError;
+    if (subdlProblem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(subdlProblem)));
+    }
 
     final l10n = AppLocalizations.of(context);
     final result = await TrackSelectorDialog.show(
@@ -11747,7 +11751,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
       options.add(
         TrackOption(
           label: AppLocalizations.of(context).downloadSubtitlesLabel,
-          subtitle: AppLocalizations.of(context).searchOpenSubtitlesPlugin,
+          subtitle: BunoSubdl.sourcesLabel(AppLocalizations.of(context).searchOpenSubtitlesPlugin),
         ),
       );
     }
