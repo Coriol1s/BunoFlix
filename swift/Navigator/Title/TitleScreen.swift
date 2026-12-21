@@ -177,9 +177,14 @@ struct TitleScreen: View {
     }
 
     var body: some View {
-        mainGeometry
-            .background(Palette.background)
-            #if os(iOS)
+        withDataHandlers(withIOSHandlers(mainGeometry.background(Palette.background)))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("title-\(item.id)")
+    }
+
+    private func withIOSHandlers<V: View>(_ content: V) -> some View {
+        #if os(iOS)
+        content
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top in
                 if streams == nil { openTopInset = top }
             }
@@ -192,103 +197,87 @@ struct TitleScreen: View {
                 let kindKey = model.isSeries ? "tv" : "movie"
                 BunoTaste.shared.recordOpen("\(kindKey):\(tmdb)")
             }
-        // Several versions open the Streams page in download mode, so you
-        // choose a file on the same cards, with the file names, as for Play.
-        .onChange(of: downloadState.versionChoice?.id) {
-            guard let choice = downloadState.versionChoice else { return }
-            downloadState.versionChoice = nil
-            var request = StreamRequest(target: choice.item, model: model, selection: choice.selection)
-            request.purpose = .download
-            streamSource = choice.zoomSource
-            streams = request
-        }
-        // Several episodes: the Streams page chooses the first one's
-        // version, and the others follow the same release.
-        .onChange(of: downloadState.batch) {
-            guard let scope = downloadState.batch else { return }
-            downloadState.batch = nil
-            guard let account = app.downloadAccount, let service = app.service else { return }
-            downloadState.episodes.start(scope, series: model.item, account: account, anchor: model.playTarget?.id,
-                                         service: service, metadata: metadata, downloads: downloads, haptics: haptics,
-                                         state: downloadState)
-        }
-        .onChange(of: downloadState.episodes.choice?.id) {
-            guard let choice = downloadState.episodes.choice else { return }
-            downloadState.episodes.choice = nil
-            var request = StreamRequest(target: choice.item, model: model, selection: choice.selection)
-            request.purpose = .download
-            request.heading = choice.heading
-            request.note = choice.note
-            // a batch covers several episodes, so it keeps the show's artwork
-            request.artwork = model.item.backdrop ?? model.item.poster
-            request.providerArtwork = model.usesLibraryMetadata ? nil : model.details?.metadata.flatMap { ArtworkURL.hero($0).first }
-            streamSource = StreamZoom.download
-            streams = request
-        }
-        // Closing the page without a choice stops the batch.
-        .onChange(of: streams?.id) { old, new in
-            if new == nil, let old, downloadState.episodes.awaiting == old {
-                downloadState.episodes.cancelChoice()
+            .onChange(of: downloadState.versionChoice?.id) {
+                guard let choice = downloadState.versionChoice else { return }
+                downloadState.versionChoice = nil
+                var request = StreamRequest(target: choice.item, model: model, selection: choice.selection)
+                request.purpose = .download
+                streamSource = choice.zoomSource
+                streams = request
             }
-        }
-        .alert("Could not download", isPresented: Binding(
-            get: { downloadState.errorMessage != nil },
-            set: { if !$0 { downloadState.errorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { downloadState.errorMessage = nil }
-        } message: {
-            Text(downloadState.errorMessage ?? "")
-        }
-        // The Request pill's state is read when the page opens, when Seerr
-        // is connected or disconnected, and when the app comes back to the
-        // foreground, so a request approved elsewhere shows up.
-        .task(id: seerrRefresh) {
-            guard seerrRefresh.active, let type = seerrType else { return }
-            await seerrTitle.refresh(account: seerr, metadata: metadata, title: seerrLookup, type: type)
-        }
+            .onChange(of: downloadState.batch) {
+                guard let scope = downloadState.batch else { return }
+                downloadState.batch = nil
+                guard let account = app.downloadAccount, let service = app.service else { return }
+                downloadState.episodes.start(scope, series: model.item, account: account, anchor: model.playTarget?.id,
+                                             service: service, metadata: metadata, downloads: downloads, haptics: haptics,
+                                             state: downloadState)
+            }
+            .onChange(of: downloadState.episodes.choice?.id) {
+                guard let choice = downloadState.episodes.choice else { return }
+                downloadState.episodes.choice = nil
+                var request = StreamRequest(target: choice.item, model: model, selection: choice.selection)
+                request.purpose = .download
+                request.heading = choice.heading
+                request.note = choice.note
+                request.artwork = model.item.backdrop ?? model.item.poster
+                request.providerArtwork = model.usesLibraryMetadata ? nil : model.details?.metadata.flatMap { ArtworkURL.hero($0).first }
+                streamSource = StreamZoom.download
+                streams = request
+            }
+            .onChange(of: streams?.id) { old, new in
+                if new == nil, let old, downloadState.episodes.awaiting == old {
+                    downloadState.episodes.cancelChoice()
+                }
+            }
+            .alert("Could not download", isPresented: Binding(
+                get: { downloadState.errorMessage != nil },
+                set: { if !$0 { downloadState.errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { downloadState.errorMessage = nil }
+            } message: {
+                Text(downloadState.errorMessage ?? "")
+            }
+            .task(id: seerrRefresh) {
+                guard seerrRefresh.active, let type = seerrType else { return }
+                await seerrTitle.refresh(account: seerr, metadata: metadata, title: seerrLookup, type: type)
+            }
+        #else
+        content
         #endif
-        // The stream page is a system push that zooms out of the Play button,
-        // Shuffle or the episode card, so the standard back swipe, swipe down
-        // and pinch close it and it zooms back into its source.
-        .navigationDestination(isPresented: streamsShown) {
-            if let streams { streamPage(streams) }
-        }
-        // Reloads when Settings changes the metadata source, so the artwork follows it.
-        .task(id: "\(item.id)-\(metadataSettings?.titleRevision ?? 0)") {
-            if model.isCatalog {
-                await model.loadCatalog(metadata: metadata)
-                return
+    }
+
+    private func withDataHandlers<V: View>(_ content: V) -> some View {
+        content
+            .navigationDestination(isPresented: streamsShown) {
+                if let streams { streamPage(streams) }
             }
-            guard let service = app.service else { return }
-            await model.load(service: service, metadata: metadata)
-        }
-        .onChange(of: app.phase) {
-            if app.phase == .signedIn { showsSignIn = false }
-        }
-        // After playback, Play moves to where you stopped (the server's Next
-        // Up), not the episode the page was opened for.
-        .onChange(of: app.watchProgressRevision) {
-            guard !model.isCatalog, let service = app.service else { return }
-            model.selectedEpisode = nil
-            Task { await model.load(service: service, metadata: metadata, warmOnly: true) }
-        }
-        .onAppear {
-            if openedRevision == nil { openedRevision = metadataSettings?.titleRevision ?? 0 }
-        }
-        .onChange(of: logoURL, initial: true) { onLogo?(logoURL) }
-        .task(id: logoURL) {
-            guard let logoURL else { return }
-            logoAnalysis = ImagePipeline.shared.cachedWordmark(logoURL)
-            if logoAnalysis == nil { logoAnalysis = await ImagePipeline.shared.wordmark(for: logoURL) }
-        }
-        // play starts sooner: look up what play would open and warm its
-        // first bytes once the page has been open a moment. it waits while
-        // the player is up: an advance moves play onto the episode already
-        // playing, and warming it again would compete with its stream.
-        // closing the player runs it again for the new resume point
-        .task(id: "\(model.playTarget?.id ?? "")|\(playback.request == nil)") { await prefetchPlayTarget() }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("title-\(item.id)")
+            .task(id: "\(item.id)-\(metadataSettings?.titleRevision ?? 0)") {
+                if model.isCatalog {
+                    await model.loadCatalog(metadata: metadata)
+                    return
+                }
+                guard let service = app.service else { return }
+                await model.load(service: service, metadata: metadata)
+            }
+            .onChange(of: app.phase) {
+                if app.phase == .signedIn { showsSignIn = false }
+            }
+            .onChange(of: app.watchProgressRevision) {
+                guard !model.isCatalog, let service = app.service else { return }
+                model.selectedEpisode = nil
+                Task { await model.load(service: service, metadata: metadata, warmOnly: true) }
+            }
+            .onAppear {
+                if openedRevision == nil { openedRevision = metadataSettings?.titleRevision ?? 0 }
+            }
+            .onChange(of: logoURL, initial: true) { onLogo?(logoURL) }
+            .task(id: logoURL) {
+                guard let logoURL else { return }
+                logoAnalysis = ImagePipeline.shared.cachedWordmark(logoURL)
+                if logoAnalysis == nil { logoAnalysis = await ImagePipeline.shared.wordmark(for: logoURL) }
+            }
+            .task(id: "\(model.playTarget?.id ?? "")|\(playback.request == nil)") { await prefetchPlayTarget() }
     }
 
     /// Starts Play's lookup after the page has been open for
