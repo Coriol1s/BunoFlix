@@ -1,3 +1,4 @@
+import NavigatorKit
 import SwiftUI
 import UIKit
 
@@ -98,7 +99,7 @@ struct ProgressiveArtwork: View {
         }
     }
 
-    private var layered: some View {
+    @ViewBuilder private var layered: some View {
         let light = quality != .resume && quality != .poster && colorScheme == .light
         ArtworkImage(sources: sources, placeholder: placeholder,
                      reveal: reveal, identity: identity, symbol: false) { url in
