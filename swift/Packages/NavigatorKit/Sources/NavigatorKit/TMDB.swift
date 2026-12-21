@@ -441,3 +441,14 @@ func validateCredential(_ value: String) throws {
         throw CatalogError.invalidCredential
     }
 }
+
+
+extension TMDBClient {
+    /// BunoFlix: a catalog title from a TMDB detail response that was asked
+    /// for with `append_to_response=external_ids,images`. Nil without an IMDb ID.
+    public static func bunoTitle(detail data: Data, kind: CatalogKind) -> CatalogTitle? {
+        guard let row = try? JSONDecoder().decode(ProviderJSON.self, from: data),
+              let imdb = row["external_ids"]?["imdb_id"]?.string, imdb.isIMDbID else { return nil }
+        return parseTitle(row, kind: kind, imdbID: imdb)
+    }
+}

@@ -8,6 +8,25 @@ public final class HomeStore {
     public private(set) var isRefreshing = false
     public private(set) var error: String?
 
+    /// BunoFlix: rows built outside the library (recommendations, moods,
+    /// Trakt). They load after the library rows publish, so Home never waits
+    /// on them, and their ids start with `buno:`.
+    public static var extraSections: (@MainActor @Sendable (JellyfinService, JellyfinLibraryIndex?) async -> [CatalogSection])?
+
+    /// Asks for the BunoFlix rows again, as after a mood change.
+    public func refreshExtraSections() {
+        guard let library, let extra = Self.extraSections else { return }
+        let request = generation
+        let index = content?.index
+        Task { [weak self] in
+            let rows = await extra(library, index)
+            guard let self, self.isActive, self.generation == request, var current = self.content else { return }
+            current.sections = rows + current.sections.filter { !$0.id.hasPrefix("buno:") }
+            self.content = current
+            await self.persist()
+        }
+    }
+
     private let cache: StartupCache
     private let library: JellyfinService?
     private let scope: StartupCache.Scope
@@ -121,9 +140,12 @@ public final class HomeStore {
             let resumed = Set(result.continueWatching.filter { $0.state == .resume }.map(\.playableItem.id))
             hiddenEpisodeIDs.removeAll { resumed.contains($0) }
             result.continueWatching.removeAll { $0.state == .nextUp && hiddenEpisodeIDs.contains($0.playableItem.id) }
+            // the BunoFlix rows on screen stay until their fresh copy arrives.
+            result.sections = (content?.sections.filter { $0.id.hasPrefix("buno:") } ?? []) + result.sections
             content = result
             updatedAt = .now
             await persist()
+            refreshExtraSections()
         } catch {
             guard generation == request, !Task.isCancelled else { return }
             self.error = error.localizedDescription
