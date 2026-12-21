@@ -57,11 +57,15 @@ class NavTitleFacts extends StatelessWidget {
   final Map<String, double> ratings;
   final List<AggregatedItem> episodes;
 
+  /// Left-aligned, for Ask Buno's title card.
+  final bool compact;
+
   const NavTitleFacts({
     super.key,
     required this.item,
     required this.ratings,
     required this.episodes,
+    this.compact = false,
   });
 
   @override
@@ -115,17 +119,19 @@ class NavTitleFacts extends StatelessWidget {
 
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          compact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
         if (line.isNotEmpty)
           Text(
             line,
-            textAlign: TextAlign.center,
+            textAlign: compact ? TextAlign.start : TextAlign.center,
             style: Nav.style(14, weight: FontWeight.w500, color: const Color(0xD9FFFFFF)),
           ),
         if (chips.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          SizedBox(height: compact ? 6 : 12),
           Wrap(
-            alignment: WrapAlignment.center,
+            alignment: compact ? WrapAlignment.start : WrapAlignment.center,
             spacing: 6,
             runSpacing: 6,
             children: chips,

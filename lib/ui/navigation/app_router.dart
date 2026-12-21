@@ -1,3 +1,5 @@
+import '../../navigator/nav_prefs.dart';
+import '../../navigator/nav_zoom.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -172,6 +174,21 @@ Page<void> _detailPage(
       GetIt.instance<UserPreferences>().effectiveDetailScreenStyle ==
           DetailScreenStyle.quickLook &&
       state.uri.queryParameters['full'] != 'true';
+  if (!quickLook &&
+      NavPrefs.touchLayout &&
+      state.uri.queryParameters['playOnly'] != 'true') {
+    return NavZoomPage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      arguments: <String, String>{
+        ...state.pathParameters,
+        ...state.uri.queryParameters,
+      },
+      restorationId: state.pageKey.value,
+      origin: NavZoom.take(),
+      child: screen(),
+    );
+  }
   if (!quickLook) {
     return MaterialPage<void>(
       key: state.pageKey,

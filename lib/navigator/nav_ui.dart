@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../ui/widgets/offline_aware_image.dart';
 import 'nav_prefs.dart';
+import 'nav_zoom.dart';
 
 /// Navigator's tokens: a near-black page, neutral greys, one accent and
 /// Sunghyun Sans. Values follow Navigator's DESIGN.md.
@@ -138,7 +139,12 @@ class _NavPressableState extends State<NavPressable> {
         onTapDown: (_) => _set(true),
         onTapCancel: () => _set(false),
         onTapUp: (_) => _set(false),
-        onTap: widget.onTap,
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                NavZoom.mark(context);
+                widget.onTap!();
+              },
         onLongPress: widget.onLongPress == null
             ? null
             : () {

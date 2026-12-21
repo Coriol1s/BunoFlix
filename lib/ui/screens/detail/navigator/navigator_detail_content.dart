@@ -24,6 +24,7 @@ import '../detail_layout_metrics.dart';
 import '../detail_page.dart';
 import '../item_detail_screen.dart';
 import '../../../../util/original_title.dart';
+import '../../../../navigator/nav_ask.dart';
 import '../../../../navigator/nav_ui.dart';
 import '../../../../navigator/nav_detail_bits.dart';
 
@@ -166,9 +167,17 @@ class _NavigatorDetailContentState extends State<NavigatorDetailContent>
   }
 
   @override
+  void dispose() {
+    if (NavAsk.onScreen?.id == _vm.item?.id) NavAsk.onScreen = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final item = _vm.item;
     if (item == null) return const SizedBox.shrink();
+    // What "who directed this?" means while this page is up.
+    if (ModalRoute.of(context)?.isCurrent ?? true) NavAsk.onScreen = item;
 
     final l10n = AppLocalizations.of(context);
     final landscape = detailUsesLandscapeLayout(context);
