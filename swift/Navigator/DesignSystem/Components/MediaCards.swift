@@ -88,16 +88,21 @@ struct MediaCard: View {
         .frame(width: width, alignment: .leading)
     }
 
+    private var posterSize: CGSize { CGSize(width: width, height: (width * (landscape ? 9 / 16 : 1.5)).rounded()) }
+
     private var zoomID: String { zoomSource ?? "poster-\(catalog?.id ?? item.id)" }
 
     private var poster: some View {
         Group {
-            if landscape, let wide = landscapeComposed {
+            if !landscape, let own = BunoServerCopy.shared.poster(item.id, service: model.service, pixels: width * displayScale) {
+                // picked by hand on the server.
+                ArtworkImage(sources: [own] + posterSources, identity: item.id)
+            } else if landscape, let wide = landscapeComposed {
                 // the poster card's treatment turned 16:9: the logo near the foot over the
                 // lower blur and dark shade. a centered logo sat on the brightest part of a
                 // sunlit backdrop and lost its contrast.
                 ProgressiveArtwork(sources: ArtworkURL.candidates([wide.backdrop], usage: .episode, pixelWidth: width * displayScale),
-                                   quality: .poster, identity: item.id)
+                                   quality: .poster, identity: item.id, flatSize: posterSize)
                     .overlay(alignment: .bottom) {
                         TitleWordmark(
                             url: wide.logo,
@@ -107,7 +112,6 @@ struct MediaCard: View {
                             fallbackRole: .resumeWordmarkFallback,
                             fallbackColor: .white
                         )
-                        .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
                         .padding(.bottom, (width * 0.05).rounded())
                     }
                     .environment(\.colorScheme, .dark)
@@ -117,7 +121,7 @@ struct MediaCard: View {
                 // the plain surface while the final art is on the way.
                 Palette.muted
             } else if let composed {
-                ProgressiveArtwork(sources: [composed.poster], quality: .poster, identity: item.id)
+                ProgressiveArtwork(sources: [composed.poster], quality: .poster, identity: item.id, flatSize: posterSize)
                     .overlay(alignment: .bottom) {
                         VStack(spacing: (width * 0.055).rounded()) {
                             TitleWordmark(
@@ -141,7 +145,8 @@ struct MediaCard: View {
                                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                             }
                         }
-                        .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+                        // no live shadow: the baked shade under the logo does its job, and a
+                        // shadow per card is redrawn on every frame of a scroll.
                         .padding(.bottom, (width * (genre == nil ? 0.1 : 0.07)).rounded())
                     }
                     .environment(\.colorScheme, .dark)
@@ -150,7 +155,7 @@ struct MediaCard: View {
                 ArtworkImage(sources: posterSources, identity: item.id)
             }
         }
-        .frame(width: width, height: (width * (landscape ? 9 / 16 : 1.5)).rounded())
+        .frame(width: posterSize.width, height: posterSize.height)
         .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
         .overlay(alignment: .topLeading) {
             let labels = !BunoUIPrefs.posterBadges ? [] : BunoMoonbaseExtras.shared.badges[item.id]
@@ -402,7 +407,7 @@ enum CardArtWarmer {
             if let logo = art.logo, ImagePipeline.shared.cachedWordmark(logo) == nil {
                 jobs.append { _ = await ImagePipeline.shared.wordmark(for: logo) }
             }
-            if ImagePipeline.shared.cached(art.poster) == nil {
+            if ImagePipeline.shared.cachedFlat(art.poster, size: size, style: "poster") == nil {
                 jobs.append { await ProgressiveArtwork.prewarm(art.poster, quality: .poster, size: size) }
             }
         }
@@ -551,7 +556,7 @@ struct ContinueCard: View {
     }
 
     private var face: some View {
-        ProgressiveArtwork(sources: artwork, quality: .resume, identity: item.id)
+        ProgressiveArtwork(sources: artwork, quality: .resume, identity: item.id, flatSize: CGSize(width: width, height: height))
             .frame(width: width, height: height)
             .overlay { wordmark }
             .overlay(alignment: .bottom) { status }
@@ -568,7 +573,6 @@ struct ContinueCard: View {
             fallbackRole: .resumeWordmarkFallback,
             fallbackColor: .white
         )
-        .shadow(color: .black.opacity(0.45), radius: 4, y: 1)
         .padding(.horizontal, Spacing.l)
     }
 

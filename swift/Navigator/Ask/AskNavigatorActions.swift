@@ -30,7 +30,8 @@ struct AskContext: Equatable {
 /// and it cannot open while the overlay is still on screen.
 enum AskDestination: Equatable {
     case route(Route, artwork: TitleArtwork?)
-    case playAt(MediaItem, seconds: Double, artwork: PlayerArtwork?)
+    /// `others` are the next best moments, which the player offers in turn.
+    case playAt(MediaItem, seconds: Double, others: [Double], artwork: PlayerArtwork?)
 }
 
 /// Which part of a title to play. All nil plays a movie, or continues a
@@ -183,15 +184,15 @@ final class AskNavigatorActions: AskToolActions {
             jellyfin: jf,
             onStatus: { [weak self] msg in self?.onActivity(msg) }
         ) else {
-            return "sceneNotFound: Could not find that scene in \(targetItem.name)."
+            return "sceneNotFound: Could not find that scene in \(targetItem.name). Suggest quoting a line from it."
         }
 
         let logoURL = await logo(for: catalog)
         let artwork = catalog.map { PlayerArtwork(backdrop: ArtworkURL.hero($0).first, logo: logoURL) }
-        onDestination(.playAt(targetItem, seconds: match.startSeconds, artwork: artwork))
+        onDestination(.playAt(targetItem, seconds: match.startSeconds, others: match.others, artwork: artwork))
         let mins = Int(match.startSeconds) / 60
         let secs = Int(match.startSeconds) % 60
-        let note = match.note.map { " (\($0))" } ?? ""
+        let note = (match.sure ? "" : " This is a best guess.") + (match.note.map { " (\($0))" } ?? "")
         return "playing: Playing \(targetItem.name) from \(mins):\(String(format: "%02d", secs))\(note)."
     }
 

@@ -1,43 +1,38 @@
+import CoreGraphics
 import Foundation
+import ImageIO
+import NaturalLanguage
 import NavigatorKit
+import Vision
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
 
-/// On-device scene finder for Ask Buno.
+/// On-device scene finder for Ask Buno. Nothing leaves the phone except the
+/// lookups for subtitles and the plot summary.
 ///
-/// Pipeline (100% on-device Apple Foundation Models):
-/// 1. Get English dialogue cues from the Jellyfin file's text subtitles,
-///    falling back to SubDL (not added to the library).
-/// 2. Merge hearing-impaired sound captions ("[thunder]") from SubDL when
-///    available, aligned via shared dialogue lines (handles 25 / 23.976 fps).
-/// 3. Fetch Wikipedia plot summary -> `planScene` picks the target plot
-///    sentence + keywords + likely lines -> monotonic DP `alignPlot` maps
-///    plot sentences onto 60-second dialogue bins -> search that span and
-///    let `pickScene` choose the exact cue timestamp.
-/// 4. Without a plot, scan 10-minute dialogue chunks via `rateChunk`.
+/// 1. Read what is said: the file's own text subtitles, else SubDL's, with
+///    sound captions ("[thunder]") merged in when SubDL has them.
+/// 2. Look at the picture: when the request names something Apple's image
+///    classifier knows (a storm, a wedding, a car), it runs over the
+///    server's trickplay thumbnails.
+/// 3. Read the plot summary, and use it only when it mentions the scene.
+/// 4. `BunoSceneMath` scores every moment of the film on all of that. The
+///    language model only breaks ties between moments that score alike; it
+///    never chooses where to look.
 @MainActor
 enum BunoSceneFinder {
-    struct Cue: Sendable {
-        var start: Double
-        var end: Double
-        var text: String
-    }
+    typealias Cue = BunoSceneMath.Cue
 
     struct Match: Sendable {
         let startSeconds: Double
+        /// The next best moments, for "Not this scene?" in the player.
+        let others: [Double]
+        /// The film's own words or pictures back this moment up.
+        let sure: Bool
         let line: String
         let note: String?
     }
-
-    private static let stopWords: Set<String> = [
-        "the", "a", "an", "and", "or", "to", "of", "in", "on", "at", "is", "it",
-        "where", "when", "scene", "part", "says", "say", "said", "that", "this",
-        "with", "from", "play", "for", "he", "she", "they", "his", "her", "their",
-        "movie", "film", "show", "episode", "moment", "go", "take", "me", "jump",
-        "skip", "bit", "one", "gets", "get", "main", "character", "guy", "was",
-        "are", "be", "by", "who", "what", "into", "up", "out", "him", "them",
-    ]
 
     static func findScene(
         item: MediaItem,
@@ -47,103 +42,131 @@ enum BunoSceneFinder {
         onStatus: ((String) -> Void)? = nil
     ) async -> Match? {
         onStatus?("Reading subtitles…")
-        let (rawCues, sourceNote) = await loadCues(item: item, catalog: catalog, jellyfin: jellyfin)
-        var cues = rawCues
-
-        onStatus?("Reading plot…")
-        let plot = await fetchWikipediaPlot(title: item.kind == .episode ? (item.seriesName ?? item.name) : item.name, year: item.year)
-        let plan = await planScene(question: scene, title: item.name, plot: plot)
-
-        if cues.isEmpty {
-            // No subtitles anywhere: approximate from plot sentence position if we have runtime/chapters.
-            guard let runtime = await itemRuntimeSeconds(item: item, jellyfin: jellyfin), runtime > 60 else { return nil }
-            let frac: Double?
-            if plan.sentence >= 0, !plot.isEmpty {
-                frac = (Double(plan.sentence) + 0.5) / Double(plot.count)
-            } else if let pct = plan.percent {
-                frac = max(0, min(100, Double(pct))) / 100.0
-            } else {
-                frac = nil
-            }
-            guard let frac else { return nil }
-            let line = (plan.sentence >= 0 && plan.sentence < plot.count) ? plot[plan.sentence] : scene
-            return Match(startSeconds: max(0, runtime * frac - 15), line: line, note: "Estimated from plot position (no subtitles found).")
-        }
-
-        // Merge hearing-impaired sound captions from SubDL when describing a moment.
-        onStatus?("Checking sound cues…")
-        if !BunoSubDL.apiKey.isEmpty {
+        let raw = await jellyfin.get("/Users/\(jellyfin.session.userID)/Items/\(item.id)", ["fields": "Chapters,Trickplay,MediaSources"])
+        let info = BunoJSON.object(raw) ?? [:]
+        async let plotLoad = fetchWikipediaPlot(title: item.kind == .episode ? (item.seriesName ?? item.name) : item.name,
+                                                year: item.kind == .episode ? nil : item.year, isEpisode: item.kind == .episode)
+        let (loaded, sourceNote) = await loadCues(item: item, info: info, catalog: catalog, jellyfin: jellyfin)
+        var cues = loaded
+        let quoted = BunoSceneMath.quoted(scene) != nil
+        if !quoted, !cues.isEmpty, !BunoSubDL.apiKey.isEmpty {
+            onStatus?("Checking sound cues…")
             cues = await mergeSoundCaptions(item: item, catalog: catalog, base: cues)
         }
-
-        let totalSec = max(cues.last?.end ?? 0, (await itemRuntimeSeconds(item: item, jellyfin: jellyfin)) ?? 0)
-        guard totalSec > 30 else { return nil }
-
-        let plotLine = (plan.sentence >= 0 && plan.sentence < plot.count) ? plot[plan.sentence] : ""
-        var keywords = Set<String>()
-        for k in plan.keywords { keywords.formUnion(stems(k)) }
-        keywords.formUnion(stems(scene))
-        if !plotLine.isEmpty { keywords.formUnion(stems(plotLine)) }
-        keywords = keywords.filter { $0.count >= 3 && !stopWords.contains($0) }
-
-        // Align plot sentences monotonically with 60s dialogue bins.
-        var span: (Double, Double)?
-        if plot.count >= 3, plan.sentence >= 0, plan.sentence < plot.count {
-            onStatus?("Aligning plot with film…")
-            let timeline = alignPlot(plot: plot, cues: cues, totalSeconds: totalSec)
-            let t0 = timeline[plan.sentence]
-            let t1 = (plan.sentence + 1 < timeline.count) ? timeline[plan.sentence + 1] : t0 + 300
-            let end = min(max(t0 + 240, t1 + 120), t0 + 720)
-            span = (max(0, t0 - 150), min(totalSec, end))
-        } else if let pct = plan.percent {
-            let center = max(0, min(100, Double(pct))) / 100.0 * totalSec
-            span = (max(0, center - 600), min(totalSec, center + 600))
+        let runtime = (info.num("RunTimeTicks") ?? 0) / 10_000_000
+        let total = runtime > 60 ? runtime : (cues.map(\.end).max() ?? 0)
+        guard total > 60 else { return nil }
+        // subtitles from another cut can run past this file.
+        cues = cues.filter { $0.start < total }
+        // chapters somebody named say where things are; "Chapter 7" does not.
+        for case let chapter as JSONObject in info[arr: "Chapters"] {
+            guard let name = chapter.str("Name"), let ticks = chapter.num("StartPositionTicks"),
+                  name.range(of: #"^(chapter|scene)?\s*[\d:.]*$"#, options: [.regularExpression, .caseInsensitive]) == nil else { continue }
+            cues.append(Cue(start: ticks / 10_000_000, end: ticks / 10_000_000 + 5, text: name))
         }
 
-        // Fallback: score 10-minute dialogue chunks if no plot anchor exists.
-        if span == nil {
-            onStatus?("Scanning dialogue…")
-            span = await scanChunks(cues: cues, question: scene, plotLine: plotLine, totalSec: totalSec)
+        onStatus?("Reading the plot…")
+        let plot = await plotLoad
+        let plan = await planScene(question: scene, title: item.name, plot: plot)
+        let query = BunoSceneMath.query(scene, keywords: plan.keywords, lines: plan.lines, related: nearWords)
+
+        var priors: [BunoSceneMath.Prior] = []
+        var plotLine = ""
+        if !quoted {
+            let alike = BunoSceneMath.standOut(await likeness(of: scene, to: plot))
+            if let found = BunoSceneMath.plotSentence(plot, query: query, suggested: plan.sentence >= 0 ? plan.sentence : nil, similarity: alike) {
+                plotLine = plot[found.index]
+                let times = BunoSceneMath.alignPlot(plot, cues: cues, total: total)
+                // less sure of the time when there is no dialogue to line the plot up with.
+                priors.append(.init(center: times[found.index], spread: cues.isEmpty ? total * 0.08 : 240, weight: 1.3 * found.trust))
+            }
+            if let percent = plan.percent, (1...99).contains(percent) {
+                // the small model's memory of a film is vague, so this is only a nudge.
+                priors.append(.init(center: Double(percent) / 100 * total, spread: total * 0.18, weight: 0.25))
+            }
         }
 
-        let window = span ?? (0, totalSec)
-        let candidates = rankWindows(cues: cues, span: window, keywords: keywords, lines: plan.lines)
-        guard !candidates.isEmpty else { return nil }
+        var picture: [(time: Double, strength: Double)] = []
+        if !quoted, let strip = FilmStrip(info: info, itemID: item.id, jellyfin: jellyfin) {
+            onStatus?("Looking through the film…")
+            picture = await strip.look(for: query.concepts.map { Array($0.terms.filter { $0.value >= 0.6 }.keys) })
+        }
 
-        onStatus?("Picking exact moment…")
-        let pickedIndex = await pickScene(question: scene, plot: plotLine, moments: candidates)
-        let best = candidates[min(max(0, pickedIndex), candidates.count - 1)]
-        return Match(startSeconds: max(0, best.start - 10), line: best.text, note: sourceNote)
+        onStatus?("Picking the moment…")
+        let windows = BunoSceneMath.windows(cues, total: total)
+        let similarity = quoted ? [] : BunoSceneMath.standOut(await likeness(of: scene, to: windows.map(\.text)))
+        let ready = cues
+        let known = priors
+        let seen = picture
+        let hits = await Self.search(ready, total, query, known, similarity, seen)
+        guard let top = hits.first else { return nil }
+        // nothing in the film, the plot or the wording points anywhere: say so instead of guessing.
+        guard top.evidence >= 0.12 || !plotLine.isEmpty || query.placement != nil else { return nil }
+
+        var order = hits
+        let close = hits.filter { $0.score >= top.score * 0.75 }
+        if close.count > 1, top.evidence < 0.75,
+           let pick = await pickScene(question: scene, plot: plotLine, moments: close), pick > 0 {
+            order.removeAll { $0 == close[pick] }
+            order.insert(close[pick], at: 0)
+        }
+        return Match(startSeconds: order[0].start, others: order.dropFirst().map(\.start),
+                     sure: order[0].evidence >= 0.4, line: order[0].text, note: sourceNote)
+    }
+
+    @concurrent
+    private nonisolated static func search(_ cues: [Cue], _ total: Double, _ query: BunoSceneMath.Query, _ priors: [BunoSceneMath.Prior],
+                                           _ similarity: [Double], _ picture: [(time: Double, strength: Double)]) async -> [BunoSceneMath.Hit] {
+        BunoSceneMath.search(cues: cues, total: total, query: query, priors: priors, similarity: similarity, picture: picture)
+    }
+
+    // MARK: Meaning
+
+    /// Words the phone's own word list puts next to this one.
+    private nonisolated static func nearWords(_ word: String) -> [(String, Double)] {
+        guard let list = NLEmbedding.wordEmbedding(for: .english) else { return [] }
+        return list.neighbors(for: word, maximumCount: 8).compactMap { near, distance in
+            distance < 1 ? (near, 1 - distance * 0.5) : nil
+        }
+    }
+
+    /// How alike each text reads to the request, higher is closer.
+    @concurrent
+    private nonisolated static func likeness(of request: String, to texts: [String]) async -> [Double] {
+        guard let model = NLEmbedding.sentenceEmbedding(for: .english) else { return texts.map { _ in 0 } }
+        let asked = request.lowercased()
+        return texts.map { text in
+            text.count < 8 ? 0 : 2 - model.distance(between: asked, and: String(text.lowercased().prefix(300)))
+        }
     }
 
     // MARK: Subtitle loading
 
-    private static func loadCues(item: MediaItem, catalog: CatalogTitle?, jellyfin: BunoJellyfin) async -> ([Cue], String?) {
-        // 1. Jellyfin file's own text subtitle stream.
-        if let raw = await jellyfin.get("/Users/\(jellyfin.session.userID)/Items/\(item.id)"),
-           let obj = BunoJSON.object(raw),
-           let sources = obj["MediaSources"] as? [Any],
-           let source = sources.first as? JSONObject,
-           let sourceID = source.str("Id"),
-           let streams = source["MediaStreams"] as? [Any] {
+    private static func loadCues(item: MediaItem, info: JSONObject, catalog: CatalogTitle?, jellyfin: BunoJellyfin) async -> ([Cue], String?) {
+        // 1. The file's own text subtitles.
+        var foreign: [Cue] = []
+        if let source = info[arr: "MediaSources"].first as? JSONObject, let sourceID = source.str("Id") {
             let textCodecs: Set<String> = ["srt", "subrip", "ass", "ssa", "webvtt", "vtt", "mov_text"]
-            let candidates: [(index: Int, lang: String, isDefault: Bool)] = streams.compactMap { s in
-                guard let m = s as? JSONObject, m.str("Type") == "Subtitle",
-                      let codec = m.str("Codec")?.lowercased(), textCodecs.contains(codec),
-                      let idx = m.int("Index") else { return nil }
-                return (idx, (m.str("Language") ?? "").lowercased(), BunoJSON.bool(m["IsDefault"]) ?? false)
+            var tracks: [(index: Int, lang: String, isDefault: Bool, forced: Bool)] = []
+            for case let m as JSONObject in source[arr: "MediaStreams"] {
+                guard m.str("Type") == "Subtitle", let codec = m.str("Codec")?.lowercased(), textCodecs.contains(codec),
+                      let index = m.int("Index") else { continue }
+                tracks.append((index: index, lang: (m.str("Language") ?? "").lowercased(),
+                               isDefault: BunoJSON.bool(m["IsDefault"]) ?? false, forced: BunoJSON.bool(m["IsForced"]) ?? false))
             }
-            let preferred = candidates.sorted { a, b in
-                let aEn = a.lang.hasPrefix("en")
-                let bEn = b.lang.hasPrefix("en")
-                if aEn != bEn { return aEn }
-                if a.isDefault != b.isDefault { return a.isDefault }
-                return a.index < b.index
-            }.first
-            if let preferred,
-               let subData = await jellyfin.get("/Videos/\(item.id)/\(sourceID)/Subtitles/\(preferred.index)/Stream.srt") {
-                let parsed = parseSRT(String(decoding: subData, as: UTF8.self))
-                if parsed.count >= 15 { return (parsed, nil) }
+            func rank(_ t: (index: Int, lang: String, isDefault: Bool, forced: Bool)) -> Int {
+                (t.lang.hasPrefix("en") ? 0 : t.lang.isEmpty || t.lang == "und" ? 10 : 20) + (t.forced ? 5 : 0) + (t.isDefault ? 0 : 1)
+            }
+            for track in tracks.sorted(by: { rank($0) < rank($1) }).prefix(2) {
+                let path = "/Videos/\(item.id)/\(sourceID)/Subtitles/\(track.index)/Stream.srt"
+                // the server may have to pull the track out of a large file first, which can take a minute.
+                guard let request = jellyfin.request(path, timeout: 90),
+                      let (data, response) = try? await URLSession.shared.data(for: request),
+                      (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+                let parsed = parseSRT(String(decoding: data, as: UTF8.self))
+                guard parsed.count >= 15 else { continue }
+                if rank(track) < 20 { return (parsed, nil) }
+                if foreign.isEmpty { foreign = parsed }
             }
         }
 
@@ -175,14 +198,7 @@ enum BunoSceneFinder {
             }
         }
 
-        return ([], nil)
-    }
-
-    private static func itemRuntimeSeconds(item: MediaItem, jellyfin: BunoJellyfin) async -> Double? {
-        guard let raw = await jellyfin.get("/Users/\(jellyfin.session.userID)/Items/\(item.id)"),
-              let obj = BunoJSON.object(raw),
-              let ticks = BunoJSON.double(obj["RunTimeTicks"]), ticks > 0 else { return nil }
-        return ticks / 10_000_000.0
+        return (foreign, nil)
     }
 
     private static func mergeSoundCaptions(item: MediaItem, catalog: CatalogTitle?, base: [Cue]) async -> [Cue] {
@@ -277,8 +293,10 @@ enum BunoSceneFinder {
 
     // MARK: Wikipedia plot + DP alignment
 
-    private static func fetchWikipediaPlot(title: String, year: Int?) async -> [String] {
-        let query = year.map { "\(title) \($0) film" } ?? title
+    private static func fetchWikipediaPlot(title: String, year: Int?, isEpisode: Bool) async -> [String] {
+        // a series article sums up the whole show, which says nothing about where one episode's scene is.
+        guard !isEpisode else { return [] }
+        let query = year.map { "\(title) \($0) film" } ?? "\(title) film"
         guard let searchURL = BunoHTTP.url("https://en.wikipedia.org/w/api.php", "", [
             "action": "query", "list": "search", "srsearch": query, "srlimit": "1", "format": "json",
         ]),
@@ -321,82 +339,7 @@ enum BunoSceneFinder {
             guard let s = sub?.bunoTrim, s.count >= 25 else { return }
             sentences.append(s)
         }
-        return Array(sentences.prefix(40))
-    }
-
-    /// Monotonic DP aligning plot sentences `0..<M` onto 60-second dialogue bins `0..<N`.
-    static func alignPlot(plot: [String], cues: [Cue], totalSeconds: Double) -> [Double] {
-        let binSec = 60.0
-        let nBins = max(1, Int(ceil(totalSeconds / binSec)))
-        var bins = Array(repeating: Set<String>(), count: nBins)
-        for c in cues {
-            let idx = min(nBins - 1, max(0, Int(c.start / binSec)))
-            bins[idx].formUnion(stems(c.text))
-        }
-        let plotSets = plot.map { stems($0).filter { $0.count >= 3 && !stopWords.contains($0) } }
-        let m = plotSets.count
-        var score = Array(repeating: Array(repeating: 0.0, count: nBins), count: m)
-        for i in 0..<m {
-            let ps = plotSets[i]
-            if ps.isEmpty { continue }
-            for j in 0..<nBins {
-                let overlap = ps.intersection(bins[j]).count
-                let expected = Double(i) / Double(max(1, m - 1))
-                let actual = Double(j) / Double(max(1, nBins - 1))
-                let prior = -0.35 * abs(expected - actual)
-                score[i][j] = Double(overlap) + prior
-            }
-        }
-        var dp = Array(repeating: Array(repeating: -1e9, count: nBins), count: m)
-        var back = Array(repeating: Array(repeating: 0, count: nBins), count: m)
-        for j in 0..<nBins { dp[0][j] = score[0][j] }
-        if m > 1 {
-            for i in 1..<m {
-                var bestVal = -1e9
-                var bestIdx = 0
-                for j in 0..<nBins {
-                    if dp[i - 1][j] > bestVal {
-                        bestVal = dp[i - 1][j]
-                        bestIdx = j
-                    }
-                    dp[i][j] = bestVal + score[i][j]
-                    back[i][j] = bestIdx
-                }
-            }
-        }
-        var result = Array(repeating: 0.0, count: m)
-        var cur = 0
-        for j in 1..<nBins where dp[m - 1][j] > dp[m - 1][cur] { cur = j }
-        for i in stride(from: m - 1, through: 0, by: -1) {
-            result[i] = Double(cur) * binSec
-            cur = back[i][cur]
-        }
-        return result
-    }
-
-    private static func rankWindows(cues: [Cue], span: (Double, Double), keywords: Set<String>, lines: [String]) -> [Cue] {
-        let slice = cues.filter { $0.start >= span.0 && $0.start <= span.1 }
-        guard !slice.isEmpty else { return [] }
-        let step = 30.0
-        var buckets: [Int: [Cue]] = [:]
-        for c in slice {
-            let b = Int((c.start - span.0) / step)
-            buckets[b, default: []].append(c)
-        }
-        let lineTokens = lines.map { stems($0).filter { $0.count >= 3 && !stopWords.contains($0) } }.filter { !$0.isEmpty }
-        var scored: [(Double, Cue)] = []
-        for (_, group) in buckets {
-            let combined = group.map(\.text).joined(separator: " ")
-            let toks = stems(combined)
-            var s = Double(toks.intersection(keywords).count)
-            for lt in lineTokens {
-                let hit = Double(toks.intersection(lt).count) / Double(lt.count)
-                if hit >= 0.5 { s += 2.5 * hit }
-            }
-            if combined.contains("[") || combined.contains("(") { s += 0.35 }
-            scored.append((s, Cue(start: group[0].start, end: group.last!.end, text: String(combined.prefix(240)))))
-        }
-        return scored.sorted { $0.0 > $1.0 }.prefix(8).map(\.1)
+        return Array(sentences.prefix(60))
     }
 
     // MARK: On-device FoundationModels calls
@@ -411,7 +354,7 @@ enum BunoSceneFinder {
     private static func planScene(question: String, title: String, plot: [String]) async -> ScenePlan {
         #if canImport(FoundationModels)
         if #available(iOS 26, *), SystemLanguageModel.default.availability == .available {
-            let numberedPlot = plot.prefix(35).enumerated().map { "\($0.offset): \($0.element)" }.joined(separator: "\n")
+            let numberedPlot = plot.prefix(45).enumerated().map { "\($0.offset): \($0.element)" }.joined(separator: "\n")
             let prompt = """
             Movie/show: \(title)
             Requested moment: \(question)
@@ -420,7 +363,7 @@ enum BunoSceneFinder {
             """
             let session = LanguageModelSession(
                 model: .default,
-                instructions: "Pick the exact numbered plot sentence matching the requested moment and list keywords/sound cues."
+                instructions: "Say which numbered plot sentence describes the requested moment, or -1 when none of them does. Most plots leave some scenes out, so -1 is often right. List words likely said or heard in the moment."
             )
             if let out = try? await session.respond(to: prompt, generating: BunoScenePlanOut.self, options: GenerationOptions(sampling: .greedy)) {
                 return ScenePlan(
@@ -432,57 +375,20 @@ enum BunoSceneFinder {
             }
         }
         #endif
-        // Deterministic fallback if model unavailable.
-        let qStems = stems(question).filter { $0.count >= 3 && !stopWords.contains($0) }
-        var bestIdx = -1
-        var bestScore = 0
-        for (i, line) in plot.enumerated() {
-            let hit = stems(line).intersection(qStems).count
-            if hit > bestScore { bestScore = hit; bestIdx = i }
-        }
-        return ScenePlan(sentence: bestIdx, percent: nil, keywords: Array(qStems), lines: [])
+        // without the model the search still runs on the request's own words.
+        return ScenePlan()
     }
 
-    private static func pickScene(question: String, plot: String, moments: [Cue]) async -> Int {
-        guard moments.count > 1 else { return 0 }
+    /// The model's choice between close moments, or nil when it gives none that exists.
+    private static func pickScene(question: String, plot: String, moments: [BunoSceneMath.Hit]) async -> Int? {
         #if canImport(FoundationModels)
         if #available(iOS 26, *), SystemLanguageModel.default.availability == .available {
-            let list = moments.enumerated().map { "\($0.offset) [\(formatTime($0.element.start))]: \($0.element.text)" }.joined(separator: "\n")
+            let list = moments.enumerated().map { "\($0.offset) [\(formatTime($0.element.start))]: \($0.element.text.prefix(320))" }.joined(separator: "\n")
             let prompt = "Requested moment: \(question)\nPlot hint: \(plot)\nMoments:\n\(list)"
-            let session = LanguageModelSession(model: .default, instructions: "Choose the single best matching moment index.")
-            if let out = try? await session.respond(to: prompt, generating: BunoScenePickOut.self, options: GenerationOptions(sampling: .greedy)) {
+            let session = LanguageModelSession(model: .default, instructions: "Choose the moment whose dialogue and sounds best fit the request. Answer 0 when unsure.")
+            if let out = try? await session.respond(to: prompt, generating: BunoScenePickOut.self, options: GenerationOptions(sampling: .greedy)),
+               moments.indices.contains(out.content.index) {
                 return out.content.index
-            }
-        }
-        #endif
-        return 0
-    }
-
-    private static func scanChunks(cues: [Cue], question: String, plotLine: String, totalSec: Double) async -> (Double, Double)? {
-        #if canImport(FoundationModels)
-        if #available(iOS 26, *), SystemLanguageModel.default.availability == .available {
-            let chunkSec = 600.0
-            let count = max(1, Int(ceil(totalSec / chunkSec)))
-            var bestScore = -1
-            var bestChunk = 0
-            let session = LanguageModelSession(model: .default, instructions: "Rate 0-10 whether the requested moment occurs in this excerpt.")
-            for i in 0..<min(count, 20) {
-                let s = Double(i) * chunkSec
-                let e = s + chunkSec
-                let excerpt = cues.filter { $0.start >= s && $0.start < e }.map(\.text).joined(separator: " ")
-                if excerpt.isEmpty { continue }
-                let clipped = String(excerpt.prefix(2400))
-                let prompt = "Scene: \(question)\nHint: \(plotLine)\nExcerpt:\n\(clipped)"
-                if let out = try? await session.respond(to: prompt, generating: BunoSceneChunkScore.self, options: GenerationOptions(sampling: .greedy)) {
-                    if out.content.score > bestScore {
-                        bestScore = out.content.score
-                        bestChunk = i
-                    }
-                }
-            }
-            if bestScore > 0 {
-                let start = Double(bestChunk) * chunkSec
-                return (max(0, start - 60), min(totalSec, start + chunkSec + 60))
             }
         }
         #endif
@@ -493,21 +399,6 @@ enum BunoSceneFinder {
 
     private static func normLine(_ s: String) -> String {
         s.lowercased().replacingOccurrences(of: #"[^a-z0-9 ]"#, with: "", options: .regularExpression).bunoTrim
-    }
-
-    private static func stems(_ s: String) -> Set<String> {
-        let cleaned = s.lowercased().replacingOccurrences(of: #"[^a-z0-9\s]"#, with: " ", options: .regularExpression)
-        var out = Set<String>()
-        for raw in cleaned.split(separator: " ") {
-            var w = String(raw)
-            if w.count < 3 { continue }
-            if w.hasSuffix("ing"), w.count > 5 { w.removeLast(3) }
-            else if w.hasSuffix("ed"), w.count > 4 { w.removeLast(2) }
-            else if w.hasSuffix("es"), w.count > 4 { w.removeLast(2) }
-            else if w.hasSuffix("s"), w.count > 3 { w.removeLast(1) }
-            out.insert(w)
-        }
-        return out
     }
 
     private static func formatTime(_ seconds: Double) -> String {
@@ -539,11 +430,99 @@ private struct BunoScenePickOut {
     @Guide(description: "0-based index of the moment that best matches the requested scene.")
     var index: Int
 }
-
-@available(iOS 26, *)
-@Generable
-private struct BunoSceneChunkScore {
-    @Guide(description: "0 to 10 likelihood that the requested scene occurs in this dialogue excerpt.")
-    var score: Int
-}
 #endif
+
+// MARK: - Picture
+
+/// The server's trickplay thumbnails, looked through with Apple's on-device
+/// image classifier.
+private struct FilmStrip: Sendable {
+    private let sheets: [URLRequest]
+    private let width: Int
+    private let height: Int
+    private let columns: Int
+    private let rows: Int
+    private let count: Int
+    private let interval: Double
+
+    /// Nil when the server has made no trickplay images for this file.
+    init?(info: JSONObject, itemID: String, jellyfin: BunoJellyfin) {
+        guard let sourceID = (info[arr: "MediaSources"].first as? JSONObject)?.str("Id"),
+              let sizes = info[obj: "Trickplay"]?[obj: sourceID] else { return nil }
+        // the classifier works at about 300 points, so the smallest size at or above that.
+        let usable = sizes.values.compactMap { $0 as? JSONObject }
+            .sorted { ($0.int("Width") ?? 0) < ($1.int("Width") ?? 0) }
+        guard let size = usable.first(where: { ($0.int("Width") ?? 0) >= 300 }) ?? usable.last,
+              let width = size.int("Width"), let height = size.int("Height"),
+              let columns = size.int("TileWidth"), let rows = size.int("TileHeight"),
+              let count = size.int("ThumbnailCount"), let interval = size.num("Interval"),
+              width > 0, height > 0, columns > 0, rows > 0, count > 0, interval > 0 else { return nil }
+        self.width = width
+        self.height = height
+        self.columns = columns
+        self.rows = rows
+        self.count = count
+        self.interval = interval / 1000
+        let total = (count - 1) / (columns * rows) + 1
+        sheets = (0..<total).compactMap {
+            jellyfin.request("/Videos/\(itemID)/Trickplay/\(width)/\($0).jpg", ["mediaSourceId": sourceID], timeout: 20)
+        }
+        guard sheets.count == total else { return nil }
+    }
+
+    /// How strongly each sampled frame shows the ideas asked for. Empty when
+    /// the classifier has no label for any of them.
+    @concurrent
+    func look(for ideas: [[String]]) async -> [(time: Double, strength: Double)] {
+        guard let labels = try? VNClassifyImageRequest().supportedIdentifiers() else { return [] }
+        // label to the ideas it stands for.
+        var wanted: [String: Int] = [:]
+        for label in labels {
+            let words = Set(label.split(separator: "_").map { BunoSceneMath.stem(String($0)) })
+            if let idea = ideas.firstIndex(where: { !words.isDisjoint(with: $0) }) { wanted[label] = idea }
+        }
+        guard !wanted.isEmpty else { return [] }
+        let found = Set(wanted.values).count
+        let perSheet = columns * rows
+        // about 400 frames, spread evenly over the whole film.
+        let stride = max(1, count / 400)
+        let map = wanted
+        return await withTaskGroup(of: [(time: Double, strength: Double)].self) { group in
+            var next = 0
+            func add() {
+                guard next < sheets.count else { return }
+                let sheet = next
+                next += 1
+                group.addTask {
+                    guard let (data, response) = try? await URLSession.shared.data(for: sheets[sheet]),
+                          (response as? HTTPURLResponse)?.statusCode == 200,
+                          let source = CGImageSourceCreateWithData(data as CFData, nil),
+                          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return [] }
+                    var out: [(time: Double, strength: Double)] = []
+                    for cell in 0..<perSheet {
+                        let index = sheet * perSheet + cell
+                        guard index < count, index % stride == 0, !Task.isCancelled,
+                              let frame = image.cropping(to: CGRect(x: cell % columns * width, y: cell / columns * height,
+                                                                    width: width, height: height)) else { continue }
+                        let request = VNClassifyImageRequest()
+                        guard (try? VNImageRequestHandler(cgImage: frame).perform([request])) != nil else { continue }
+                        var best = [Int: Double]()
+                        for result in request.results ?? [] {
+                            guard let idea = map[result.identifier] else { continue }
+                            best[idea] = max(best[idea] ?? 0, Double(result.confidence))
+                        }
+                        out.append((time: Double(index) * interval, strength: best.values.reduce(0, +) / Double(found)))
+                    }
+                    return out
+                }
+            }
+            for _ in 0..<3 { add() }
+            var all: [(time: Double, strength: Double)] = []
+            for await part in group {
+                all += part
+                add()
+            }
+            return all.sorted { $0.time < $1.time }
+        }
+    }
+}

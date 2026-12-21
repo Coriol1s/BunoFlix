@@ -120,7 +120,9 @@ struct HeroCarousel: View {
             .overlay(alignment: .top) {
                 ZStack {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, entry in
-                        if warmRail || isNeighbor(index) || isPending(index) || visible.weights[index] > 0 {
+                        // only the slide on screen and its neighbours stay built: every slide's
+                        // parallax is worked out on each frame of a scroll.
+                        if isNeighbor(index) || isPending(index) || visible.weights[index] > 0 {
                             // The provider's backdrop, as on the title page it opens.
                             HeroArtwork(entry: merged(entry), reveal: !warmRail && index == selected,
                                         parallax: heroParallax) { artworkReady(entry.id) }

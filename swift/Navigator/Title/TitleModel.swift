@@ -216,7 +216,7 @@ final class TitleModel {
             }
             loadedRevision = metadata.titleRevision
         }
-        usesLibraryMetadata = metadata.usesLibraryMetadata
+        usesLibraryMetadata = metadata.usesLibraryMetadata || BunoServerCopy.shared.ownsPage(summary.id)
         let scope = StartupCache.Scope(session: service.session)
         let revision = metadata.titleRevision
         if details == nil,

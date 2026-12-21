@@ -59,6 +59,9 @@ struct ProgressiveArtwork: View {
     /// bands stay fixed to the frame, so the fade into the page never
     /// slides below the caller's clip and leaves a hard edge.
     var parallax: ArtworkParallax?
+    /// The card's fixed size. A poster or Continue Watching card that gives
+    /// it draws as one flattened bitmap (`FlatArtwork`) instead of live layers.
+    var flatSize: CGSize?
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var displayedURL: URL?
@@ -68,13 +71,14 @@ struct ProgressiveArtwork: View {
     }
 
     init(sources: [URL], quality: ArtworkQuality = .full, identity: String? = nil, reveal: Bool = true,
-         onReady: (() -> Void)? = nil, parallax: ArtworkParallax? = nil) {
+         onReady: (() -> Void)? = nil, parallax: ArtworkParallax? = nil, flatSize: CGSize? = nil) {
         self.sources = sources
         self.quality = quality
         self.identity = identity
         self.reveal = reveal
         self.onReady = onReady
         self.parallax = parallax
+        self.flatSize = flatSize
         _displayedURL = State(initialValue: sources.first { ImagePipeline.shared.cached($0) != nil })
     }
 
@@ -87,6 +91,14 @@ struct ProgressiveArtwork: View {
     }
 
     var body: some View {
+        if let flatSize, quality.flatStyle != nil {
+            FlatArtwork(sources: sources, quality: quality, size: flatSize, identity: identity, placeholder: placeholder, reveal: reveal)
+        } else {
+            layered
+        }
+    }
+
+    private var layered: some View {
         let light = quality != .resume && quality != .poster && colorScheme == .light
         ArtworkImage(sources: sources, placeholder: placeholder,
                      reveal: reveal, identity: identity, symbol: false) { url in
@@ -109,6 +121,104 @@ struct ProgressiveArtwork: View {
         }
         .overlay { ArtworkScrim(quality: quality, light: light) }
         .accessibilityHidden(true)
+    }
+}
+
+extension ArtworkQuality {
+    /// The cache name of a quality that can be flattened. Always-dark cards
+    /// only: the others change with the scroll or the appearance.
+    fileprivate var flatStyle: String? {
+        switch self {
+        case .poster: "poster"
+        case .resume: "resume"
+        case .full, .carousel: nil
+        }
+    }
+
+    /// The stops `ArtworkScrim` draws for the same quality.
+    fileprivate var flatShade: [ImagePipeline.FlatStop] {
+        let tint: CGFloat = self == .resume ? 48 / 255 : 0
+        let blue: CGFloat = self == .resume ? 52 / 255 : 0
+        let stops: [(CGFloat, CGFloat)] = self == .resume
+            ? [(0, 0), (0, 0.66), (0.16, 0.77), (0.38, 0.89), (0.54, 0.99), (0.56, 1)]
+            : [(0, 0), (0, 0.56), (0.18, 0.70), (0.44, 0.86), (0.62, 1)]
+        return stops.map { .init(red: tint, green: tint, blue: blue, alpha: $0.0, location: $0.1) }
+    }
+}
+
+/// A card's artwork as one bitmap, made off the main thread at the exact
+/// size it draws (`ImagePipeline.flat`). It keeps `ArtworkImage`'s manners:
+/// cached art shows on the first frame, cold art fades in, a displayed image
+/// stays until its replacement is ready, and failures retry.
+private struct FlatArtwork: View {
+    let sources: [URL]
+    let quality: ArtworkQuality
+    let size: CGSize
+    let identity: String?
+    let placeholder: Color
+    let reveal: Bool
+
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var image: UIImage?
+
+    private struct Key: Equatable {
+        let sources: [URL]
+        let size: CGSize
+    }
+
+    init(sources: [URL], quality: ArtworkQuality, size: CGSize, identity: String?, placeholder: Color, reveal: Bool) {
+        self.sources = sources
+        self.quality = quality
+        self.size = size
+        self.identity = identity
+        self.placeholder = placeholder
+        self.reveal = reveal
+        let style = quality.flatStyle ?? ""
+        _image = State(initialValue: sources.lazy.compactMap { ImagePipeline.shared.cachedFlat($0, size: size, style: style) }.first)
+    }
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .transition(.opacity)
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .contentShape(Rectangle())
+        .task(id: Key(sources: sources, size: size)) { await load() }
+        .accessibilityHidden(true)
+    }
+
+    private func load() async {
+        var attempt = 0
+        while !Task.isCancelled, !sources.isEmpty {
+            for url in sources {
+                let warm = ImagePipeline.shared.cached(url) != nil
+                guard let made = await Self.image(url, quality: quality, size: size, scale: displayScale) else { continue }
+                if Task.isCancelled || made === image { return }
+                withAnimation(reveal && !reduceMotion && !warm && image == nil ? Motion.reveal : nil) { image = made }
+                return
+            }
+            guard image == nil,
+                  let delay = ArtworkRetry.delay(attempt: attempt, identity: identity ?? sources.first?.absoluteString ?? "") else { return }
+            attempt += 1
+            try? await Task.sleep(for: delay)
+        }
+    }
+
+    static func image(_ url: URL, quality: ArtworkQuality, size: CGSize, scale: CGFloat) async -> UIImage? {
+        guard let style = quality.flatStyle else { return nil }
+        return await ImagePipeline.shared.flat(
+            url, size: size, scale: max(1, scale), style: style,
+            blurs: quality.layers.map { .init(sigma: $0.sigma, start: $0.start, end: $0.end) },
+            shade: quality.flatShade, glow: quality == .resume ? 0.3 : 0,
+            displayWidth: { max(size.width, size.height * $0.width / max(1, $0.height)) }
+        )
     }
 }
 
@@ -209,12 +319,21 @@ private struct BlurPlane: View {
 }
 
 extension ProgressiveArtwork {
+    /// The screen's scale, for art made outside a view.
+    private static var screenScale: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.scale }.first ?? 2
+    }
+
     /// The size of the last title page backdrop drawn.
     static var lastFullSize: CGSize?
 
     /// Downloads `url` and makes its blur planes for a backdrop of `size`,
     /// so a page that draws it later shows it whole on its first frame.
     static func prewarm(_ url: URL, quality: ArtworkQuality, size: CGSize) async {
+        if quality.flatStyle != nil {
+            _ = await FlatArtwork.image(url, quality: quality, size: size, scale: screenScale)
+            return
+        }
         guard let source = await ImagePipeline.shared.image(for: url) else { return }
         let width = BlurPlane.drawnWidth(size: size, source: source.size)
         for layer in quality.layers {

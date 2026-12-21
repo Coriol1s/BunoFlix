@@ -19,6 +19,9 @@ final class ImagePipeline {
 
     private let images = NSCache<NSURL, UIImage>()
     private let derived = NSCache<NSString, UIImage>()
+    /// Cards flattened to one bitmap at their drawn size (`flat`).
+    private let flats = NSCache<NSString, UIImage>()
+    private var flatsInFlight: [String: Task<UIImage?, Never>] = [:]
     private var inFlight: [URL: Task<LoadedImage?, Never>] = [:]
     private var derivedInFlight: [String: Task<UIImage?, Never>] = [:]
     private var wordmarks: [URL: WordmarkAnalysis] = [:]
@@ -32,6 +35,7 @@ final class ImagePipeline {
         // by decoded size, not count: card logos are small, title page logos are not.
         logos.totalCostLimit = 96 << 20
         derived.totalCostLimit = 64 << 20
+        flats.totalCostLimit = 128 << 20
     }
 
     // MARK: Images
@@ -147,6 +151,108 @@ final class ImagePipeline {
         let output = input.clampedToExtent().applyingGaussianBlur(sigma: pixelSigma).cropped(to: extent)
         guard let blurred = context.createCGImage(output, from: extent) else { return nil }
         return UIImage(cgImage: blurred)
+    }
+
+    // MARK: Flattened cards
+
+    /// One layer of blur to bake in, as fractions of the height.
+    struct FlatBlur: Sendable {
+        let sigma: CGFloat
+        let start: CGFloat
+        let end: CGFloat
+    }
+
+    /// A stop of the shade to bake in.
+    struct FlatStop: Sendable {
+        let red: CGFloat
+        let green: CGFloat
+        let blue: CGFloat
+        let alpha: CGFloat
+        let location: CGFloat
+    }
+
+    static func flatKey(_ url: URL, size: CGSize, style: String) -> String {
+        "\(url.absoluteString)|flat:\(style)|\(Int(size.width))x\(Int(size.height))"
+    }
+
+    func cachedFlat(_ url: URL, size: CGSize, style: String) -> UIImage? {
+        flats.object(forKey: Self.flatKey(url, size: size, style: style) as NSString)
+    }
+
+    /// The picture, its blur bands and its shade as one opaque bitmap at the
+    /// size the card draws. Scrolling then moves a single image, where the
+    /// live layers cost several masked passes per card on every frame.
+    func flat(_ url: URL, size: CGSize, scale: CGFloat, style: String, blurs: [FlatBlur], shade: [FlatStop],
+              glow: CGFloat, displayWidth: @Sendable (CGSize) -> CGFloat) async -> UIImage? {
+        let key = Self.flatKey(url, size: size, style: style)
+        if let image = flats.object(forKey: key as NSString) { return image }
+        if let task = flatsInFlight[key] { return await task.value }
+        guard size.width > 0, size.height > 0, let source = await image(for: url) else { return nil }
+        // another card may have started the same one while this waited for the picture.
+        if let image = flats.object(forKey: key as NSString) { return image }
+        if let task = flatsInFlight[key] { return await task.value }
+        let width = displayWidth(source.size)
+        let task = Task { await Self.flatten(LoadedImage(image: source, fromCache: true), size: size, scale: scale,
+                                             blurs: blurs, shade: shade, glow: glow, displayWidth: width) }
+        flatsInFlight[key] = task
+        let image = await task.value
+        flatsInFlight[key] = nil
+        if let image { flats.setObject(image, forKey: key as NSString, cost: image.memoryCost) }
+        return image
+    }
+
+    @concurrent
+    private nonisolated static func flatten(_ source: LoadedImage, size: CGSize, scale: CGFloat, blurs: [FlatBlur],
+                                            shade: [FlatStop], glow: CGFloat, displayWidth: CGFloat) async -> UIImage? {
+        guard let picture = source.image.cgImage, picture.width > 0, picture.height > 0,
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var layers: [(CGImage, FlatBlur)] = []
+        for band in blurs {
+            if let blurred = await blur(source, sigma: band.sigma, displayWidth: displayWidth)?.cgImage { layers.append((blurred, band)) }
+        }
+        let pixels = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        guard let context = CGContext(data: nil, width: Int(pixels.width), height: Int(pixels.height), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return nil }
+        let frame = CGRect(origin: .zero, size: pixels)
+        // aspect fill, centered, as the live image draws.
+        let aspect = CGFloat(picture.width) / CGFloat(picture.height)
+        let fill = aspect > pixels.width / pixels.height
+            ? CGSize(width: pixels.height * aspect, height: pixels.height)
+            : CGSize(width: pixels.width, height: pixels.width / aspect)
+        let rect = CGRect(x: (pixels.width - fill.width) / 2, y: (pixels.height - fill.height) / 2, width: fill.width, height: fill.height)
+        context.interpolationQuality = .high
+        context.draw(picture, in: rect)
+
+        // core graphics counts up from the bottom; the stops count down from the top.
+        let top = CGPoint(x: 0, y: pixels.height)
+        let bottom = CGPoint.zero
+        let through: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        for (image, band) in layers {
+            guard let mask = CGGradient(colorSpace: space, colorComponents: [0, 0, 0, 0, 0, 0, 0, 1],
+                                        locations: [band.start, band.end], count: 2) else { continue }
+            context.saveGState()
+            context.beginTransparencyLayer(in: frame, auxiliaryInfo: nil)
+            context.draw(image, in: rect)
+            context.setBlendMode(.destinationIn)
+            context.drawLinearGradient(mask, start: top, end: bottom, options: through)
+            context.endTransparencyLayer()
+            context.restoreGState()
+        }
+        if glow > 0, let soft = CGGradient(colorSpace: space, colorComponents: [0, 0, 0, glow, 0, 0, 0, 0], locations: [0, 1], count: 2) {
+            // stands in for the logo's own shadow: a soft dark oval behind it.
+            context.saveGState()
+            context.translateBy(x: pixels.width / 2, y: pixels.height / 2)
+            context.scaleBy(x: 1, y: 0.5)
+            context.drawRadialGradient(soft, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: pixels.width * 0.5, options: [])
+            context.restoreGState()
+        }
+        let components = shade.flatMap { [$0.red, $0.green, $0.blue, $0.alpha] }
+        if let gradient = CGGradient(colorSpace: space, colorComponents: components, locations: shade.map(\.location), count: shade.count) {
+            context.drawLinearGradient(gradient, start: top, end: bottom, options: through)
+        }
+        return context.makeImage().map { UIImage(cgImage: $0, scale: scale, orientation: .up) }
     }
 
     // MARK: Wordmarks

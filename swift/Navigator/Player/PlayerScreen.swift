@@ -472,6 +472,11 @@ private struct PlayerContent: View {
                 .onGeometryChange(for: Double.self, of: { $0.size.width }) { pillWidth = $0 }
                 .anchored(trailing: anchor.trailing, centerFromBottom: anchor.centerFromBottom)
             }
+            if model.sceneMatches.count > 1, !cardVisible {
+                BunoSceneMatchPill(model: model, anchor: anchor)
+                    // one row above the skip pill, so both can show.
+                    .anchored(trailing: anchor.trailing, centerFromBottom: anchor.centerFromBottom + anchor.pillHeight + 14)
+            }
             if cardVisible, let next = model.nextEpisode {
                 PlayerUpNextCard(model: model, next: next, layout: layout, availableWidth: size.width - anchor.trailing * 2)
                     .onGeometryChange(for: CGSize.self, of: { $0.size }) { upNextSize = $0 }
@@ -1183,6 +1188,44 @@ struct BunoSubtitleBox: ViewModifier {
                 .padding(.vertical, 4)
                 .background(Color.black.opacity(style == "solid" ? 0.9 : 0.5),
                             in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+    }
+}
+
+/// BunoFlix: "Not this scene?" after Ask Buno jumps to one. It shows for a
+/// while after each jump, and with the controls after that.
+private struct BunoSceneMatchPill: View {
+    let model: PlayerModel
+    let anchor: PlayerSkipAnchor
+    @State private var fresh = true
+
+    var body: some View {
+        let visible = model.firstFrame && (fresh || model.chromeVisible) && !model.failed
+        PlayerChromeButton(
+            accessibilityLabel: "Not this scene? Try the next match",
+            identifier: visible ? "player-next-scene" : nil,
+            visible: visible,
+            prominent: true,
+            pill: true,
+            haptic: .impact,
+            fadeIn: 0.24,
+            pillHeight: anchor.pillHeight
+        ) {
+            model.nextSceneMatch()
+        } label: {
+            Text("Not this scene? \(model.sceneIndex + 1) of \(model.sceneMatches.count)")
+                .playerFont(.skipPill(anchor.fontSize))
+                .foregroundStyle(.white)
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 2)
+        }
+        .task(id: "\(model.sceneIndex)-\(model.firstFrame)") {
+            guard model.firstFrame else { return }
+            fresh = true
+            try? await Task.sleep(for: .seconds(20))
+            if !Task.isCancelled { fresh = false }
         }
     }
 }

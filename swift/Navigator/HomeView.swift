@@ -221,6 +221,10 @@ private struct HomeFeed: View {
         .scrollBounceBehavior(.always, axes: .vertical)
         .scrollIndicators(.hidden)
         #if os(iOS)
+        .onScrollPhaseChange { _, phase in setScrolling(phase != .idle) }
+        .onDisappear { setScrolling(false) }
+        #endif
+        #if os(iOS)
         .ignoresSafeArea(edges: [.top, .bottom])
         #endif
         .accessibilityIdentifier("home")
@@ -233,6 +237,13 @@ private struct HomeFeed: View {
             Text(removalError ?? "")
         }
     }
+
+    #if os(iOS)
+    private func setScrolling(_ scrolling: Bool) {
+        TitlePrefetch.shared.isScrolling = scrolling
+        ScrollRateBooster.shared.isOn = scrolling
+    }
+    #endif
 
     private var resumeEntries: [ContinueWatchingEntry] {
         store.content?.continueWatching.filter {
@@ -330,13 +341,19 @@ private struct HomeFeed: View {
     /// Gets every rail's card art ready (`CardArtWarmer`). A second pass
     /// picks up card art that landed after the rows published.
     private func warmPosters(_ sections: [CatalogSection]) async {
-        // only the rows on the first screens; the rest warm as their cards appear.
-        let rows = sections.filter { !showsServerArtwork($0) }.prefix(4).map { Array($0.items.prefix(8)).map(\.title) }
-        await CardArtWarmer.warm(rows: rows, client: model.metadataSettings.client, cardWidth: metrics.posterWidth,
-                                 scale: displayScale)
+        let all = sections.filter { !showsServerArtwork($0) }.map { Array($0.items.prefix(10)).map(\.title) }
+        func warm(_ rows: [[CatalogTitle]]) async {
+            await CardArtWarmer.warm(rows: rows, client: model.metadataSettings.client, cardWidth: metrics.posterWidth,
+                                     scale: displayScale)
+        }
+        // the first screens at once, then the rest, so no row is still loading when it scrolls in.
+        await warm(Array(all.prefix(4)))
+        for start in stride(from: 4, to: all.count, by: 3) {
+            guard !Task.isCancelled else { return }
+            await warm(Array(all[start..<min(start + 3, all.count)]))
+        }
         guard (try? await Task.sleep(for: .seconds(4))) != nil else { return }
-        await CardArtWarmer.warm(rows: rows, client: model.metadataSettings.client, cardWidth: metrics.posterWidth,
-                                 scale: displayScale)
+        await warm(all)
     }
 
     /// With Jellyfin as the source, the library rows show the server's own

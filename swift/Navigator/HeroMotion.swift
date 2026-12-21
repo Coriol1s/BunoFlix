@@ -161,6 +161,7 @@ final class HeroFrameClock: NSObject {
         self.update = update
         guard link == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.preferredFrameRateRange = .proMotion
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -179,5 +180,33 @@ final class HeroFrameClock: NSObject {
         self.previous = timestamp
         update?(min(timestamp - previous, 1.0 / 60))
     }
+}
+
+extension CAFrameRateRange {
+    /// 120 frames a second where the screen has them.
+    static let proMotion = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+}
+
+/// Asks for the full 120 Hz while a page scrolls. Without it iPadOS may
+/// settle on a lower rate when it thinks little is changing on screen.
+@MainActor
+final class ScrollRateBooster: NSObject {
+    static let shared = ScrollRateBooster()
+    private var link: CADisplayLink?
+
+    var isOn = false {
+        didSet {
+            guard oldValue != isOn else { return }
+            link?.invalidate()
+            link = nil
+            guard isOn else { return }
+            let link = CADisplayLink(target: self, selector: #selector(tick))
+            link.preferredFrameRateRange = .proMotion
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {}
 }
 #endif

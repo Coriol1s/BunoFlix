@@ -38,6 +38,8 @@ struct TitleActions: View {
     /// library" for a missing title. A library show asks for more seasons
     /// from the episode rail's season header instead. Nil leaves the row alone.
     var request: AnyView?
+    /// BunoFlix: the admin menu, last in the row. Nil without the rights.
+    var admin: AnyView?
 
     @Environment(HapticsService.self) private var haptics
     @Environment(\.colorScheme) private var colorScheme
@@ -146,6 +148,8 @@ struct TitleActions: View {
         .accessibilityLabel(liked ? "Remove local like" : "Like this title")
         .accessibilityAddTraits(liked ? .isSelected : [])
         .accessibilityIdentifier("title-like")
+
+        if let admin, !missing { admin }
     }
 
     private var playButton: some View {

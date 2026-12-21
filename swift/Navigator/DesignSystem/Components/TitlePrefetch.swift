@@ -50,6 +50,12 @@ final class TitlePrefetch {
     static let width = 4
     static let queueLimit = 24
 
+    /// True while Home is moving. Loading and decoding title pages waits, so
+    /// the scroll has the processor to itself.
+    var isScrolling = false {
+        didSet { if oldValue, !isScrolling { pump() } }
+    }
+
     private var queue: [Request] = []
     private var running = 0
     private var finished: Set<String> = []
@@ -92,7 +98,7 @@ final class TitlePrefetch {
     }
 
     private func pump() {
-        while running < Self.width, !queue.isEmpty {
+        while !isScrolling, running < Self.width, !queue.isEmpty {
             let next = queue.removeFirst()
             guard finished.insert(next.key).inserted else { continue }
             running += 1

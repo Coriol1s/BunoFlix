@@ -70,7 +70,15 @@ struct TitleScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var sonarrPickerTVDB: Int?
     @State private var sonarrResolving = false
+    @State private var rights = BunoAdminAPI.Rights()
+    @State private var adminTarget: BunoAdminTarget?
+    @State private var deleting: BunoAdminTarget?
+    @State private var deleteRunning = false
+    @State private var adminMessage: String?
     #endif
+    /// A match, edit or new artwork was saved while the page is open, so the
+    /// art handed over by the card is out of date.
+    @State private var adminChanged = false
 
     init(item: MediaItem, episode: EpisodeCoordinates? = nil, artwork: TitleArtwork? = nil) {
         self.item = item
@@ -177,7 +185,7 @@ struct TitleScreen: View {
     }
 
     var body: some View {
-        withDataHandlers(withIOSHandlers(mainGeometry.background(Palette.background)))
+        withAdmin(withDataHandlers(withIOSHandlers(mainGeometry.background(Palette.background))))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("title-\(item.id)")
     }
@@ -300,6 +308,7 @@ struct TitleScreen: View {
     /// page opened with. After Settings changes it, the page draws the new
     /// source's logo and backdrop instead.
     private var handedArtwork: TitleArtwork? {
+        if adminChanged || BunoServerCopy.shared.ownsPage(model.summary.id) { return nil }
         guard let openedRevision, openedRevision != metadataSettings?.titleRevision ?? 0 else { return artwork }
         return nil
     }
@@ -505,9 +514,140 @@ struct TitleScreen: View {
             isChoosing: resolving && resolvingSource == StreamZoom.play,
             secondary: downloadAction,
             // a missing title's pill; a library show asks for more seasons from the season header
-            request: access == .missing ? requestAction : nil
+            request: access == .missing ? requestAction : nil,
+            admin: adminMenu
         )
     }
+
+    // MARK: Admin
+
+    #if os(iOS)
+    private var titleTarget: BunoAdminTarget {
+        BunoAdminTarget(itemID: model.summary.id, name: model.item.name, kind: model.summary.kind)
+    }
+
+    private func openTool(_ tool: BunoAdminTarget.Tool, _ target: BunoAdminTarget) {
+        haptics.play(.selection)
+        var target = target
+        target.tool = tool
+        adminTarget = target
+    }
+
+    /// Identify, edit, artwork and delete, for accounts that may.
+    private var adminMenu: AnyView? {
+        guard access == nil, !model.isCatalog, app.service != nil, rights.any else { return nil }
+        return AnyView(
+            Menu {
+                if rights.admin {
+                    Button("Identify", systemImage: "magnifyingglass") { openTool(.identify, titleTarget) }
+                    Button("Edit metadata", systemImage: "square.and.pencil") { openTool(.edit, titleTarget) }
+                    Button("Change artwork", systemImage: "photo") { openTool(.artwork, titleTarget) }
+                }
+                if rights.delete {
+                    Divider()
+                    Button(role: .destructive) { deleting = titleTarget } label: {
+                        DestructiveMenuLabel("Delete from server", systemImage: "trash")
+                    }
+                }
+            } label: {
+                if deleteRunning {
+                    ProgressView()
+                } else {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold))
+                }
+            }
+            .menuStyle(.button)
+            .glassIconButton()
+            .menuOrder(.fixed)
+            .disabled(deleteRunning)
+            .accessibilityLabel("Admin controls")
+            .accessibilityIdentifier("title-admin")
+        )
+    }
+
+    private func episodeAdmin(_ episode: SeriesEpisode) -> BunoEpisodeAdmin? {
+        guard rights.any else { return nil }
+        let code = "S\(episode.coordinates.season) E\(episode.coordinates.episode)"
+        let target = BunoAdminTarget(itemID: episode.item.id, name: "\(code) · \(episode.item.name)", kind: .episode)
+        return BunoEpisodeAdmin(
+            edit: rights.admin ? { openTool(.edit, target) } : nil,
+            artwork: rights.admin ? { openTool(.artwork, target) } : nil,
+            delete: rights.delete ? { deleting = target } : nil
+        )
+    }
+
+    /// Reloads the page and Home after a change on the server.
+    private func reloadAfterAdmin(_ tool: BunoAdminTarget.Tool, _ target: BunoAdminTarget) {
+        if tool == .identify { BunoServerCopy.shared.clear(target.itemID) }
+        if target.itemID == model.summary.id { adminChanged = true }
+        guard let service = app.service else { return }
+        Task {
+            await model.load(service: service, metadata: metadata)
+            await app.homeStore.refresh()
+        }
+    }
+
+    private func delete(_ target: BunoAdminTarget) {
+        guard let jellyfin = app.buno else { return }
+        deleteRunning = true
+        Task {
+            defer { deleteRunning = false }
+            do {
+                try await BunoAdminAPI(jellyfin: jellyfin).delete(target.itemID)
+                haptics.play(.success)
+                if target.itemID == model.summary.id {
+                    dismiss()
+                    await app.homeStore.refresh()
+                } else {
+                    reloadAfterAdmin(.edit, target)
+                }
+            } catch {
+                haptics.play(.failure)
+                adminMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func deleteWarning(_ target: BunoAdminTarget) -> String {
+        let what = switch target.kind {
+        case .movie: "The movie's files are"
+        case .series: "Every season and episode of this show is"
+        case .episode: "The episode's file is"
+        }
+        return "\(what) erased from the server's disk for everyone. This can't be undone."
+    }
+
+    private func withAdmin<V: View>(_ content: V) -> some View {
+        content
+            .task(id: "\(model.summary.id)-\(app.service != nil)-\(access == nil)") {
+                guard access == nil, !model.isCatalog, let jellyfin = app.buno else { return }
+                rights = await BunoAdminAPI(jellyfin: jellyfin).rights(for: model.summary.id)
+            }
+            .sheet(item: $adminTarget) { target in
+                if let jellyfin = app.buno {
+                    BunoAdminSheet(target: target, jellyfin: jellyfin) { reloadAfterAdmin($0, target) }
+                }
+            }
+            .alert(deleting.map { "Delete \($0.name)?" } ?? "", isPresented: Binding(
+                get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+            ), presenting: deleting) { target in
+                Button("Delete", role: .destructive) { delete(target) }
+                Button("Cancel", role: .cancel) {}
+            } message: { target in
+                Text(deleteWarning(target))
+            }
+            .alert("That didn't work", isPresented: Binding(
+                get: { adminMessage != nil }, set: { if !$0 { adminMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(adminMessage ?? "")
+            }
+    }
+    #else
+    private var adminMenu: AnyView? { nil }
+    private func withAdmin<V: View>(_ content: V) -> some View { content }
+    #endif
 
     #if os(iOS)
     /// Movie and show pages only; an episode never asks Seerr.
@@ -575,6 +715,7 @@ struct TitleScreen: View {
         // Library titles only: a catalog page has no versions to choose yet.
         if access == nil, app.service != nil {
             rail.chooseVersion = { chooseEpisodeVersion($0) }
+            rail.admin = { episodeAdmin($0) }
         }
         // Downloads on the episode cards and season row: library titles
         // only, while signed in.

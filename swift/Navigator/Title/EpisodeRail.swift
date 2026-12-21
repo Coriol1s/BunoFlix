@@ -24,6 +24,8 @@ struct EpisodeRail: View {
     /// Opens the stream page for one episode, from its context menu. A tap
     /// plays the default version, as Play does.
     var chooseVersion: ((SeriesEpisode) -> Void)?
+    /// BunoFlix: admin tools in each card's menu; nil hides them.
+    var admin: ((SeriesEpisode) -> BunoEpisodeAdmin?)?
     /// Download controls for the season and its episodes; nil hides them.
     var downloadState: TitleDownloadState?
     /// A control at the trailing end of the season header, such as Seerr's
@@ -108,6 +110,7 @@ struct EpisodeRail: View {
         case .signedOut?: break
         case nil: card.primaryEnabled = episode.isPlayable
         }
+        card.admin = admin?(episode)
         if let chooseVersion, episode.isPlayable { card.chooseVersion = { chooseVersion(episode) } }
         if let downloadState, episode.isPlayable {
             let phase = downloadState.phase(for: episode.item.id, account: app.downloadAccount, downloads: downloads)
@@ -373,6 +376,7 @@ struct EpisodeCard: View {
     #if os(iOS)
     /// "Choose a version" in the context menu; nil hides it.
     var chooseVersion: (() -> Void)?
+    var admin: BunoEpisodeAdmin?
     /// Where the episode's download stands, for the context menu and
     /// VoiceOver. The ring itself is `factsRing`.
     var downloadPhase: DownloadPhase?
@@ -442,6 +446,17 @@ struct EpisodeCard: View {
             if let remove {
                 Button(role: .destructive, action: remove.action) {
                     DestructiveMenuLabel(remove.title, systemImage: remove.systemImage)
+                }
+            }
+            if let admin {
+                Section("Admin") {
+                    if let edit = admin.edit { Button("Edit metadata", systemImage: "square.and.pencil", action: edit) }
+                    if let artwork = admin.artwork { Button("Change still", systemImage: "photo", action: artwork) }
+                    if let delete = admin.delete {
+                        Button(role: .destructive, action: delete) {
+                            DestructiveMenuLabel("Delete from server", systemImage: "trash")
+                        }
+                    }
                 }
             }
         }

@@ -47,6 +47,15 @@ struct TitleCardMenu<Preview: View>: ViewModifier {
                     .padding(14)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Radius.plate))
             }
+            // made only when there is something to show: an alert and a sheet
+            // on every card slowed each row as it scrolled in.
+            .background {
+                if playError != nil || showsSignIn { notices }
+            }
+    }
+
+    private var notices: some View {
+        Color.clear
             .alert("Could not start playback", isPresented: Binding(
                 get: { playError != nil },
                 set: { if !$0 { playError = nil } }
