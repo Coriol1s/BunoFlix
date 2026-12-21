@@ -18,6 +18,14 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "3.1.33",
+          "date": "2026-12-21T11:10:11Z",
+          "size": 71784615,
+          "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/v3.1.33/BunoFlix.ipa",
+          "localizedDescription": "Built from the latest source on GitHub.",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.1.32",
           "date": "2026-12-17T16:07:51Z",
           "size": 71166338,
@@ -88,20 +96,12 @@
           "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/v3.1.18/BunoFlix.ipa",
           "localizedDescription": "Built from the latest source on GitHub.",
           "minOSVersion": "15.0"
-        },
-        {
-          "version": "3.1.16",
-          "date": "2026-12-09T11:07:34Z",
-          "size": 71083120,
-          "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/v3.1.16/BunoFlix.ipa",
-          "localizedDescription": "Built from the latest source on GitHub.",
-          "minOSVersion": "15.0"
         }
       ],
-      "version": "3.1.32",
-      "versionDate": "2026-12-17T16:07:51Z",
-      "size": 71166338,
-      "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/v3.1.32/BunoFlix.ipa"
+      "version": "3.1.33",
+      "versionDate": "2026-12-21T11:10:11Z",
+      "size": 71784615,
+      "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/v3.1.33/BunoFlix.ipa"
     }
   ],
   "news": []
