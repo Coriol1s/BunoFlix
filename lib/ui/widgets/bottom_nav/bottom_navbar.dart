@@ -19,6 +19,8 @@ import 'bottom_nav_model.dart';
 import 'bottom_nav_tab.dart';
 import 'bottom_nav_theme.dart';
 import 'bottom_navbar_hub_sheet.dart';
+import '../../../navigator/nav_prefs.dart';
+import '../../../navigator/nav_tab_bar.dart';
 import 'dock_bar.dart';
 import 'libraries_sheet.dart';
 import 'split_bar.dart';
@@ -113,9 +115,11 @@ class BottomNavbar extends StatefulWidget {
   }) {
     return BottomNavMetrics.heightFor(
       style ??
-          GetIt.instance<UserPreferences>().get(
-            UserPreferences.bottomNavbarStyle,
-          ),
+          (NavPrefs.touchLayout
+              ? BottomNavbarStyle.dock
+              : GetIt.instance<UserPreferences>().get(
+                  UserPreferences.bottomNavbarStyle,
+                )),
       bottomInset: MediaQuery.paddingOf(context).bottom,
       miniPlayer: miniPlayer ?? bottomMiniPlayerHasTrack(),
     );
@@ -169,7 +173,8 @@ class _BottomNavbarState extends State<BottomNavbar> {
     super.dispose();
   }
 
-  BottomNavbarStyle get _style => _controller.style;
+  BottomNavbarStyle get _style =>
+      NavPrefs.touchLayout ? BottomNavbarStyle.dock : _controller.style;
 
   void _onTap(BottomNavBarItem item, BottomNavTheme theme) {
     final route = widget.activeRoute ?? '';
@@ -272,7 +277,17 @@ class _BottomNavbarState extends State<BottomNavbar> {
           inlinePlayer: player(BottomMiniPlayerVariant.inline),
         );
 
-    final Widget bar = switch (style) {
+    final Widget bar = NavPrefs.touchLayout
+        ? NavCapsuleBarView(
+            items: views,
+            activeIndex: active,
+            bottomInset: padding.bottom,
+            horizontalInset: horizontalInset,
+            tabsVisible: widget.chromeVisible,
+            onTap: (i) => _onTap(items[i], theme),
+            miniPlayer: player(BottomMiniPlayerVariant.capsule),
+          )
+        : switch (style) {
       BottomNavbarStyle.dock => DockBarView(
           items: views,
           activeIndex: active,

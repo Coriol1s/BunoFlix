@@ -1,3 +1,4 @@
+import '../../navigator/nav_prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:get_it/get_it.dart';
@@ -170,7 +171,9 @@ class _NavigationLayoutState extends State<NavigationLayout>
     if (_position != storedPosition) {
       _prefs.set(UserPreferences.navbarPosition, _position);
     }
-    _bottomStyle = _prefs.get(UserPreferences.bottomNavbarStyle);
+    _bottomStyle = NavPrefs.touchLayout
+        ? BottomNavbarStyle.dock
+        : _prefs.get(UserPreferences.bottomNavbarStyle);
     _prefs.addListener(_onPrefsChanged);
     WidgetsBinding.instance.addObserver(this);
     NavigationLayout.positionNotifier.addListener(_onPositionNotified);
@@ -283,7 +286,9 @@ class _NavigationLayoutState extends State<NavigationLayout>
     // as well.
     _refreshPosition();
     // The bar's height, and with it the content inset, depends on the style.
-    final style = _prefs.get(UserPreferences.bottomNavbarStyle);
+    final style = NavPrefs.touchLayout
+        ? BottomNavbarStyle.dock
+        : _prefs.get(UserPreferences.bottomNavbarStyle);
     if (style == _bottomStyle) return;
     _expandBottomBar();
     setState(() => _bottomStyle = style);

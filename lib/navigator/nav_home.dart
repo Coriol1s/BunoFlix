@@ -565,7 +565,6 @@ class _TopBar extends StatelessWidget {
               ),
         ),
         const Spacer(),
-        if (onAsk != null) NavAskButton(size: 46, onPressed: onAsk),
       ],
     );
   }
