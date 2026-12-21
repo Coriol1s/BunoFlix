@@ -32,6 +32,9 @@ public struct CatalogTitle: Identifiable, Hashable, Codable, Sendable {
     public var networks: [TitleCompany]?
     public var seasons: [SeriesSeason]?
     public var episodes: [CatalogEpisode]?
+    /// BunoFlix: the art already came from a full TMDB detail, so cards draw
+    /// what they have instead of looking more up.
+    public var artworkComplete: Bool?
 
     public init(id: String, kind: CatalogKind, name: String) {
         self.id = id
@@ -49,6 +52,7 @@ public struct CatalogTitle: Identifiable, Hashable, Codable, Sendable {
         title.logo = logo
         title.genres = genres
         title.year = year
+        title.artworkComplete = artworkComplete
         return title
     }
 

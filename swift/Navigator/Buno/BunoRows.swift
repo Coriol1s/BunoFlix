@@ -92,7 +92,8 @@ enum BunoRows {
             var entries: [CatalogEntry] = []
             var seenIDs = Set<String>()
             for cand in row.items {
-                guard let hit = memoryCache[cand.key], let title = hit.title else { continue }
+                guard let hit = memoryCache[cand.key], var title = hit.title else { continue }
+                title.artworkComplete = true
                 memoryCache[cand.key]?.stamp = now
                 let entry = index?.entry(title) ?? CatalogEntry(title: title, libraryItemID: nil)
                 if seenIDs.insert(entry.id).inserted {

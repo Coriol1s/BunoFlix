@@ -285,7 +285,8 @@ private struct HomeFeed: View {
     }
 
     private func catalogs(_ sections: [CatalogSection]) -> some View {
-        VStack(alignment: .leading, spacing: railGap) {
+        // lazy: rows below the fold are built (and their cards look art up) only as they scroll in.
+        LazyVStack(alignment: .leading, spacing: railGap) {
             ForEach(sections) { section in
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     if section.id == "buno:mood" {
@@ -319,7 +320,8 @@ private struct HomeFeed: View {
     /// Gets every rail's card art ready (`CardArtWarmer`). A second pass
     /// picks up card art that landed after the rows published.
     private func warmPosters(_ sections: [CatalogSection]) async {
-        let rows = sections.filter { !showsServerArtwork($0) }.map { $0.items.map(\.title) }
+        // only the rows on the first screens; the rest warm as their cards appear.
+        let rows = sections.filter { !showsServerArtwork($0) }.prefix(4).map { Array($0.items.prefix(8)).map(\.title) }
         await CardArtWarmer.warm(rows: rows, client: model.metadataSettings.client, cardWidth: metrics.posterWidth,
                                  scale: displayScale)
         guard (try? await Task.sleep(for: .seconds(4))) != nil else { return }

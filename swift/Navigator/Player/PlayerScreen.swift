@@ -531,7 +531,11 @@ private struct PlayerContent: View {
                 PlayerChromeButton(accessibilityLabel: "Back \(step) seconds", identifier: "player-back-10", size: layout.seekButtonSize, visible: visible, disabled: !canSeek) {
                     model.seek(by: -PlayerTimelineMath.seekStep)
                 } label: {
-                    PlayerIconView(icon: .seekBack, size: seekIcon)
+                    if step == 10 {
+                        PlayerIconView(icon: .seekBack, size: seekIcon)
+                    } else {
+                        Image(systemName: "gobackward.\(step)").font(.system(size: seekIcon, weight: .medium))
+                    }
                 }
 
                 PlayerChromeButton(
@@ -557,7 +561,11 @@ private struct PlayerContent: View {
                 PlayerChromeButton(accessibilityLabel: "Forward \(step) seconds", identifier: "player-forward-10", size: layout.seekButtonSize, visible: visible, disabled: !canSeek) {
                     model.seek(by: PlayerTimelineMath.seekStep)
                 } label: {
-                    PlayerIconView(icon: .seekForward, size: seekIcon)
+                    if step == 10 {
+                        PlayerIconView(icon: .seekForward, size: seekIcon)
+                    } else {
+                        Image(systemName: "goforward.\(step)").font(.system(size: seekIcon, weight: .medium))
+                    }
                 }
             }
         }

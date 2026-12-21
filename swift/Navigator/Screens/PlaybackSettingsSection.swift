@@ -1,3 +1,4 @@
+import NavigatorPlayer
 import NavigatorKit
 import SwiftUI
 
@@ -16,6 +17,7 @@ struct PlaybackSettingsSection: View {
         StillWatchingSection(showsHeader: !signedIn)
         StreamingQualitySection()
         #if os(iOS)
+        SeekLengthSection()
         TrickplaySection()
         #endif
         if signedIn {
@@ -365,6 +367,24 @@ private extension SkipSegment.Source {
         case .theIntroDB: "theintrodb"
         case .skipDB: "skipdb"
         case .introDB: "introdb"
+        }
+    }
+}
+
+
+/// BunoFlix: how far the skip buttons, arrow keys and lock-screen skips jump.
+private struct SeekLengthSection: View {
+    @AppStorage(PlayerTimelineMath.seekStepKey) private var step: Double = 10
+
+    var body: some View {
+        Section {
+            Picker("Skip back and forward", selection: $step) {
+                ForEach(PlayerTimelineMath.seekStepChoices, id: \.self) { value in
+                    Text("\(Int(value)) seconds").tag(value)
+                }
+            }
+        } footer: {
+            Text("Used by the player's skip buttons, the keyboard and the lock screen.")
         }
     }
 }

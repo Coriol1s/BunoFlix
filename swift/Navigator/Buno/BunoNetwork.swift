@@ -13,6 +13,9 @@ final class BunoNetwork {
     private weak var appModel: AppModel?
     private weak var seerrAccount: SeerrAccount?
     private var started = false
+    private var starting = false
+    private var failoverRunning = false
+    private var lastFailover = Date.distantPast
 
     private init() {}
 
@@ -61,6 +64,10 @@ final class BunoNetwork {
     /// Starts path monitoring, runs Jellyfin VPN/Funnel failover, pulls
     /// `BunoConfig`, syncs keys into Navigator metadata & Seerr.
     func start(model: AppModel, seerr: SeerrAccount) async {
+        // launch calls this from two places; one run at a time.
+        guard !starting else { return }
+        starting = true
+        defer { starting = false }
         appModel = model
         seerrAccount = seerr
         if let jf = model.buno {
@@ -88,14 +95,26 @@ final class BunoNetwork {
         try? await model.metadataSettings.save(updated)
     }
 
-    func checkFailover(model: AppModel) async {
+    /// Sticky failover: keeps the current server while it answers, and only
+    /// moves (which reloads Home) when it stops answering. Racing the
+    /// candidates every time flipped between VPN and Funnel on each network
+    /// change, and every flip threw away the Home load in progress.
+    func checkFailover(model: AppModel, force: Bool = false) async {
         let candidates = BunoConfig.shared.jellyfinCandidates
-        guard candidates.count >= 1, model.service != nil else { return }
-        guard let winner = await Self.firstReachable(candidates, path: "/System/Info/Public", timeout: 4),
-              let url = URL(string: winner) else { return }
-        if model.service?.session.server != url {
-            model.updateServerURL(url)
-            backupSession(model.service?.session)
+        guard !candidates.isEmpty, let current = model.service?.session.server else { return }
+        guard !failoverRunning, force || Date().timeIntervalSince(lastFailover) > 20 else { return }
+        failoverRunning = true
+        defer { failoverRunning = false; lastFailover = Date() }
+        let currentBase = BunoConfig.trimURL(current.absoluteString)
+        if await Self.firstReachable([currentBase], path: "/System/Info/Public", timeout: 4) != nil { return }
+        let others = candidates.filter { $0.lowercased() != currentBase.lowercased() }
+        // in order: the first listed (VPN) wins when both answer.
+        for base in others {
+            if await Self.firstReachable([base], path: "/System/Info/Public", timeout: 4) != nil, let url = URL(string: base) {
+                model.updateServerURL(url)
+                backupSession(model.service?.session)
+                return
+            }
         }
     }
 
@@ -114,6 +133,7 @@ final class BunoNetwork {
         let mon = NWPathMonitor()
         mon.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
+            // the first callback fires at once on start; start() already checked.
             Task { @MainActor [weak self] in
                 guard let self, let model = self.appModel else { return }
                 await self.checkFailover(model: model)

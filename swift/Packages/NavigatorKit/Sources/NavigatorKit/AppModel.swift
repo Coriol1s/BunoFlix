@@ -152,7 +152,8 @@ public final class AppModel {
     /// BunoFlix: switches the active Jellyfin server URL (e.g. VPN <-> Funnel
     /// failover) without signing the user out.
     public func updateServerURL(_ url: URL) {
-        guard var session = service?.session, session.server != url else { return }
+        func norm(_ u: URL) -> String { u.absoluteString.lowercased().replacingOccurrences(of: #"/+$"#, with: "", options: .regularExpression) }
+        guard var session = service?.session, norm(session.server) != norm(url) else { return }
         session.server = url
         try? keychain.save(session)
         service = JellyfinService(session: session, clientInfo: clientInfo)

@@ -130,6 +130,9 @@ final class BunoMoonbaseExtras {
     func refreshBadges(for itemIDs: [String]) async {
         guard active, let jf, !itemIDs.isEmpty else { return }
         let csv = itemIDs.prefix(100).joined(separator: ",")
+        // built aside and published once, so cards re-render one time, not once per key.
+        var badges = self.badges
+        defer { if badges != self.badges { self.badges = badges } }
         if let data = await jf.get("/Moonfin/PosterBadges/Items", ["ids": csv]),
            let obj = BunoJSON.object(data) {
             for (k, v) in obj {

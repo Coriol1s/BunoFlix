@@ -449,6 +449,8 @@ extension TMDBClient {
     public static func bunoTitle(detail data: Data, kind: CatalogKind) -> CatalogTitle? {
         guard let row = try? JSONDecoder().decode(ProviderJSON.self, from: data),
               let imdb = row["external_ids"]?["imdb_id"]?.string, imdb.isIMDbID else { return nil }
-        return parseTitle(row, kind: kind, imdbID: imdb)
+        var title = parseTitle(row, kind: kind, imdbID: imdb)
+        title?.artworkComplete = true
+        return title
     }
 }

@@ -107,7 +107,7 @@ public struct MetadataClient: Sendable {
     /// Whether a poster card for `title` looks its art up: TMDB titles
     /// already carry their textless art.
     public static func needsCardArtwork(_ title: CatalogTitle) -> Bool {
-        title.textlessPoster == nil && title.textlessBackdrop == nil && title.id.isIMDbID
+        title.artworkComplete != true && title.textlessPoster == nil && title.textlessBackdrop == nil && title.id.isIMDbID
     }
 
     public func cardArtworkKey(for title: CatalogTitle) -> String {
