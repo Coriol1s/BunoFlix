@@ -69,7 +69,7 @@ class _AppearanceScreenState extends State<_AppearanceScreen> {
                   if (NavAsk.status.value != 'unsupported')
                     SwitchPreferenceTile(
                       preference: NavPrefs.ask,
-                      title: 'Ask BunoFlix',
+                      title: 'Ask Buno',
                       subtitle:
                           'Describe what you feel like watching. Runs on this device with Apple Intelligence.',
                       icon: Icons.auto_awesome_outlined,

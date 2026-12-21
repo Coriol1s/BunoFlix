@@ -4,7 +4,7 @@ import Foundation
 import FoundationModels
 #endif
 
-/// Ask BunoFlix: Apple's on-device language model behind a method channel.
+/// Ask Buno: Apple's on-device language model behind a method channel.
 ///
 /// The model never browses on its own. Dart hands it the titles BunoFlix
 /// already has (its recommendation rows, the library and Seerr), and the
@@ -120,7 +120,7 @@ struct BunoAskPicks {
 @available(iOS 26.0, *)
 enum BunoAskModel {
   static let instructions = """
-    You are Ask BunoFlix, the assistant inside a personal streaming app. \
+    You are Ask Buno, the assistant inside a personal streaming app. \
     You help one person choose what to watch from titles the app gives you. \
     Never invent titles, facts or ids. Keep replies short and warm.
     """

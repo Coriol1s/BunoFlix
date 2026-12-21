@@ -456,3 +456,67 @@ class _NavSkeletonState extends State<NavSkeleton>
     );
   }
 }
+
+/// Ask Buno's pug, in frosted white.
+class NavAskGlyph extends StatelessWidget {
+  final double size;
+  final Color color;
+  const NavAskGlyph({super.key, this.size = 24, this.color = const Color(0xEBFFFFFF)});
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/images/ask_buno.png',
+    width: size,
+    height: size,
+    color: color,
+    colorBlendMode: BlendMode.srcIn,
+    filterQuality: FilterQuality.medium,
+    excludeFromSemantics: true,
+  );
+}
+
+/// The round frosted-glass button Ask Buno lives in, after Navigator's.
+class NavAskButton extends StatelessWidget {
+  final double size;
+  final VoidCallback? onPressed;
+  const NavAskButton({super.key, this.size = 48, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return NavPressable(
+      semanticLabel: 'Ask Buno',
+      onTap: onPressed == null
+          ? null
+          : () {
+              HapticFeedback.lightImpact();
+              onPressed!();
+            },
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0x57FFFFFF)),
+          gradient: const RadialGradient(
+            center: Alignment(-0.1, 0.25),
+            radius: 0.85,
+            colors: [Color(0xC0687292), Color(0xD6323A4E)],
+          ),
+          boxShadow: const [
+            BoxShadow(color: Color(0x59000000), blurRadius: 18, offset: Offset(0, 6)),
+          ],
+        ),
+        foregroundDecoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            center: Alignment(-0.36, -0.52),
+            radius: 0.6,
+            colors: [Color(0x4DFFFFFF), Color(0x00FFFFFF)],
+          ),
+        ),
+        alignment: Alignment.center,
+        child: NavAskGlyph(size: size * 0.62),
+      ),
+    );
+  }
+}

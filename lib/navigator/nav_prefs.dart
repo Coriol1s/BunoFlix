@@ -41,7 +41,7 @@ class NavPrefs {
     values: NavAccent.values,
   );
 
-  /// Ask BunoFlix, the on-device assistant. Shown only where Apple's model
+  /// Ask Buno, the on-device assistant. Shown only where Apple's model
   /// is available.
   static const ask = Preference<bool>(
     key: 'buno_navigator_ask',

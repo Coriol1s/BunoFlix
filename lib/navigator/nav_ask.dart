@@ -22,7 +22,7 @@ class NavAskCandidate {
   const NavAskCandidate({required this.item, this.imageUrl, this.rank = 999});
 }
 
-/// Ask BunoFlix: describe what you feel like watching, and Apple's on-device
+/// Ask Buno: describe what you feel like watching, and Apple's on-device
 /// model picks from BunoFlix's own recommendations, the library and Seerr.
 class NavAsk {
   const NavAsk._();
@@ -61,7 +61,7 @@ class NavAsk {
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Close Ask BunoFlix',
+      barrierLabel: 'Close Ask Buno',
       barrierColor: const Color(0x99000000),
       transitionDuration: const Duration(milliseconds: 240),
       pageBuilder: (_, _, _) => const _AskOverlay(),
@@ -378,7 +378,7 @@ class _AskOverlayState extends State<_AskOverlay> {
                     child: Row(
                       children: [
                         const SizedBox(width: 16),
-                        Icon(Icons.auto_awesome_outlined, size: 18, color: Nav.accent),
+                        const NavAskGlyph(size: 26),
                         const SizedBox(width: 10),
                         Expanded(
                           child: TextField(

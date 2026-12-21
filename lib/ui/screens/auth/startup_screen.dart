@@ -1,3 +1,5 @@
+import '../../../navigator/nav_prefs.dart';
+import '../../../navigator/nav_launch.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -235,6 +237,17 @@ class _StartupScreenState extends State<StartupScreen>
       RequestInitialFocus(child: _buildContent(context));
 
   Widget _buildContent(BuildContext context) {
+    if (NavPrefs.enabled) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF0A0A0A),
+        body: Center(
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: NavLaunchMark(large: _isLargeScreen),
+          ),
+        ),
+      );
+    }
     final gradientColors = [
       AppColorScheme.background,
       AppColorScheme.surfaceVariant,

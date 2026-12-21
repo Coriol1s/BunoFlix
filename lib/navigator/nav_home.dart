@@ -13,6 +13,7 @@ import '../personal/buno_widgets.dart';
 import '../preference/preference_constants.dart' show ImageType;
 import '../ui/screens/home/home_row_card_image.dart';
 import '../ui/screens/home/home_row_look.dart' show isSeerrFilterRow;
+import 'nav_aurora.dart';
 import 'nav_ui.dart';
 
 /// One hero slide, from the media bar or, when it has none, from the rows.
@@ -95,6 +96,18 @@ class NavigatorHome extends StatefulWidget {
 
 class _NavigatorHomeState extends State<NavigatorHome> {
   final _shown = <String>{};
+  Color _tint = Nav.page;
+  String? _tintFor;
+
+  void _heroShows(NavHeroSlide slide) {
+    final url = slide.backdropUrl;
+    if (url == _tintFor) return;
+    _tintFor = url;
+    NavAurora.colorOf(url).then((c) {
+      if (!mounted || _tintFor != url || c == null) return;
+      setState(() => _tint = c);
+    });
+  }
 
   NavHomeHost get _host => widget.host;
 
@@ -133,12 +146,13 @@ class _NavigatorHomeState extends State<NavigatorHome> {
     }
     if (out.isNotEmpty) return out;
     // No media bar: the first picks of the rows stand in, BunoFlix's own first.
-    final rows = _rows.where((r) => !_isResume(r) && r.items.isNotEmpty).toList()
-      ..sort((a, b) {
-        final ab = a.items.first.rawData['BunoRow'] == true ? 0 : 1;
-        final bb = b.items.first.rawData['BunoRow'] == true ? 0 : 1;
-        return ab.compareTo(bb);
-      });
+    final rows =
+        _rows.where((r) => !_isResume(r) && r.items.isNotEmpty).toList()
+          ..sort((a, b) {
+            final ab = a.items.first.rawData['BunoRow'] == true ? 0 : 1;
+            final bb = b.items.first.rawData['BunoRow'] == true ? 0 : 1;
+            return ab.compareTo(bb);
+          });
     for (final row in rows) {
       for (final item in row.items) {
         if (out.length >= 6) break;
@@ -197,11 +211,19 @@ class _NavigatorHomeState extends State<NavigatorHome> {
     if (item.serverId == 'seerr') return null;
     final api = _host.imageApiFor(item.serverId);
     if (item.logoImageTag != null) {
-      return api.getLogoImageUrl(item.id, maxWidth: 600, tag: item.logoImageTag);
+      return api.getLogoImageUrl(
+        item.id,
+        maxWidth: 600,
+        tag: item.logoImageTag,
+      );
     }
     final pid = item.parentLogoItemId;
     if (pid != null && item.seriesLogoImageTag != null) {
-      return api.getLogoImageUrl(pid, maxWidth: 600, tag: item.seriesLogoImageTag);
+      return api.getLogoImageUrl(
+        pid,
+        maxWidth: 600,
+        tag: item.seriesLogoImageTag,
+      );
     }
     return null;
   }
@@ -235,72 +257,109 @@ class _NavigatorHomeState extends State<NavigatorHome> {
     final gutter = Nav.gutter(width);
     final railGap = Nav.roomy(width) ? 32.0 : 22.0;
 
-    return ColoredBox(
-      color: Nav.page,
-      child: RefreshIndicator(
-        color: Nav.page,
-        backgroundColor: Nav.text,
-        onRefresh: _host.onRefresh,
-        edgeOffset: MediaQuery.paddingOf(context).top,
-        child: CustomScrollView(
-          controller: widget.controller,
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          scrollCacheExtent: ScrollCacheExtent.pixels(900),
-          slivers: [
-            SliverToBoxAdapter(
-              child: slides.isEmpty
-                  ? (_host.loading
-                        ? _HeroSkeleton(width: width)
-                        : SizedBox(height: MediaQuery.paddingOf(context).top + 72))
-                  : _NavHero(
-                      slides: slides,
-                      onOpen: _host.onOpenSlide,
-                      onAsk: _host.onAsk,
-                    ),
-            ),
-            if (rows.isEmpty && _host.loading)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Column(
-                    children: [
-                      _RailSkeleton(gutter: gutter, width: width),
-                      SizedBox(height: railGap),
-                      _RailSkeleton(gutter: gutter, width: width),
+    return Stack(
+      children: [
+        const Positioned.fill(child: ColoredBox(color: Nav.page)),
+        // The aurora: the hero's colour, washing down behind the rows.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: _tint),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOut,
+              builder: (_, c, _) => DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.35),
+                    radius: 1.25,
+                    colors: [
+                      (c ?? Nav.page).withValues(alpha: 0.75),
+                      (c ?? Nav.page).withValues(alpha: 0.28),
+                      Nav.page.withValues(alpha: 0),
                     ],
+                    stops: const [0, 0.5, 1],
                   ),
                 ),
               ),
-            SliverPadding(
-              padding: EdgeInsets.only(top: 12, bottom: widget.bottomInset + 24),
-              sliver: SliverList.separated(
-                itemCount: rows.length,
-                separatorBuilder: (_, _) => SizedBox(height: railGap),
-                itemBuilder: (context, i) {
-                  final row = rows[i];
-                  _rowShown(row);
-                  final index = _host.rows.indexOf(row);
-                  if (row.items.isEmpty) {
-                    return _RailSkeleton(gutter: gutter, width: width, title: row.title);
-                  }
-                  return _NavRail(
-                    key: ValueKey('nav-rail-${row.id}'),
-                    row: row,
-                    gutter: gutter,
-                    width: width,
-                    host: _host,
-                    logoFor: _logoFor,
-                    backdropFor: _backdropFor,
-                    onNearEnd: () => _host.onNearRowEnd(index),
-                  );
-                },
-              ),
             ),
-          ],
+          ),
         ),
-      ),
+        RefreshIndicator(
+          color: Nav.page,
+          backgroundColor: Nav.text,
+          onRefresh: _host.onRefresh,
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          child: CustomScrollView(
+            controller: widget.controller,
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            scrollCacheExtent: ScrollCacheExtent.pixels(900),
+            slivers: [
+              SliverToBoxAdapter(
+                child: slides.isEmpty
+                    ? (_host.loading
+                          ? _HeroSkeleton(width: width)
+                          : SizedBox(
+                              height: MediaQuery.paddingOf(context).top + 72,
+                            ))
+                    : _NavHero(
+                        slides: slides,
+                        onShow: _heroShows,
+                      blend: Color.alphaBlend(_tint.withValues(alpha: 0.75), Nav.page),
+                        onOpen: _host.onOpenSlide,
+                        onAsk: _host.onAsk,
+                      ),
+              ),
+              if (rows.isEmpty && _host.loading)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Column(
+                      children: [
+                        _RailSkeleton(gutter: gutter, width: width),
+                        SizedBox(height: railGap),
+                        _RailSkeleton(gutter: gutter, width: width),
+                      ],
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  top: 12,
+                  bottom: widget.bottomInset + 24,
+                ),
+                sliver: SliverList.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, _) => SizedBox(height: railGap),
+                  itemBuilder: (context, i) {
+                    final row = rows[i];
+                    _rowShown(row);
+                    final index = _host.rows.indexOf(row);
+                    if (row.items.isEmpty) {
+                      return _RailSkeleton(
+                        gutter: gutter,
+                        width: width,
+                        title: row.title,
+                      );
+                    }
+                    return _NavRail(
+                      key: ValueKey('nav-rail-${row.id}'),
+                      row: row,
+                      gutter: gutter,
+                      width: width,
+                      host: _host,
+                      logoFor: _logoFor,
+                      backdropFor: _backdropFor,
+                      onNearEnd: () => _host.onNearRowEnd(index),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -309,10 +368,18 @@ class _NavigatorHomeState extends State<NavigatorHome> {
 
 class _NavHero extends StatefulWidget {
   final List<NavHeroSlide> slides;
+  final ValueChanged<NavHeroSlide> onShow;
+  final Color blend;
   final void Function(NavHeroSlide, {required bool play}) onOpen;
   final VoidCallback? onAsk;
 
-  const _NavHero({required this.slides, required this.onOpen, this.onAsk});
+  const _NavHero({
+    required this.slides,
+    required this.onShow,
+    required this.blend,
+    required this.onOpen,
+    this.onAsk,
+  });
 
   @override
   State<_NavHero> createState() => _NavHeroState();
@@ -363,6 +430,9 @@ class _NavHeroState extends State<_NavHero> {
         : math.min(size.width * 1.42, size.height * 0.74);
     final slides = widget.slides;
     final current = slides[_index.clamp(0, slides.length - 1)];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onShow(current);
+    });
     final gutter = Nav.gutter(size.width);
 
     return SizedBox(
@@ -399,12 +469,12 @@ class _NavHeroState extends State<_NavHero> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: const [
-                    Color(0x8C000000),
-                    Color(0x00000000),
-                    Color(0x00000000),
-                    Color(0xB30A0A0A),
-                    Nav.page,
+                  colors: [
+                    const Color(0x8C000000),
+                    const Color(0x00000000),
+                    const Color(0x00000000),
+                    widget.blend.withValues(alpha: 0.7),
+                    widget.blend,
                   ],
                   stops: const [0, 0.2, 0.42, 0.78, 1],
                 ),
@@ -478,22 +548,24 @@ class _TopBar extends StatelessWidget {
             color: Nav.accent,
             borderRadius: BorderRadius.circular(9),
           ),
-          child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+          child: const Icon(
+            Icons.play_arrow_rounded,
+            color: Colors.white,
+            size: 22,
+          ),
         ),
         const SizedBox(width: 8),
         Text(
           'BunoFlix',
           style: Nav.style(20, weight: FontWeight.w700, letterSpacing: -0.4)
-              .copyWith(shadows: const [Shadow(blurRadius: 12, color: Color(0x66000000))]),
+              .copyWith(
+                shadows: const [
+                  Shadow(blurRadius: 12, color: Color(0x66000000)),
+                ],
+              ),
         ),
         const Spacer(),
-        if (onAsk != null)
-          NavGlassPill(
-            icon: Icons.auto_awesome_outlined,
-            height: 44,
-            onPressed: onAsk,
-            semanticLabel: 'Ask BunoFlix',
-          ),
+        if (onAsk != null) NavAskButton(size: 46, onPressed: onAsk),
       ],
     );
   }
@@ -534,7 +606,9 @@ class _HeroCopy extends StatelessWidget {
                     width: logoW,
                     height: logoH,
                     fit: BoxFit.contain,
-                    alignment: wide ? Alignment.bottomLeft : Alignment.bottomCenter,
+                    alignment: wide
+                        ? Alignment.bottomLeft
+                        : Alignment.bottomCenter,
                     fallback: _Wordmark(title: slide.title, align: textAlign),
                   )
                 : _Wordmark(title: slide.title, align: textAlign),
@@ -546,7 +620,11 @@ class _HeroCopy extends StatelessWidget {
           textAlign: textAlign,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Nav.style(wide ? 15 : 14, weight: FontWeight.w500, color: const Color(0xD9FFFFFF)),
+          style: Nav.style(
+            wide ? 15 : 14,
+            weight: FontWeight.w500,
+            color: const Color(0xD9FFFFFF),
+          ),
         ),
         if (slide.reason != null && slide.reason!.isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -606,8 +684,15 @@ class _Wordmark extends StatelessWidget {
     textAlign: align,
     maxLines: 2,
     overflow: TextOverflow.ellipsis,
-    style: Nav.style(32, weight: FontWeight.w700, letterSpacing: -0.8, height: 1.1)
-        .copyWith(shadows: const [Shadow(blurRadius: 18, color: Color(0x80000000))]),
+    style:
+        Nav.style(
+          32,
+          weight: FontWeight.w700,
+          letterSpacing: -0.8,
+          height: 1.1,
+        ).copyWith(
+          shadows: const [Shadow(blurRadius: 18, color: Color(0x80000000))],
+        ),
   );
 }
 
@@ -702,7 +787,8 @@ class _NavRailState extends State<_NavRail> {
 
   _CardKind get _kind {
     final row = widget.row;
-    if (row.rowType == HomeRowType.resume || row.rowType == HomeRowType.nextUp) {
+    if (row.rowType == HomeRowType.resume ||
+        row.rowType == HomeRowType.nextUp) {
       return _CardKind.resume;
     }
     if (row.isAudio) return _CardKind.square;
@@ -762,7 +848,11 @@ class _NavRailState extends State<_NavRail> {
                     why,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Nav.style(12, weight: FontWeight.w500, color: Nav.textMuted),
+                    style: Nav.style(
+                      12,
+                      weight: FontWeight.w500,
+                      color: Nav.textMuted,
+                    ),
                   ),
                 ),
               ],
@@ -806,13 +896,18 @@ class _NavRailState extends State<_NavRail> {
                         height: imageH,
                         backdrop: widget.backdropFor(item, 780),
                         logo: widget.logoFor(item),
-                        fallbackImage: _posterUrl(item, imageH, ImageType.thumb),
+                        fallbackImage: _posterUrl(
+                          item,
+                          imageH,
+                          ImageType.thumb,
+                        ),
                       ),
                       _CardKind.landscape => _LandscapeCard(
                         item: item,
                         width: cardW,
                         height: imageH,
-                        url: _posterUrl(item, imageH, ImageType.thumb) ??
+                        url:
+                            _posterUrl(item, imageH, ImageType.thumb) ??
                             widget.backdropFor(item, 780),
                       ),
                       _ => _PosterCard(
@@ -884,7 +979,9 @@ class _PosterCard extends StatelessWidget {
             if (item.genres.isNotEmpty) item.genres.first,
           ].join(' · ');
     final played = item.playedPercentage;
-    final title = item.type == 'Episode' ? (item.seriesName ?? item.name) : item.name;
+    final title = item.type == 'Episode'
+        ? (item.seriesName ?? item.name)
+        : item.name;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1052,12 +1149,16 @@ class _ResumeCard extends StatelessWidget {
     String? left;
     if (position != null && runtime != null && runtime > position) {
       final m = (runtime - position).inMinutes;
-      left = m >= 60 ? '${m ~/ 60}h ${m % 60}m left' : '${math.max(1, m)}m left';
+      left = m >= 60
+          ? '${m ~/ 60}h ${m % 60}m left'
+          : '${math.max(1, m)}m left';
     }
     final ep = item.type == 'Episode'
         ? 'S${item.parentIndexNumber ?? '?'} E${item.indexNumber ?? '?'}'
         : null;
-    final title = item.type == 'Episode' ? (item.seriesName ?? item.name) : item.name;
+    final title = item.type == 'Episode'
+        ? (item.seriesName ?? item.name)
+        : item.name;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -1067,13 +1168,21 @@ class _ResumeCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            NavArtwork(url: backdrop ?? fallbackImage, width: width, height: height),
+            NavArtwork(
+              url: backdrop ?? fallbackImage,
+              width: width,
+              height: height,
+            ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x14000000), Color(0x33000000), Color(0xE6171717)],
+                  colors: [
+                    Color(0x14000000),
+                    Color(0x33000000),
+                    Color(0xE6171717),
+                  ],
                   stops: [0, 0.55, 1],
                 ),
               ),
@@ -1101,7 +1210,11 @@ class _ResumeCard extends StatelessWidget {
               bottom: 12,
               child: Row(
                 children: [
-                  const Icon(Icons.play_arrow_rounded, size: 16, color: Nav.resumeText),
+                  const Icon(
+                    Icons.play_arrow_rounded,
+                    size: 16,
+                    color: Nav.resumeText,
+                  ),
                   const SizedBox(width: 6),
                   NavProgressTrack(value: pct),
                   if (ep != null) ...[
@@ -1116,7 +1229,9 @@ class _ResumeCard extends StatelessWidget {
             ),
             const DecoratedBox(
               decoration: BoxDecoration(
-                border: Border.fromBorderSide(BorderSide(color: Color(0x1FFFFFFF))),
+                border: Border.fromBorderSide(
+                  BorderSide(color: Color(0x1FFFFFFF)),
+                ),
                 borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
             ),
@@ -1137,8 +1252,9 @@ class _ResumeTitle extends StatelessWidget {
     textAlign: TextAlign.center,
     maxLines: 2,
     overflow: TextOverflow.ellipsis,
-    style: Nav.style(20, weight: FontWeight.w600, height: 1.2)
-        .copyWith(shadows: const [Shadow(blurRadius: 10, color: Color(0x99000000))]),
+    style: Nav.style(20, weight: FontWeight.w600, height: 1.2).copyWith(
+      shadows: const [Shadow(blurRadius: 10, color: Color(0x99000000))],
+    ),
   );
 }
 
@@ -1168,11 +1284,11 @@ class _RailSkeleton extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: gutter),
             itemCount: 6,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (_, _) => NavSkeleton(width: cardW, height: cardW * 1.5),
+            itemBuilder: (_, _) =>
+                NavSkeleton(width: cardW, height: cardW * 1.5),
           ),
         ),
       ],
     );
   }
 }
-
