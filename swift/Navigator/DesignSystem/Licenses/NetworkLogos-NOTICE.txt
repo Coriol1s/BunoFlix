@@ -1,0 +1,306 @@
+Network logos
+
+The network and streaming service logos on title pages are trademarks of
+their owners. Navigator shows them only to identify the network that made
+or carries a title. Their use does not mean that any owner endorses
+Navigator.
+
+The vector files come from Wikimedia Commons, where these logos are public
+domain because they are too simple for copyright protection, and from
+Simple Icons, which releases its icon data under CC0 1.0. Navigator draws
+them in one color, trims unused canvas and removes unused data.
+
+Sources:
+
+aande: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/d/df/A%26E_Network_logo.svg
+abc: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/2/2f/ABC-2021-LOGO.svg
+abcau: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:ABC_(Australia)_logo.svg
+abema: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Abema_logo.svg
+acorntv: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Acorn_TV_logo_2024.svg
+adultswim: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/9/9d/Adult_Swim_logo.svg
+alibi: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:U%26Alibi_(2024).svg
+amc: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/3/34/AMC_logo_2019.svg
+animalplanet: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:2018_Animal_Planet_logo.svg
+antena3: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/antena3.svg
+appletv: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/2/28/Apple_TV_Plus_Logo.svg
+appletvcurrent: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/f/f7/Apple_TV_logo.svg
+aptn: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:APTN_Colour-300x300.svg
+arte: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File%3AArte_Logo_2026.svg
+atresplayer: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Atresplayer_2023_Logo.svg
+bbc: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/4/41/BBC_Logo_2021.svg
+bbcfour: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:BBC_Four_logo_2021.svg
+bbciplayer: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:BBC_iPlayer_2021_(Alt).svg
+bbcscotland: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:BBC_Scotland_2021_(channel).svg
+bbcthree: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:BBC_Three_2022.svg
+bbctwo: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:BBC_Two_logo_2021.svg
+betplus: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:BET%2B_logo_2019.svg
+bilibili: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons
+binge: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Binge_logo.svg
+boomerang: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Boomerang_2014_logo.svg
+bravoca: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Bravo_Canada_2012_logo.svg
+britbox: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:BritBox_2026.svg
+canale5: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Canale_5_-_2018_logo.svg
+cartoonnetwork: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/8/80/Cartoon_Network_2010_logo.svg
+cbbc: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:CBBC_(2023).svg
+cbc: CC0-1.0 (Simple Icons)
+  https://simpleicons.org/?q=cbc
+cbcgem: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:CBC_Gem_logo.svg
+cbeebies: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:CBeebies_2023.svg
+cbs: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/cbs.svg
+channel4: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/channel4.svg
+cinemax: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Cinemax_2016.svg
+citytv: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Citytv_logo.svg
+cnbc: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:CNBC_logo.svg
+comedycentral: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Comedy_Central_2018.svg
+crave: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Crave_2018_logo.svg
+crunchyroll: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/crunchyroll.svg
+ctv: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:CTV_flat_logo.svg
+cw: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/b/b1/The_CW_2024.svg
+daserste: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File%3ADas_Erste_2014.svg
+dave: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:U%26Dave_(2024).svg
+disneyjunior: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:2024_Disney_Jr._Logo.svg
+disneyplus: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/3/3e/Disney%2B_logo.svg
+disneyxd: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:2015_Disney_XD_logo.svg
+dr1: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:DR1_Logo_2020.svg
+familyca: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Family_Channel_Logo.svg
+foodnetworkca: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Food_Network_Canada_logo.svg
+fox: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/fox.svg
+foxnation: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Fox_Nation_logo.svg
+foxnews: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Fox_News_Channel_logo.svg
+foxtel: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons
+france2: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File%3AFrance_2_-_logo_2018.svg
+france3: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:France_3_-_logo_2018.svg
+france5: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:France_5_-_logo_2018.svg
+freeform: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Freeform_2018.svg
+fujitv: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Fuji_TV_logotype.svg
+fx: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/4/4d/FX_International_logo.svg
+global: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Global_Television_Network_Logo.svg
+gold: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:U%26Gold_(2024).svg
+hallmark: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Hallmark_Channel_logo_without_stripe.svg
+hbo: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/hbo.svg
+hbomax: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/hbomax.svg
+hbomaxwordmark: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/1/17/HBO_Max_Logo.svg
+hgtvca: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:HGTV_Canada_logo.svg
+hollywoodsuite: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Hollywood_Suite_wordmark_2025.svg
+hotstar: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Disney%2B_Hotstar_2024.svg
+hulu: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/f/f9/Hulu_logo_%282018%29.svg
+ifc: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:IFC_2018_logo.svg
+investigationdiscovery: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Investigation_Discovery_Logo_2018.svg
+iqiyi: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:IQIYI_logo_(2022).svg
+itv2: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:ITV2_logo_2013.svg
+itvx: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/itvx.svg
+joyn: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File%3AJoyn_logo.svg
+kbs2: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:KBS2_logo_(White).svg
+magnolia: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Magnolia_Network.svg
+maori: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:M%C4%81ori_Television_logo.svg
+mbc: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:MBC_2021_(with_Korean_wordmark).svg
+movistarplus: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Movistar_Plus%2B_2022_logo.svg
+mtv: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/0/0f/MTV_Logo_2010.svg
+natgeo: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:National_Geographic_Channel.svg
+nbc: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/nbc.svg
+netflix: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg
+nickelodeon: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Nickelodeon_2017_logo.svg
+nine: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Nine_Network_logo_(2008).svg
+noovo: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Noovo_logo.svg
+npo3: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:NPO_3_logo_2018.svg
+nrk1: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:NRK1_Logo_2024.svg
+outtv: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:OUTtv_logo.svg
+oxygen: CC0-1.0 (Simple Icons)
+  https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/oxygen.svg
+paramountplus: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/paramountplus.svg
+paramountwordmark: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/4/4e/Paramount%2B_logo.svg
+pbs: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/8/89/PBS_logo_2019.svg
+pbskids: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:PBS_Kids_logo_(2022).svg
+peacock: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/f/fb/NBCUniversal_Peacock_Logo_%282020%E2%80%932026%29.svg
+peacockcurrent: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/2/20/NBCUniversal_Peacock_Logo_%282026%29.svg
+primenz: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Prime_NZ_2023.svg
+primevideo: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/9/90/Prime_Video_logo_%282024%29.svg
+prosieben: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/prosieben.svg
+raiplay: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:RaiPlay_2023_logo.svg
+roku: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/roku.svg
+rtl: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/rtl.svg
+rtp1: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:RTP1_2026.svg
+s4c: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:S4C_logo_2014.svg
+sat1: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/sat1.svg
+sbsau: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:SBS_Logo_2019.svg
+sbskr: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:SBS_Korea_Logo_(Word_Only).svg
+showcase: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Showcase_logo.svg
+showtime: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/showtime.svg
+sky: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/sky.svg
+skyshowtime: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:SkyShowtime_Logo.svg
+stan: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Stan_logo.svg
+starz: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/starz.svg
+sundancetv: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:SundanceTV_2014.svg
+superchannel: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Super_Channel_(Canada)_logo.svg
+svt1: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:SVT1_logo_2016.svg
+tbs: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:TBS_logo_2016.svg
+tbsjp: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Tokyo_Broadcasting_System_logo_2020.svg
+telecinco: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Telecinco_2024_Logo.svg
+ten: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Network_Ten_logo_(solid_yellow).svg
+tf1plus: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File%3ALogo_TF1%2B.svg
+tlc: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:TLC_Logo.svg
+tnt: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/2/24/TNT_Logo_2016.svg
+tubi: CC0-1.0 (Simple Icons)
+  https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/tubi.svg
+tv2dk: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:TV_2_logo_2013.svg
+tva: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:TVA_logo_2020.svg
+tving: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:TVING_logo.svg
+tvn: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:Logo_tvN.svg
+tvnz: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:TVNZ.svg
+tvnz1: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:TVNZ_TV_One.svg
+tvo: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:TVO-logo_transparent.svg
+usa: Public domain (Wikimedia Commons)
+  https://upload.wikimedia.org/wikipedia/commons/a/a0/USA_Network_logo.svg
+viaplay: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/viaplay.svg
+vox: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/vox.svg
+vtm: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:VTM_logo_2024_(solid_colour).svg
+w: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:U%26W_(2024).svg
+wetv: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:WeTV_logo.svg
+wowow: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:WOWOW_logo.svg
+yesterday: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:U%26Yesterday_(2024).svg
+youtube: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/youtube.svg
+youtubetv: CC0-1.0 (Simple Icons)
+  https://raw.githubusercontent.com/simple-icons/simple-icons/2890d4bd37a8a7262442a0d558325cd040217522/icons/youtubetv.svg
+zdf: CC0-1.0 (Simple Icons)
+  https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/zdf.svg
+zee5: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:ZEE5_2025.svg

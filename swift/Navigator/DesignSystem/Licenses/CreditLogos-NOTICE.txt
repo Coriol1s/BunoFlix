@@ -1,0 +1,68 @@
+Credit logos
+
+The logos on the Open source licenses screen are trademarks of their
+owners. Navigator shows them only to identify the software and services it
+uses. Their use does not mean that any owner endorses Navigator.
+
+Navigator uses each vector file as published, except as noted: it removes
+editor data, writes styles as plain attributes and crops to the mark. The
+bitmap files are resized to 180 pixels, except where the original web
+asset is reused.
+
+Sources:
+
+AetherEngine: AetherEngine logo, belongs to its author
+  https://github.com/superuser404notfound/AetherEngine/blob/main/.github/aetherengine-logo.png
+  Cropped to the sphere.
+Cinemeta: Stremio logo, Stremio trademark
+  https://github.com/Stremio/stremio-brand/blob/master/logos/SVG/stremio-logo-800px.svg
+dav1d: dav1d logo from the dav1d repository (VideoLAN)
+  https://code.videolan.org/videolan/dav1d/-/blob/master/doc/dav1d_logo.svg
+  Cropped to the cone. VLC and the cone logo are VideoLAN trademarks.
+FFmpeg: Public domain (Wikimedia Commons), FFmpeg trademark
+  https://commons.wikimedia.org/wiki/File:FFmpeg_icon.svg
+Get: Get logo, belongs to Alexander Grebenyuk
+  https://github.com/kean/Get
+IMDb: Public domain (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:IMDB_Logo_2016.svg
+  IMDb, IMDbPro, STARmeter and all related logos are trademarks of
+  IMDb.com, Inc. or its affiliates.
+IntroDB: IntroDB logo, IntroDB trademark
+  https://introdb.app/
+  Same artwork as public/logo/credits/introdb.svg. Styles and gradient
+  references are expanded for the native asset catalog. Used only to
+  identify the service, not to reproduce the website or brand Navigator.
+Jellyfin and jellyfin-sdk-swift: CC BY-SA 4.0, (c) the Jellyfin contributors
+  https://github.com/jellyfin/jellyfin-ux/blob/master/branding/SVG/icon-transparent.svg
+  https://creativecommons.org/licenses/by-sa/4.0/
+Lucide: ISC (Lucide contributors)
+  https://github.com/lucide-icons/lucide/blob/main/docs/public/logo-icon.svg
+  The dark version uses the white stroke of the Lucide favicon.
+MDBList: MDBList trademark
+  https://mdblist.com/static/safari-pinned-tab.svg
+  Filled in the blue of the MDBList app icon, with a white letter.
+Navigator: the Navigator app icon, GPL-3.0-only
+Rotten Tomatoes: Tomatometer Fresh icon, Rotten Tomatoes trademark
+  https://www.rottentomatoes.com/assets/pizza-pie/images/icons/tomatometer/tomatometer-fresh.149b5e8adc3.svg
+  See https://www.rottentomatoes.com/help_desk/licensing
+Seerr: Seerr icon, MIT (c) the Seerr contributors
+  https://github.com/seerr-team/seerr/blob/develop/public/os_icon.svg
+  Used unmodified, to identify the connected request server.
+SkipDB: SkipDB logo (skipdb_256.png), SkipDB trademark
+  https://skipdb.tv/skipdb_256.png
+Swift packages (swift-atomics, swift-collections, swift-nio,
+swift-nio-transport-services): Swift logo, Apple Inc. trademark
+  https://github.com/swiftlang/swift-org-website/blob/main/assets/images/swift.svg
+  Cropped to the icon. Swift and the Swift logo are trademarks of Apple Inc.
+TheIntroDB: CC BY-SA 4.0, (c) TheIntroDB
+  https://github.com/TheIntroDB/theintrodb-assets/blob/main/logo.svg
+  https://creativecommons.org/licenses/by-sa/4.0/
+  Changed: one open subpath is closed, the path data is on one line and
+  the gradient is written in user space units. This version is also
+  licensed under CC BY-SA 4.0.
+TMDB: TMDB square logo, TMDB trademark
+  https://www.themoviedb.org/about/logos-attribution
+  This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Entries with no logo of their own (Anime4K, libdovi, libzvbi, zimg,
+Sunghyun Sans and Network logos) show a letter or a Lucide icon instead.

@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "credit-navigator.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

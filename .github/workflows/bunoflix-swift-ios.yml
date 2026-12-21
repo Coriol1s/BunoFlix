@@ -1,0 +1,106 @@
+name: BunoFlix Swift iOS (unsigned IPA)
+
+# Builds the native Swift BunoFlix (swift/) on a GitHub-hosted Mac and
+# publishes it to the AltStore source as its own app, next to the Flutter one.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Runner label'
+        default: 'macos-15'
+        type: string
+      publish:
+        description: 'Publish to the AltStore source'
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bunoflix-swift-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DERIVED_DATA: ${{ github.workspace }}/.ci/derived-data
+  SPM_CHECKOUTS: ${{ github.workspace }}/.ci/spm
+
+jobs:
+  ipa:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Select newest Xcode
+        id: toolchain
+        run: |
+          ls -d /Applications/Xcode_*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          echo "id=$(xcodebuild -version | tr '\n' '-' | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.SPM_CHECKOUTS }}
+          key: swift-spm-${{ steps.toolchain.outputs.id }}-${{ hashFiles('swift/**/Package.resolved', 'swift/**/Package.swift') }}
+          restore-keys: swift-spm-${{ steps.toolchain.outputs.id }}-
+
+      - name: Cache build products
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.DERIVED_DATA }}
+          key: swift-dd-${{ steps.toolchain.outputs.id }}-${{ github.sha }}
+          restore-keys: swift-dd-${{ steps.toolchain.outputs.id }}-
+
+      - name: Build the unsigned Release app
+        run: |
+          set -o pipefail
+          VERSION="1.0.${{ github.run_number }}"
+          xcodebuild build \
+            -project swift/Navigator.xcodeproj -scheme Navigator \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath "$SPM_CHECKOUTS" \
+            -skipPackagePluginValidation -skipMacroValidation \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
+            | tee "$RUNNER_TEMP/build.log" | grep -E '^(\*\*|.*error:)' || true
+          test -d "$DERIVED_DATA/Build/Products/Release-iphoneos/Navigator.app" || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | head -150; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Package the IPA
+        run: |
+          app="$DERIVED_DATA/Build/Products/Release-iphoneos/Navigator.app"
+          out="$RUNNER_TEMP/ipa"
+          mkdir -p "$out/Payload"
+          ditto "$app" "$out/Payload/BunoFlix.app"
+          (cd "$out" && ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/BunoFlix-Swift.ipa")
+          ls -lh BunoFlix-Swift.ipa
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bunoflix-swift-ipa
+          path: BunoFlix-Swift.ipa
+          retention-days: 14
+
+      - name: Publish release and update AltStore source
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="swift-v$VERSION"
+          gh release create "$TAG" BunoFlix-Swift.ipa --title "BunoFlix Swift $VERSION" --notes "Unsigned IPA for AltStore." --target "${{ github.sha }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git reset --hard
+          git pull origin main
+          python3 altstore/update_source.py "$VERSION" BunoFlix-Swift.ipa "https://github.com/${{ github.repository }}/releases/download/$TAG/BunoFlix-Swift.ipa" "" com.coriolis.bunoflix.swift
+          git add altstore/source.json
+          git commit -m "AltStore source: BunoFlix Swift $VERSION"
+          git pull --rebase origin main
+          git push origin HEAD:main

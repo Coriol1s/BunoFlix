@@ -1,0 +1,5 @@
+Subtitle preview photograph: Simon Berger / Pexels
+Source: https://www.pexels.com/photo/silhouette-of-mountains-1323550/
+Pexels License: https://www.pexels.com/license/
+Resized by the Pexels image service to 1200 x 675.
+Used as a decorative, bundled preview image in Navigator. The web app uses the same photograph.

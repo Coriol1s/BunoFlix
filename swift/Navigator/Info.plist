@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- Home Jellyfin servers often use plain HTTP, by address or by host name (jellyfin.lan, DuckDNS, Tailscale).
+		     Do not add NSAllowsLocalNetworking here: with it, iOS ignores NSAllowsArbitraryLoads and blocks HTTP to host names. -->
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<!-- Sunghyun Sans, the Navigator typeface. Files live in DesignSystem/Fonts. -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>SunghyunSans-Regular.otf</string>
+		<string>SunghyunSans-Medium.otf</string>
+		<string>SunghyunSans-SemiBold.otf</string>
+		<string>SunghyunSans-Bold.otf</string>
+	</array>
+	<!-- Playback keeps its sound and Picture in Picture when the app leaves the screen. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<!-- the launch screen shows the still mark on the app background; SplashReveal takes over
+	     from it at the same size and position, so the handoff does not jump. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchMark</string>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>BunoFlix connects to your Jellyfin server on the local network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Ask Buno listens when you tap the microphone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Ask Buno turns what you say into a request, on this device.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>moonfin</string>
+				<string>bunoflix</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

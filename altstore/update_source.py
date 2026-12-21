@@ -3,7 +3,9 @@
 import json, os, sys, datetime
 
 version, ipa, url = sys.argv[1:4]
-size_override = int(sys.argv[4]) if len(sys.argv) > 4 else None
+size_override = int(sys.argv[4]) if len(sys.argv) > 4 and sys.argv[4] else None
+bundle = sys.argv[5] if len(sys.argv) > 5 else "org.moonfin.app"
+swift = bundle != "org.moonfin.app"
 path = os.path.join(os.path.dirname(__file__), "source.json")
 src = json.load(open(path))
 raw = "https://raw.githubusercontent.com/Coriol1s/BunoFlix/main"
@@ -13,9 +15,22 @@ entry = {
     "size": size_override if size_override is not None else os.path.getsize(ipa),
     "downloadURL": url,
     "localizedDescription": "Built from the latest source on GitHub.",
-    "minOSVersion": "15.0",
+    "minOSVersion": "18.0" if swift else "15.0",
 }
-app = next((a for a in src["apps"] if a["bundleIdentifier"] == "org.moonfin.app"), None)
+app = next((a for a in src["apps"] if a["bundleIdentifier"] == bundle), None)
+if app is None and swift:
+    app = {
+        "name": "BunoFlix Swift",
+        "bundleIdentifier": bundle,
+        "developerName": "Coriol1s",
+        "subtitle": "BunoFlix, rebuilt natively in Swift",
+        "localizedDescription": "The native Swift BunoFlix: Liquid Glass design, Ask Buno, Moonbase, recommendation rows, Seerr, Trakt and Simkl.",
+        "iconURL": raw + "/assets/branding/icon-1024.png",
+        "tintColor": "#3B8BFF",
+        "screenshotURLs": [],
+        "versions": [],
+    }
+    src["apps"].append(app)
 if app is None:
     app = {
         "name": "BunoFlix",
