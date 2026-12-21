@@ -15,6 +15,8 @@ protocol BunoSyncPlayer: AnyObject {
     func syncPause()
     func syncSeek(_ seconds: Double)
     func syncRate(_ rate: Double)
+    /// Switch to another title in place, as Up Next does.
+    func syncOpen(_ item: MediaItem, at seconds: Double)
 }
 
 /// Watch parties on Jellyfin's own SyncPlay, as the Flutter app did: start
@@ -78,6 +80,10 @@ final class BunoSyncPlay {
     @ObservationIgnored private var lastPing = Date.distantPast
     /// Set when this device starts a party from the player: its item becomes the queue.
     @ObservationIgnored private var pendingQueue: (itemID: String, position: Double)?
+    /// A title this device is opening because the party moved to it.
+    @ObservationIgnored private var openingItemID: String?
+    @ObservationIgnored private var pendingStart: Double?
+    @ObservationIgnored private var advanceTask: Task<Void, Never>?
 
     private init() {}
 
@@ -197,11 +203,41 @@ final class BunoSyncPlay {
         ])
     }
 
+    /// A player opened. If it's a new title this device moved to on its own
+    /// (Up Next, a next-episode tap), the party follows it.
+    func attach(_ player: BunoSyncPlayer) {
+        self.player = player
+        guard inGroup else { return }
+        let itemID = player.syncItemID
+        if openingItemID == itemID {
+            openingItemID = nil
+            return
+        }
+        guard let queueItemID, queueItemID != itemID else { return }
+        advanceTask?.cancel()
+        // a moment's grace: when everyone's Up Next fires together, the first
+        // queue change wins and the others see the party already moved.
+        advanceTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard let self, !Task.isCancelled, self.inGroup, self.queueItemID != itemID,
+                  self.player?.syncItemID == itemID else { return }
+            self.post("/SyncPlay/SetNewQueue", [
+                "PlayingQueue": [itemID],
+                "PlayingItemPosition": 0,
+                "StartPositionTicks": 0,
+            ])
+        }
+    }
+
     /// Called by the player about once a second.
     func tick(_ player: BunoSyncPlayer) {
         self.player = player
         guard inGroup else { return }
         guard let playlistItemID, queueItemID == player.syncItemID else { return }
+        if player.syncIsReady, let start = pendingStart {
+            pendingStart = nil
+            if abs(player.syncPosition - start) > 1 { player.syncSeek(start) }
+        }
         if player.syncIsReady {
             if readySentFor != playlistItemID || wasBuffering {
                 readySentFor = playlistItemID
@@ -219,10 +255,12 @@ final class BunoSyncPlay {
         }
     }
 
-    /// The player closed: leave, so the others aren't left waiting.
-    func playerClosed(_ player: BunoSyncPlayer) {
+    /// The player closed: leave, so the others aren't left waiting. Moving
+    /// to the next episode isn't leaving.
+    func playerClosed(_ player: BunoSyncPlayer, advancing: Bool = false) {
         guard self.player === player else { return }
         self.player = nil
+        if advancing { return }
         if inGroup {
             notices.append("You left the watch party.")
             Task { await leave() }
@@ -404,14 +442,22 @@ final class BunoSyncPlay {
         playlistItemID = playlistID
         queueItemID = itemID
         if changed { readySentFor = nil }
-        // the party is on another title: open it.
-        if player?.syncItemID != itemID, let service, let playback {
+        if player?.syncItemID == itemID { advanceTask?.cancel() }
+        // the party is on another title: open it, in the open player when there is one.
+        if player?.syncItemID != itemID, let service {
+            openingItemID = itemID
+            pendingStart = start
             Task {
                 guard let item = try? await service.loadItem(id: itemID) else {
                     self.lastError = "Couldn't open the party's title."
+                    self.openingItemID = nil
                     return
                 }
-                playback.play(item, startSeconds: start)
+                if let player = self.player {
+                    player.syncOpen(item, at: start)
+                } else {
+                    self.playback?.play(item, startSeconds: start)
+                }
             }
         } else if let player, changed {
             if abs(player.syncPosition - start) > 1 { player.syncSeek(start) }

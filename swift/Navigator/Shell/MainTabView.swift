@@ -24,6 +24,7 @@ struct MainTabView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var askContexts = AskContextTracker()
+    @AppStorage(BunoUIPrefs.Key.downloadsTab) private var showDownloadsTab = true
     @State private var askShown = false
     /// The title Ask Navigator opened over, held while it is open.
     @State private var askContext = AskContext.none
@@ -47,6 +48,7 @@ struct MainTabView: View {
             }
             .accessibilityIdentifier(AppTab.library.accessibilityIdentifier)
 
+            if showDownloadsTab {
             Tab(value: AppTab.downloads) {
                 TabStack(tab: .downloads) { DownloadsScreen() }
             } label: {
@@ -56,6 +58,7 @@ struct MainTabView: View {
             // red oval was the loudest thing in the bar. the downloads page
             // and the title's ring already show progress.
             .accessibilityIdentifier(AppTab.downloads.accessibilityIdentifier)
+            }
             #endif
 
             // the search role on ios: ios 26 gives search its own circle at the
@@ -82,6 +85,9 @@ struct MainTabView: View {
         .tint(Palette.foreground)
         #if os(iOS)
         .background { DownloadFinishHaptic() }
+        .onChange(of: showDownloadsTab) { _, shown in
+            if !shown, router.tab == .downloads { router.tab = .home }
+        }
         .environment(askContexts)
         // ask is an action, not a place, so it lives in the account pill
         // and on title pages instead of the tab bar.

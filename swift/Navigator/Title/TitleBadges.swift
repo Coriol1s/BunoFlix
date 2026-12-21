@@ -35,13 +35,13 @@ struct TitleFacts: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(runtime.spoken)
             }
-            if let imdb = content.imdb { IMDbChip(rating: imdb) }
-            if let rating = content.rating {
+            if BunoUIPrefs.ratingChips, let imdb = content.imdb { IMDbChip(rating: imdb) }
+            if BunoUIPrefs.ratingChips, let rating = content.rating {
                 DetailChip(text: rating.text, icon: .star, filledIcon: true)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(rating.source) rating \(rating.text) out of 10")
             }
-            if let score = content.rottenTomatoes, (0...100).contains(score) { TomatometerChip(score: score) }
+            if BunoUIPrefs.ratingChips, let score = content.rottenTomatoes, (0...100).contains(score) { TomatometerChip(score: score) }
             if let certification = content.certification { ContentRatingBadge(rating: certification) }
         }
         .accessibilityElement(children: .contain)

@@ -153,7 +153,7 @@ struct MediaCard: View {
         .frame(width: width, height: (width * (landscape ? 9 / 16 : 1.5)).rounded())
         .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
         .overlay(alignment: .topLeading) {
-            let labels = BunoMoonbaseExtras.shared.badges[item.id]
+            let labels = !BunoUIPrefs.posterBadges ? [] : BunoMoonbaseExtras.shared.badges[item.id]
                 ?? artworkTitle.flatMap { BunoMoonbaseExtras.shared.badges[$0.id] }
                 ?? []
             if let badge = labels.first, !landscape {

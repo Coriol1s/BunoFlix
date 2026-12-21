@@ -251,7 +251,7 @@ final class PlayerModel {
         run.stillWatching.preset = preferences.stillWatching
         beginOpen()
         startLoop()
-        BunoSyncPlay.shared.player = self
+        BunoSyncPlay.shared.attach(self)
         // A downloaded episode must not request an online next episode.
         guard downloadID == nil else { return }
         startContinuation()
@@ -489,7 +489,7 @@ final class PlayerModel {
             SkipSegmentPlan.completesItem(position: $0.ended ? $0.duration : $0.position, duration: $0.duration, creditsStart: creditsStart)
         } == true
         closed = true
-        BunoSyncPlay.shared.playerClosed(self)
+        BunoSyncPlay.shared.playerClosed(self, advancing: advancing)
         secondarySubtitle.cancel()
         loop?.cancel()
         startTask?.cancel()
@@ -1257,6 +1257,10 @@ extension PlayerModel: BunoSyncPlayer {
     func syncSeek(_ seconds: Double) {
         engineSeek(to: seconds)
         skipState.rearm(afterSeekTo: seconds)
+    }
+    func syncOpen(_ item: MediaItem, at seconds: Double) {
+        // the party moved on: open its title here, as Up Next would.
+        onAdvance?(self, PreparedEpisode(item: item))
     }
     func syncRate(_ rate: Double) {
         guard !speedBoost else { return }

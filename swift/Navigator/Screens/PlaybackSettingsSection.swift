@@ -18,6 +18,7 @@ struct PlaybackSettingsSection: View {
         BunoResumeSection()
         StillWatchingSection(showsHeader: !signedIn)
         StreamingQualitySection()
+        BunoStreamCapsSection()
         #if os(iOS)
         TrickplaySection()
         #endif
@@ -27,6 +28,7 @@ struct PlaybackSettingsSection: View {
         // next to the track languages, so all subtitle choices sit together
         BunoTrackFallbackSection()
         SubtitleAppearanceSection()
+        BunoSubtitleBoxSection()
         SkipActionsSection()
         OnlineSkipTimingsSection()
         PrefetchSection()

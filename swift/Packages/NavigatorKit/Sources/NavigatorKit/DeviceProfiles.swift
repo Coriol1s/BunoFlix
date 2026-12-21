@@ -12,6 +12,22 @@ enum DeviceProfiles {
         }
         // keep the static bitrate limit unchanged for original files and downloads.
         if let cap = streamingQuality.maxBitrate { profile.maxStreamingBitrate = cap }
+        // BunoFlix: resolution and audio channel caps from Settings > Playback.
+        var codecs: [CodecProfile] = []
+        if let width = BunoPlaybackCaps.maxWidth {
+            codecs.append(CodecProfile(conditions: [
+                ProfileCondition(condition: .lessThanEqual, isRequired: false, property: .width, value: "\(width)"),
+            ], type: .video))
+        }
+        if let channels = BunoPlaybackCaps.maxChannels {
+            codecs.append(CodecProfile(conditions: [
+                ProfileCondition(condition: .lessThanEqual, isRequired: false, property: .audioChannels, value: "\(channels)"),
+            ], type: .videoAudio))
+            var fallback = hlsFallback
+            fallback.maxAudioChannels = "\(channels)"
+            profile.transcodingProfiles = [fallback]
+        }
+        if !codecs.isEmpty { profile.codecProfiles = codecs }
         return profile
     }
 
@@ -67,4 +83,20 @@ enum DeviceProfiles {
         type: .video,
         videoCodec: "hevc,h264"
     )
+}
+
+/// BunoFlix: optional caps beyond the bitrate. With either set, the server
+/// decides direct play against them instead of Aether always playing the file.
+public enum BunoPlaybackCaps {
+    public static let widthKey = "bunoflix.playback.maxWidth"
+    public static let channelsKey = "bunoflix.playback.maxChannels"
+    public static var maxWidth: Int? {
+        let value = UserDefaults.standard.integer(forKey: widthKey)
+        return value > 0 ? value : nil
+    }
+    public static var maxChannels: Int? {
+        let value = UserDefaults.standard.integer(forKey: channelsKey)
+        return value > 0 ? value : nil
+    }
+    public static var active: Bool { maxWidth != nil || maxChannels != nil }
 }

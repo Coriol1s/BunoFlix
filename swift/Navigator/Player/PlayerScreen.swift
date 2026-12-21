@@ -108,6 +108,8 @@ private struct PlayerContent: View {
     @State private var pillWidth: Double = 0
     @State private var upNextSize: CGSize = .zero
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage("bunoflix.subs.background") private var subtitleBackground = "off"
+    @AppStorage("bunoflix.subs.raise") private var subtitleRaise: Double = 0
     @Environment(AppSettings.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -412,12 +414,13 @@ private struct PlayerContent: View {
                     color: settings.subtitleColor,
                     outline: settings.subtitleOutline
                 )
+                    .modifier(BunoSubtitleBox(style: subtitleBackground))
                     .frame(maxWidth: maxWidth)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, layout.horizontalInset)
-        .padding(.bottom, layout.subtitleBaseBottom)
+        .padding(.bottom, layout.subtitleBaseBottom + subtitleRaise)
         .offset(y: -lift)
         .animation(reduceMotion ? nil : PlayerStyle.ease(0.2), value: lift)
         .animation(reduceMotion ? nil : PlayerStyle.ease(0.2), value: maxWidth)
@@ -1164,5 +1167,22 @@ private extension View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, trailing)
             .padding(.bottom, centerFromBottom)
+    }
+}
+
+/// BunoFlix: an optional box behind text subtitles (Settings > Subtitles).
+struct BunoSubtitleBox: ViewModifier {
+    let style: String
+
+    func body(content: Content) -> some View {
+        if style == "off" {
+            content
+        } else {
+            content
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color.black.opacity(style == "solid" ? 0.9 : 0.5),
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
     }
 }

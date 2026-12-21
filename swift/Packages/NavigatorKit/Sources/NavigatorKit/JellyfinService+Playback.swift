@@ -97,7 +97,7 @@ extension JellyfinService {
     /// Honor the server's decision when capped, but keep Aether's original
     /// path unchanged even for formats the server thinks it cannot play.
     static func playbackMethod(for source: MediaSourceInfo, client: PlaybackClient, streamingQuality: StreamingQuality) throws -> PlaybackMethod {
-        if client == .aether, streamingQuality == .original { return .directPlay }
+        if client == .aether, streamingQuality == .original, !BunoPlaybackCaps.active { return .directPlay }
         let exceedsCap = streamingQuality.maxBitrate.map { cap in
             source.bitrate.map { $0 > cap } ?? false
         } ?? false

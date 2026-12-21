@@ -91,10 +91,14 @@ struct SettingsView: View {
             }
             .groupedRows()
 
+            BunoHomeSettingsSection()
+            BunoLibrarySettingsSection()
+
             PlaybackSettingsSection()
 
             #if os(iOS)
             DownloadsSettingsSection()
+            BunoDownloadNetworkSection()
             #endif
 
             MetadataSettingsSection(settings: model.metadataSettings)

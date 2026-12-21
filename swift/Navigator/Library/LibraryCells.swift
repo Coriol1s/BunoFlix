@@ -102,6 +102,18 @@ struct LibraryCell: View, Equatable {
             // continue watching, and watched state is on the title page and
             // in the watched filter. the cell's label still says it.
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            // BunoFlix: an optional watched mark (Settings > Library).
+            .overlay(alignment: .topTrailing) {
+                if item.isPlayed, BunoUIPrefs.watchedMarks {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: layout.kind == .list ? 14 : 20, weight: .semibold))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.accentColor)
+                        .shadow(color: .black.opacity(0.35), radius: 3)
+                        .padding(6)
+                        .accessibilityHidden(true)
+                }
+            }
         if zoomSource {
             art.zoomSource(Self.zoomID(item), cornerRadius: radius)
         } else {

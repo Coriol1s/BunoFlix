@@ -290,6 +290,11 @@ extension JellyfinService {
         title.releaseInfo = row.productionYear.map(String.init)
         title.certification = row.officialRating?.nonBlank
         title.genres = row.genres?.compactMap(\.nonBlank)
+        title.played = row.userData?.isPlayed
+        title.communityScore = row.communityRating.map(Double.init)
+        if let premiere = row.premiereDate {
+            title.releaseDate = premiere.formatted(.iso8601.year().month().day())
+        }
         return CatalogEntry(title: title, libraryItemID: id)
     }
 

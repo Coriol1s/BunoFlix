@@ -87,8 +87,12 @@ public final class AppModel {
     /// its title revision, as mobile keys its queries.
     private func makeHomeStore(library: JellyfinService?) -> HomeStore {
         HomeStore(library: library, metadata: metadataSettings.client,
-                  titleRevision: metadataSettings.titleRevision, includeNextUp: false, libraryOnly: homeLibraryOnly)
+                  titleRevision: metadataSettings.titleRevision,
+                  includeNextUp: UserDefaults.standard.bool(forKey: "bunoflix.home.nextUp"), libraryOnly: homeLibraryOnly)
     }
+
+    /// BunoFlix: rebuilds Home after a setting that changes what it loads.
+    public func reloadHomeRows() { reloadHome() }
 
     private func reloadHome() {
         homeStore.retire()
@@ -162,6 +166,9 @@ public final class AppModel {
 
     /// Reads the user's picture tag once for this session. A failure keeps
     /// the letter avatar; the next launch tries again.
+    /// BunoFlix: reads the profile again after the picture changes.
+    public func refreshAccount() { loadAccount() }
+
     private func loadAccount() {
         guard let service else { return }
         account = nil

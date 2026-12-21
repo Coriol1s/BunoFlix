@@ -607,7 +607,9 @@ struct EpisodeFact: Hashable {
         } else if let runtime = TitleFormat.runtime(catalog?.runtimeLabel) {
             facts.append(EpisodeFact(text: runtime.text, spoken: runtime.spoken))
         }
-        if let imdb = TitleFormat.rating(catalog?.imdbRating) {
+        if !BunoUIPrefs.episodeRatings {
+            // BunoFlix: episode ratings hidden in Settings.
+        } else if let imdb = TitleFormat.rating(catalog?.imdbRating) {
             facts.append(EpisodeFact(text: imdb, mark: .imdb, spoken: "IMDb \(imdb) out of 10"))
         } else if let rating = TitleFormat.rating(catalog?.rating) {
             facts.append(EpisodeFact(text: rating, mark: .star, spoken: "\(catalog?.ratingSource?.rawValue ?? "Episode") rating \(rating) out of 10"))

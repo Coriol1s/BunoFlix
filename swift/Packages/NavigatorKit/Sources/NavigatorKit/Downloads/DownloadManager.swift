@@ -64,8 +64,10 @@ public final class DownloadManager {
             // macOS package tests can inject a foreground session; tvOS has no download UI.
             self.configuration = URLSessionConfiguration.default
             #endif
-            self.configuration.allowsCellularAccess = false
-            self.configuration.allowsExpensiveNetworkAccess = false
+            // BunoFlix: Settings > Downloads can allow mobile data (read at launch).
+            let cellular = UserDefaults.standard.bool(forKey: "bunoflix.downloads.cellular")
+            self.configuration.allowsCellularAccess = cellular
+            self.configuration.allowsExpensiveNetworkAccess = cellular
             self.configuration.allowsConstrainedNetworkAccess = false
             self.configuration.waitsForConnectivity = true
             self.configuration.httpMaximumConnectionsPerHost = 2

@@ -111,7 +111,7 @@ final class LibraryBrowserModel {
         viewsPhase = .loading
         async let version = try? source.libraryServerVersion()
         do {
-            let found = try await source.libraryViews()
+            let found = BunoUIPrefs.arrangeLibraries(try await source.libraryViews())
             if !LibraryLetterIndex.supportsNameBounds(serverVersion: await version ?? nil) {
                 versionAllowsLetters = false
                 markLettersUnsupported(save: true)

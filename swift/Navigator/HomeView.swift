@@ -104,7 +104,7 @@ extension HomeView {
             func merged(_ entry: CatalogEntry) -> CatalogTitle {
                 CatalogTitle.merge(entry.title, entry.memoryDetail(metadata: metadata)) ?? entry.title
             }
-            let hero = content.featured.first.map(merged)
+            let hero = BunoHero.pick(content).first.map(merged)
             let backdrop = hero.flatMap { ArtworkURL.hero($0).first }
             let resumes = content.continueWatching.filter { $0.state == .resume }.prefix(3).map { merged($0.entry) }
             // the first source each continue watching card tries, as ContinueCard orders them.
@@ -175,6 +175,13 @@ private struct HomeFeed: View {
     /// Continue Watching cards hidden while their removal is sent.
     @State private var leaving: Set<ContinueWatchingEntry.ID> = []
     @State private var removalError: String?
+    // BunoFlix: Settings > Home rows bumps this so the rows re-arrange at once.
+    @AppStorage(BunoUIPrefs.Key.homeRowsChanged) private var rowsRevision = 0
+    @AppStorage(BunoUIPrefs.Key.moonbaseRows) private var moonbaseRows = true
+    @AppStorage(BunoUIPrefs.Key.nextUp) private var showNextUp = false
+    @AppStorage(BunoHero.Key.source) private var heroSource = "recent"
+    @AppStorage(BunoHero.Key.followed) private var heroFollowed = true
+    @AppStorage(BunoHero.Key.skipWatched) private var heroSkipWatched = true
     let store: HomeStore
     let signedIn: Bool
     let metrics: LayoutMetrics
@@ -196,7 +203,8 @@ private struct HomeFeed: View {
                         .padding(.top, firstRailGap)
                         .padding(.bottom, 16)
                     }
-                    catalogs(content.sections)
+                    let _ = (rowsRevision, moonbaseRows, heroSource, heroFollowed, heroSkipWatched)
+                    catalogs(BunoUIPrefs.arrangeHome(content.sections))
                 } else if store.error == nil {
                     HomeLoadingRail(metrics: metrics)
                         .padding(.top, firstRailGap)
@@ -227,7 +235,9 @@ private struct HomeFeed: View {
     }
 
     private var resumeEntries: [ContinueWatchingEntry] {
-        store.content?.continueWatching.filter { $0.state == .resume && !leaving.contains($0.id) } ?? []
+        store.content?.continueWatching.filter {
+            ($0.state == .resume || (showNextUp && $0.state == .nextUp)) && !leaving.contains($0.id)
+        } ?? []
     }
 
     // the card leaves as soon as the menu closes, not after the server
@@ -263,7 +273,7 @@ private struct HomeFeed: View {
     private var railGap: CGFloat { metrics.isRoomy ? 32 : 20 }
 
     @ViewBuilder private var hero: some View {
-        if let featured = store.content?.featured, !featured.isEmpty {
+        if let featured = store.content.map(BunoHero.pick), !featured.isEmpty {
             HeroCarousel(items: featured, metrics: metrics, signIn: signIn)
         } else if store.error != nil {
             HomeMessage(

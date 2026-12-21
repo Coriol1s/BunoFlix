@@ -35,6 +35,9 @@ public struct CatalogTitle: Identifiable, Hashable, Codable, Sendable {
     /// BunoFlix: the art already came from a full TMDB detail, so cards draw
     /// what they have instead of looking more up.
     public var artworkComplete: Bool?
+    /// BunoFlix: the library's watched flag and score, for the hero's choices.
+    public var played: Bool?
+    public var communityScore: Double?
 
     public init(id: String, kind: CatalogKind, name: String) {
         self.id = id
