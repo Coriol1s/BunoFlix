@@ -102,6 +102,30 @@
       "versionDate": "2026-12-21T17:41:48Z",
       "size": 71972678,
       "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/v3.1.39/BunoFlix.ipa"
+    },
+    {
+      "name": "BunoFlix Swift",
+      "bundleIdentifier": "com.coriolis.bunoflix.swift",
+      "developerName": "Coriol1s",
+      "subtitle": "BunoFlix, rebuilt natively in Swift",
+      "localizedDescription": "The native Swift BunoFlix: Liquid Glass design, Ask Buno, Moonbase, recommendation rows, Seerr, Trakt and Simkl.",
+      "iconURL": "https://raw.githubusercontent.com/Coriol1s/BunoFlix/main/assets/branding/icon-1024.png",
+      "tintColor": "#3B8BFF",
+      "screenshotURLs": [],
+      "versions": [
+        {
+          "version": "1.0.4",
+          "date": "2026-12-21T18:59:03Z",
+          "size": 456,
+          "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/swift-v1.0.4/BunoFlix-Swift.ipa",
+          "localizedDescription": "Built from the latest source on GitHub.",
+          "minOSVersion": "18.0"
+        }
+      ],
+      "version": "1.0.4",
+      "versionDate": "2026-12-21T18:59:03Z",
+      "size": 456,
+      "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/swift-v1.0.4/BunoFlix-Swift.ipa"
     }
   ],
   "news": []
