@@ -33,7 +33,7 @@ struct PlayerTimelineView: View {
         let buffered = duration > 0 ? min(1, max(0, engine.buffered / duration)) : 0
         let shown = holding ? fraction : playback
         let chapters = model.chapters
-        let marks = PlayerTimelineMath.chapterMarks(chapters, duration: duration)
+        let marks = BunoPlayerPrefs.chapterMarkers ? PlayerTimelineMath.chapterMarks(chapters, duration: duration) : []
         let ranges = Self.segmentRanges(model.timelineSegments, duration: duration)
         let trackHeight = holding ? Self.activeTrack : Self.restTrack
 
@@ -81,7 +81,7 @@ struct PlayerTimelineView: View {
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: model.seek(by: PlayerTimelineMath.seekStep)
-            case .decrement: model.seek(by: -PlayerTimelineMath.seekStep)
+            case .decrement: model.seek(by: -PlayerTimelineMath.seekBackStep)
             @unknown default: break
             }
         }
@@ -91,7 +91,7 @@ struct PlayerTimelineView: View {
         .focusable(visible)
         .onMoveCommand { direction in
             switch direction {
-            case .left: model.seek(by: -PlayerTimelineMath.seekStep)
+            case .left: model.seek(by: -PlayerTimelineMath.seekBackStep)
             case .right: model.seek(by: PlayerTimelineMath.seekStep)
             default: break
             }
@@ -245,9 +245,16 @@ struct PlayerTrailingTime: View {
     var width: CGFloat?
 
     var body: some View {
-        let label = duration > 0
-            ? model.showTotalDuration ? PlayerClockFormat.playbackTime(duration) : PlayerClockFormat.remaining(model.displayTime, duration: duration)
-            : "--:--"
+        let label: String = {
+            guard duration > 0 else { return "--:--" }
+            switch model.timeDisplay {
+            case .total: return PlayerClockFormat.playbackTime(duration)
+            case .remaining: return PlayerClockFormat.remaining(model.displayTime, duration: duration)
+            case .endsAt:
+                let end = Date().addingTimeInterval(max(0, duration - model.displayTime) / max(0.25, model.engine?.rate ?? 1))
+                return "Ends " + end.formatted(date: .omitted, time: .shortened)
+            }
+        }()
         Button {
             model.toggleTimeDisplay()
         } label: {
@@ -255,13 +262,14 @@ struct PlayerTrailingTime: View {
                 .playerFont(.time)
                 .foregroundStyle(PlayerStyle.timeColor)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(minHeight: 28)
-                .frame(width: width, alignment: .trailing)
+                .frame(width: model.timeDisplay == .endsAt ? nil : width, alignment: .trailing)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(model.showTotalDuration ? "Total duration \(label)" : "Time remaining \(label)")
-        .accessibilityHint("Switches between remaining time and total duration")
+        .accessibilityLabel("\(model.timeDisplay.title) \(label)")
+        .accessibilityHint("Switches between remaining time, total duration and end time")
         .accessibilityIdentifier("player-remaining")
     }
 }

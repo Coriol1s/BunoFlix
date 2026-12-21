@@ -526,15 +526,16 @@ private struct PlayerContent: View {
         let seekIcon = (layout.seekButtonSize * 0.5).rounded()
         let playIcon = (layout.playButtonSize * 0.42).rounded()
         let step = Int(PlayerTimelineMath.seekStep)
+        let backStep = Int(PlayerTimelineMath.seekBackStep)
         return PlayerGlassGroup(spacing: 24) {
             HStack(spacing: layout.transportGap) {
-                PlayerChromeButton(accessibilityLabel: "Back \(step) seconds", identifier: "player-back-10", size: layout.seekButtonSize, visible: visible, disabled: !canSeek) {
-                    model.seek(by: -PlayerTimelineMath.seekStep)
+                PlayerChromeButton(accessibilityLabel: "Back \(backStep) seconds", identifier: "player-back-10", size: layout.seekButtonSize, visible: visible, disabled: !canSeek) {
+                    model.seek(by: -PlayerTimelineMath.seekBackStep)
                 } label: {
-                    if step == 10 {
+                    if backStep == 10 {
                         PlayerIconView(icon: .seekBack, size: seekIcon)
                     } else {
-                        Image(systemName: "gobackward.\(step)").font(.system(size: seekIcon, weight: .medium))
+                        Image(systemName: "gobackward.\(backStep)").font(.system(size: seekIcon, weight: .medium))
                     }
                 }
 
@@ -644,7 +645,8 @@ private struct PlayerContent: View {
                 PlayerGlassGroup(spacing: 6) {
                     HStack(spacing: 0) {
                         if live {
-                            let partyOn = BunoMoonbase.shared.activeRoom != nil
+                            let partyOn = BunoSyncPlay.shared.inGroup
+                            if BunoPlayerPrefs.partyEnabled || partyOn {
                             PlayerChromeButton(
                                 accessibilityLabel: "Watch party",
                                 identifier: "player-party",
@@ -657,6 +659,22 @@ private struct PlayerContent: View {
                                 Image(systemName: "person.2.fill")
                                     .font(.system(size: layout.chromeIconSize - 2, weight: .semibold))
                                     .foregroundStyle(PlayerChromeButtonStyle.glyphColor(on: partyOn))
+                            }
+                            }
+                            if model.canChangeStreamingQuality {
+                                PlayerChromeButton(
+                                    accessibilityLabel: "Quality",
+                                    identifier: "player-quality-button",
+                                    size: layout.chromeButtonSize,
+                                    visible: model.secondaryVisible,
+                                    on: model.streamingQuality != .original
+                                ) {
+                                    model.toggleDrawer(.quality)
+                                } label: {
+                                    Image(systemName: "gauge.with.dots.needle.67percent")
+                                        .font(.system(size: layout.chromeIconSize - 2, weight: .semibold))
+                                        .foregroundStyle(PlayerChromeButtonStyle.glyphColor(on: model.streamingQuality != .original))
+                                }
                             }
                             PlayerChromeButton(
                                 accessibilityLabel: rotationLocked ? "Unlock rotation" : "Lock rotation",

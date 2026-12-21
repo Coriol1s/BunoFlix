@@ -619,6 +619,11 @@ struct ContinueCard: View {
 
     private func resume() {
         haptics.play(.selection)
-        router.open(.player(item))
+        // BunoFlix: Settings > Home can make Continue Watching open the title page instead.
+        if UserDefaults.standard.string(forKey: "bunoflix.home.continueAction") == "details" {
+            router.open(.title(for: item))
+        } else {
+            router.open(.player(item))
+        }
     }
 }

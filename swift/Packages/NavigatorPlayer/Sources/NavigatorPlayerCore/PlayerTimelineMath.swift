@@ -17,14 +17,10 @@ public struct PlayerChapter: Hashable, Sendable {
 
 /// Timeline and transport rules, ported from `mobile/lib/player-presentation.ts`.
 public enum PlayerTimelineMath {
-    /// BunoFlix: the skip length, set in Settings > Playback (default 10s).
-    public static let seekStepKey = "bunoflix.seekStep"
-    public static let seekStepChoices: [Double] = [5, 10, 15, 30, 60]
-    public static var seekStep: Double {
-        let value = UserDefaults.standard.double(forKey: seekStepKey)
-        return value > 0 ? value : 10
-    }
-    public static let autoHideDelay: Duration = .seconds(5)
+    /// BunoFlix: the skip lengths, set in Settings > Playback (default 10s each).
+    public static var seekStep: Double { BunoPlayerPrefs.skipForward }
+    public static var seekBackStep: Double { BunoPlayerPrefs.skipBack }
+    public static var autoHideDelay: Duration { .seconds(BunoPlayerPrefs.controlsHide) }
     // apple's default avkit speeds; the quarter steps 0.75 and 1.75 added rows without a clear use
     public static let speeds: [Double] = [0.5, 1, 1.25, 1.5, 2]
     public static let timeGap: Double = 8

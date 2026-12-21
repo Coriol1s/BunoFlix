@@ -76,7 +76,8 @@ final class PlayerTrackSelection {
         let audio = mapped(engine, session, kind: .audio)
         if !audioPicked, !audio.isEmpty {
             audioPicked = true
-            if let choice = TrackSelection.audio(in: audio, preferences: preferences, server: session.trackDefaults, remembered: remembered.audio),
+            if let choice = BunoTrackRules.audio(TrackSelection.audio(in: audio, preferences: preferences, server: session.trackDefaults, remembered: remembered.audio),
+                                                 in: audio, preferences: preferences, remembered: remembered.audio != nil),
                choice.id != engine.selectedAudioTrackID {
                 pendingAudio = Pending(choice.id)
                 engine.selectAudioTrack(choice.id)
@@ -94,8 +95,10 @@ final class PlayerTrackSelection {
             ?? session.audioStreams.first(where: { $0.index == session.trackDefaults?.audioIndex }).map {
                 TrackOption(id: $0.index, language: $0.language, serverIndex: $0.index)
             }
-        let choice = TrackSelection.subtitle(in: subtitles, audio: selected, preferences: preferences,
-                                             server: session.trackDefaults, remembered: remembered.subtitle)
+        let choice = BunoTrackRules.subtitle(
+            TrackSelection.subtitle(in: subtitles, audio: selected, preferences: preferences,
+                                    server: session.trackDefaults, remembered: remembered.subtitle),
+            in: subtitles, audio: selected, preferences: preferences, remembered: remembered.subtitle != nil)
         if choice?.id != engine.selectedSubtitleTrackID {
             pendingSubtitle = Pending(choice?.id)
             engine.selectSubtitleTrack(choice?.id)
@@ -170,5 +173,54 @@ final class PlayerTrackSelection {
             nil
         }
         return Report(audio: audioIndex, subtitle: subtitleIndex)
+    }
+}
+
+
+/// BunoFlix's extra track rules from the Flutter app, applied on top of
+/// Navigator's choice: a fallback language when the preferred one is
+/// missing, and which copy of a language to take (text, SDH, external).
+enum BunoTrackRules {
+    static func audio(_ choice: TrackOption?, in tracks: [TrackOption], preferences: TrackPreferences, remembered: Bool) -> TrackOption? {
+        guard !remembered, !tracks.isEmpty else { return choice }
+        let fallback = BunoPlayerPrefs.fallbackAudio
+        let preferred = preferences.audioLanguage
+        guard !fallback.isEmpty, TrackLanguage.normalize(preferred) != nil,
+              !tracks.contains(where: { TrackLanguage.matches($0.language, preferred) }),
+              let pick = tracks.first(where: { TrackLanguage.matches($0.language, fallback) && $0.isDefault })
+                ?? tracks.first(where: { TrackLanguage.matches($0.language, fallback) }) else { return choice }
+        return pick
+    }
+
+    static func subtitle(_ choice: TrackOption?, in tracks: [TrackOption], audio: TrackOption?,
+                         preferences: TrackPreferences, remembered: Bool) -> TrackOption? {
+        guard !tracks.isEmpty else { return choice }
+        var choice = choice
+        let mode = preferences.subtitleMode
+        // the preferred language is missing: try the fallback one.
+        let fallback = BunoPlayerPrefs.fallbackSubtitle
+        if choice == nil, !remembered, !fallback.isEmpty, mode == .always,
+           !tracks.contains(where: { TrackLanguage.matches($0.language, preferences.subtitleLanguage) }) {
+            choice = tracks.first { !$0.isForced && TrackLanguage.matches($0.language, fallback) }
+        }
+        guard let picked = choice else { return nil }
+        // among copies of the same language and kind, take the one the settings prefer.
+        let siblings = tracks.filter {
+            $0.isForced == picked.isForced && TrackLanguage.matches($0.language, picked.language)
+        }
+        guard siblings.count > 1 else { return picked }
+        func score(_ track: TrackOption) -> Int {
+            let codec = (track.codec ?? "").lowercased()
+            let isImage = ["pgs", "pgssub", "hdmv_pgs_subtitle", "dvdsub", "dvd_subtitle", "vobsub", "dvbsub"].contains(codec)
+            let label = (track.title ?? "").lowercased()
+            let isSDH = label.contains("sdh") || label.contains("hearing") || label.contains("cc")
+            var value = 0
+            if BunoPlayerPrefs.preferText { value += isImage ? 0 : 4 }
+            value += (BunoPlayerPrefs.preferSDH == isSDH) ? 2 : 0
+            if BunoPlayerPrefs.preferExternal, track.isExternal { value += 1 }
+            if track.id == picked.id { value += 1 }
+            return value
+        }
+        return siblings.max { score($0) < score($1) } ?? picked
     }
 }

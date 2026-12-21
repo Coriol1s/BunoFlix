@@ -1,335 +1,120 @@
 import NavigatorKit
 import SwiftUI
 
-/// Glass Watch Party panel shown inside the player's right drawer.
+/// The watch party, in the player's right drawer, drawn with the drawer's own
+/// rows and section headers. Runs on Jellyfin SyncPlay (`BunoSyncPlay`).
 struct BunoWatchPartyView: View {
     let model: PlayerModel
     @Environment(AppModel.self) private var appModel
     @Environment(HapticsService.self) private var haptics
-    @Bindable private var moon = BunoMoonbase.shared
-
-    @State private var joinCode = ""
-    @State private var pin = ""
-    @State private var chatDraft = ""
-    @State private var copied = false
+    @State private var party = BunoSyncPlay.shared
+    @State private var loading = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let room = moon.activeRoom {
-                activeParty(room)
+        VStack(alignment: .leading, spacing: 10) {
+            if let group = party.group {
+                active(group)
             } else {
                 lobby
             }
-            if let err = moon.lastError, !err.isEmpty {
-                Text(err)
-                    .font(.caption)
-                    .foregroundStyle(.red.opacity(0.95))
-                    .padding(.horizontal, 10)
+            if let error = party.lastError, !error.isEmpty {
+                note(error, tint: Color(red: 1, green: 0.55, blue: 0.5))
             }
         }
-        .padding(.horizontal, 4)
         .task {
-            if let jf = appModel.buno {
-                moon.jellyfin = jf
-                if !moon.pingChecked { await moon.ping(jellyfin: jf) }
-                if moon.installed { await moon.refreshRooms() }
+            party.configure(service: appModel.service, playback: nil)
+            party.player = model
+            if !party.inGroup {
+                loading = true
+                await party.refreshGroups()
+                loading = false
             }
         }
     }
 
-    // MARK: Lobby
+    // MARK: Not in a party
 
-    private var lobby: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !moon.installed, moon.pingChecked {
-                Text("Moonbase watch parties were not detected on this Jellyfin server.")
-                    .playerFont(.drawerEmpty)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .padding(.horizontal, 10)
+    @ViewBuilder private var lobby: some View {
+        section("Start") {
+            DrawerRow(label: "Start a watch party", detail: "Everyone watches \(model.metadata.title) in sync",
+                      leading: .icon(.plus), selected: false, identifier: "party-start") {
+                haptics.play(.impact)
+                Task { await party.startParty(itemID: model.item.id, position: model.effectiveTime) }
+            }
+        }
+        section("Open parties") {
+            if loading || party.busy {
+                HStack { ProgressView().tint(.white); Spacer() }.padding(10)
+            } else if party.groups.isEmpty {
+                note("No parties are open on your server. Start one, then anyone on the server can join from their player or any Jellyfin app with SyncPlay.")
             } else {
-                Button {
-                    haptics.play(.impact)
-                    Task {
-                        let ok = await moon.createRoom(contentID: model.item.id, pin: pin.isEmpty ? nil : pin)
-                        if ok { model.syncPartyState(isReady: model.firstFrame) }
-                    }
-                } label: {
-                    HStack {
-                        Image(systemName: "plus.circle.fill")
-                        Text("Start party for this title")
-                        Spacer()
-                        if moon.busy { ProgressView().controlSize(.small).tint(.white) }
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .disabled(moon.busy)
-                .padding(.horizontal, 6)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("JOIN BY CODE")
-                        .playerFont(.drawerSection)
-                        .foregroundStyle(.white.opacity(0.58))
-                    HStack(spacing: 6) {
-                        TextField("Code", text: $joinCode)
-                            .textFieldStyle(.plain)
-                            #if os(iOS)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            #endif
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                        TextField("PIN", text: $pin)
-                            .textFieldStyle(.plain)
-                            #if os(iOS)
-                            .keyboardType(.numberPad)
-                            #endif
-                            .foregroundStyle(.white)
-                            .frame(width: 64)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                    }
-                    Button("Join party") {
-                        haptics.play(.selection)
-                        Task { _ = await moon.joinRoom(code: joinCode, pin: pin.isEmpty ? nil : pin) }
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
-                    .buttonStyle(.plain)
-                    .disabled(moon.busy || joinCode.bunoTrim.isEmpty)
-                }
-                .padding(.horizontal, 6)
-
-                if !moon.rooms.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("OPEN PARTIES")
-                            .playerFont(.drawerSection)
-                            .foregroundStyle(.white.opacity(0.58))
-                            .padding(.horizontal, 6)
-                        ForEach(moon.rooms) { room in
-                            Button {
-                                haptics.play(.selection)
-                                Task { _ = await moon.joinRoom(roomID: room.roomId, pin: pin.isEmpty ? nil : pin) }
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(room.contentTitle ?? room.hostName)
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(.white)
-                                            .lineLimit(1)
-                                        Text("\(room.hostName) · \(room.memberCount) watching")
-                                            .font(.caption)
-                                            .foregroundStyle(.white.opacity(0.65))
-                                    }
-                                    Spacer()
-                                    if room.hasPin { Image(systemName: "lock.fill").font(.caption).foregroundStyle(.white.opacity(0.7)) }
-                                }
-                                .padding(10)
-                                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.horizontal, 6)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: Active party
-
-    private func activeParty(_ room: BunoMoonbase.Room) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(room.code.isEmpty ? "Watch Party" : "Code: \(room.code)")
-                        .font(.headline.monospaced())
-                        .foregroundStyle(.white)
-                    Text("\(room.members.count) in room · \(room.playbackState.capitalized)")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.68))
-                }
-                Spacer()
-                #if os(iOS)
-                Button {
-                    UIPasteboard.general.string = moon.inviteLink
-                    copied = true
-                    haptics.play(.selection)
-                } label: {
-                    Image(systemName: copied ? "checkmark" : "link")
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-                        .padding(8)
-                        .background(.white.opacity(0.16), in: Circle())
-                }
-                .buttonStyle(.plain)
-                #endif
-            }
-            .padding(.horizontal, 6)
-
-            // Members
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(room.members) { m in
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(m.connected ? Color.green : Color.gray)
-                                .frame(width: 6, height: 6)
-                            Text(m.isHost ? "\(m.displayName) ★" : m.displayName)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.white.opacity(0.12), in: Capsule())
-                    }
-                }
-                .padding(.horizontal, 6)
-            }
-
-            // Host controls
-            if room.isHost {
-                HStack(spacing: 6) {
-                    Button(room.phase == "playing" ? "Stop" : "Start sync") {
+                ForEach(party.groups) { group in
+                    DrawerRow(label: group.name, detail: Self.people(group.participants),
+                              selected: false, identifier: "party-join-\(group.id)") {
                         haptics.play(.impact)
-                        Task {
-                            if room.phase == "playing" {
-                                await moon.hostStop()
-                            } else {
-                                await moon.hostStart(positionSeconds: model.effectiveTime)
-                            }
-                        }
+                        Task { await party.join(group.id) }
                     }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(.white, in: Capsule())
-                    .buttonStyle(.plain)
-
-                    Menu {
-                        Button("Everyone controls") { Task { await moon.setPolicy("everyone") } }
-                        Button("Guests can pause") { Task { await moon.setPolicy("guests_can_pause") } }
-                        Button("Host only") { Task { await moon.setPolicy("host_only") } }
-                    } label: {
-                        Label("Policy", systemImage: "slider.horizontal.3")
-                            .font(.caption)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(.white.opacity(0.16), in: Capsule())
-                    }
-                }
-                .padding(.horizontal, 6)
-            }
-
-            // Reactions
-            if room.reactionsEnabled {
-                HStack(spacing: 6) {
-                    ForEach(BunoMoonbase.reactions, id: \.id) { r in
-                        Button {
-                            haptics.play(.selection)
-                            Task { await moon.sendReaction(r.id) }
-                        } label: {
-                            Text(r.emoji)
-                                .font(.title3)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 6)
-            }
-
-            // Chat
-            if room.chatEnabled {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("CHAT")
-                        .playerFont(.drawerSection)
-                        .foregroundStyle(.white.opacity(0.58))
-                    ForEach(moon.chat.suffix(40)) { msg in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(msg.displayName)
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.65))
-                            Text(msg.text)
-                                .font(.caption)
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                    }
-                    if moon.chat.isEmpty {
-                        Text("Say hi to the party…")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.45))
-                            .padding(.horizontal, 8)
-                    }
-                    HStack(spacing: 6) {
-                        TextField("Message…", text: $chatDraft)
-                            .textFieldStyle(.plain)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(.white.opacity(0.12), in: Capsule())
-                            .onSubmit(sendChat)
-                        Button(action: sendChat) {
-                            Image(systemName: "arrow.up.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(.white)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(chatDraft.bunoTrim.isEmpty)
-                    }
-                }
-                .padding(.horizontal, 6)
-            }
-
-            // Leave / close
-            HStack(spacing: 8) {
-                Button("Leave") {
-                    haptics.play(.remove)
-                    Task { await moon.leaveRoom() }
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
-                .buttonStyle(.plain)
-
-                if room.isHost {
-                    Button("Close room") {
-                        haptics.play(.remove)
-                        Task { await moon.closeRoom() }
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(.red.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
-                    .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 6)
+            DrawerRow(label: "Refresh", leading: .icon(.replay), selected: false, identifier: "party-refresh") {
+                Task {
+                    loading = true
+                    await party.refreshGroups()
+                    loading = false
+                }
+            }
         }
     }
 
-    private func sendChat() {
-        let text = chatDraft
-        chatDraft = ""
-        Task { await moon.sendChat(text) }
+    // MARK: In a party
+
+    @ViewBuilder private func active(_ group: BunoSyncPlay.Group) -> some View {
+        section(group.name) {
+            note(party.statusText)
+            ForEach(party.notices, id: \.self) { note($0) }
+        }
+        section("Watching (\(group.participants.count))") {
+            ForEach(Array(group.participants.enumerated()), id: \.offset) { _, name in
+                DrawerRow(label: name, detail: name == appModel.service?.session.userName ? "You" : nil,
+                          selected: false) {}
+                    .allowsHitTesting(false)
+            }
+        }
+        section("Party") {
+            DrawerRow(label: "Leave party", leading: .icon(.close), selected: false, identifier: "party-leave") {
+                haptics.play(.remove)
+                Task { await party.leave() }
+            }
+        }
+    }
+
+    // MARK: Pieces
+
+    private func section(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .playerFont(.drawerSection)
+                .foregroundStyle(.white.opacity(0.58))
+                .padding(.horizontal, 10)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 2) { rows() }
+        }
+    }
+
+    private func note(_ text: String, tint: Color = .white.opacity(0.7)) -> some View {
+        Text(text)
+            .playerFont(.drawerEmpty)
+            .foregroundStyle(tint)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+    }
+
+    private static func people(_ names: [String]) -> String {
+        switch names.count {
+        case 0: "Empty"
+        case 1...3: names.joined(separator: ", ")
+        default: names.prefix(2).joined(separator: ", ") + " and \(names.count - 2) more"
+        }
     }
 }

@@ -396,7 +396,7 @@ public final class AVPlayerEngine: PlayerEngine {
         }
         let step = NSNumber(value: PlayerTimelineMath.seekStep)
         commands.skipForwardCommand.preferredIntervals = [step]
-        commands.skipBackwardCommand.preferredIntervals = [step]
+        commands.skipBackwardCommand.preferredIntervals = [NSNumber(value: PlayerTimelineMath.seekBackStep)]
         commands.skipForwardCommand.addTarget { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -407,7 +407,7 @@ public final class AVPlayerEngine: PlayerEngine {
         commands.skipBackwardCommand.addTarget { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                Task { await self.seek(to: max(0, self.position - PlayerTimelineMath.seekStep)) }
+                Task { await self.seek(to: max(0, self.position - PlayerTimelineMath.seekBackStep)) }
             }
             return .success
         }

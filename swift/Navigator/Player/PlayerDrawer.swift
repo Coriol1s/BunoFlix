@@ -84,6 +84,7 @@ struct PlayerDrawer: View {
                     case .tracks: tracks
                     case .chapters: chapters
                     case .party: BunoWatchPartyView(model: model)
+                    case .quality: quality
                     }
                 }
                 .padding(.horizontal, 8)
@@ -160,12 +161,6 @@ struct PlayerDrawer: View {
                 .foregroundStyle(.white.opacity(0.65))
                 .padding(12)
         }
-        if model.canChangeStreamingQuality {
-            // a header keeps the row from reading as one more subtitle track
-            section("Video") {
-                PlayerQualityPicker(quality: model.streamingQuality, onSelect: model.selectStreamingQuality)
-            }
-        }
         BunoSubDLDrawerSection(model: model)
         // last, so the track lists keep their places; timing is the rarer change
         PlayerTimingSection(model: model, engine: engine)
@@ -210,6 +205,36 @@ struct PlayerDrawer: View {
                 .padding(.horizontal, 10)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 2) { rows() }
+        }
+    }
+
+    // MARK: Quality
+
+    // BunoFlix: every bitrate cap as a row, like the track lists. Original
+    // plays the file as it is; a cap makes the server convert when the file
+    // is above it.
+    @ViewBuilder private var quality: some View {
+        if let now = model.streamDescription {
+            section("Now playing") {
+                Text(now)
+                    .playerFont(.drawerEmpty)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+            }
+        }
+        section("Maximum bitrate") {
+            ForEach(StreamingQuality.allCases, id: \.self) { option in
+                DrawerRow(
+                    label: option == .original ? "Original" : option.title,
+                    detail: option == .original ? "No limit, plays the file as it is" : nil,
+                    selected: model.streamingQuality == option,
+                    identifier: "player-quality-\(option.rawValue)",
+                    selectedIdentifier: "player-quality-active"
+                ) {
+                    model.selectStreamingQuality(option)
+                }
+            }
         }
     }
 

@@ -14,20 +14,27 @@ struct PlaybackSettingsSection: View {
         if signedIn {
             AutoplaySection()
         }
+        BunoPlayerControlsSection()
+        BunoResumeSection()
         StillWatchingSection(showsHeader: !signedIn)
         StreamingQualitySection()
         #if os(iOS)
-        SeekLengthSection()
         TrickplaySection()
         #endif
         if signedIn {
             AudioSubtitleSettingsSection()
         }
         // next to the track languages, so all subtitle choices sit together
+        BunoTrackFallbackSection()
         SubtitleAppearanceSection()
         SkipActionsSection()
         OnlineSkipTimingsSection()
         PrefetchSection()
+        #if os(iOS)
+        if signedIn {
+            BunoWatchPartySettingsSection()
+        }
+        #endif
     }
 }
 
@@ -371,20 +378,3 @@ private extension SkipSegment.Source {
     }
 }
 
-
-/// BunoFlix: how far the skip buttons, arrow keys and lock-screen skips jump.
-private struct SeekLengthSection: View {
-    @AppStorage(PlayerTimelineMath.seekStepKey) private var step: Double = 10
-
-    var body: some View {
-        Section {
-            Picker("Skip back and forward", selection: $step) {
-                ForEach(PlayerTimelineMath.seekStepChoices, id: \.self) { value in
-                    Text("\(Int(value)) seconds").tag(value)
-                }
-            }
-        } footer: {
-            Text("Used by the player's skip buttons, the keyboard and the lock screen.")
-        }
-    }
-}

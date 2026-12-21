@@ -14,9 +14,11 @@ final class PlayerModel {
         case tracks
         case chapters
         case party
+        case quality
 
         var title: String {
             switch self {
+            case .quality: "Quality"
             case .tracks: "Audio & subtitles"
             case .chapters: "Chapters"
             case .party: "Watch party"
@@ -63,7 +65,9 @@ final class PlayerModel {
     private(set) var seekFeedback: SeekFeedback?
     // parity: player.hold-speed
     private(set) var speedBoost = false
-    var showTotalDuration = false
+    /// What the clock beside the bar shows; tapping it cycles. Starts at the Settings choice.
+    var timeDisplay: BunoPlayerPrefs.TimeDisplay = BunoPlayerPrefs.timeDisplay
+    var showTotalDuration: Bool { timeDisplay == .total }
     // parity: player.progress-report
     private(set) var progressed = false
 
@@ -122,9 +126,6 @@ final class PlayerModel {
     @ObservationIgnored private var closed = false
     @ObservationIgnored private var progressStart: Double?
     @ObservationIgnored private var chapterImagesStarted = false
-    @ObservationIgnored private var partyReadySent = false
-    @ObservationIgnored private var lastPartyReportAt: Double = 0
-    @ObservationIgnored private var partyScheduledTask: Task<Void, Never>?
 
     init(request: PlaybackRequest, appModel: AppModel, run: PlayerRun, prepared: PreparedEpisode? = nil) {
         let item = request.item
@@ -250,9 +251,7 @@ final class PlayerModel {
         run.stillWatching.preset = preferences.stillWatching
         beginOpen()
         startLoop()
-        BunoMoonbase.shared.onTransportCommand = { [weak self] cmd in
-            self?.handlePartyCommand(cmd)
-        }
+        BunoSyncPlay.shared.player = self
         // A downloaded episode must not request an online next episode.
         guard downloadID == nil else { return }
         startContinuation()
@@ -378,6 +377,9 @@ final class PlayerModel {
                 session.startSeconds = initialStartSeconds
             } else if let start = PlayerLaunchHook.startOverride(itemID: item.id, duration: session.durationSeconds) {
                 session.startSeconds = start
+            } else if session.startSeconds > 1, BunoPlayerPrefs.resumeRewind > 0 {
+                // BunoFlix: back up a little when resuming, to pick the thread up again.
+                session.startSeconds = max(0, session.startSeconds - BunoPlayerPrefs.resumeRewind)
             }
             // avplayer plays the server's hls; aether only direct plays here.
             if engine.client == .aether, session.method != .directPlay {
@@ -401,6 +403,9 @@ final class PlayerModel {
             if let resume {
                 engine.videoFit = resume.fit
                 engine.setRate(resume.rate)
+            } else {
+                engine.videoFit = BunoPlayerPrefs.defaultFit
+                if BunoPlayerPrefs.rememberSpeed, BunoPlayerPrefs.lastSpeed != 1 { engine.setRate(BunoPlayerPrefs.lastSpeed) }
             }
             try await engine.load(PlayerLoadRequest(session: session, nowPlaying: nowPlaying, autoplay: resume?.autoplay ?? true))
             guard !closed, !Task.isCancelled, self.engine === engine else { return }
@@ -484,8 +489,7 @@ final class PlayerModel {
             SkipSegmentPlan.completesItem(position: $0.ended ? $0.duration : $0.position, duration: $0.duration, creditsStart: creditsStart)
         } == true
         closed = true
-        partyScheduledTask?.cancel()
-        BunoMoonbase.shared.onTransportCommand = nil
+        BunoSyncPlay.shared.playerClosed(self)
         secondarySubtitle.cancel()
         loop?.cancel()
         startTask?.cancel()
@@ -624,13 +628,7 @@ final class PlayerModel {
 
         setIdleTimer(disabled: engine.isPlaying)
         report(engine: engine, now: now)
-        if BunoMoonbase.shared.activeRoom != nil, engine.hasFirstFrame {
-            if !partyReadySent || now - lastPartyReportAt >= 5 {
-                partyReadySent = true
-                lastPartyReportAt = now
-                syncPartyState(isReady: true)
-            }
-        }
+        if BunoSyncPlay.shared.inGroup { BunoSyncPlay.shared.tick(self) }
     }
 
     private func report(engine: any PlayerEngine, now: Double) {
@@ -694,12 +692,13 @@ final class PlayerModel {
     func togglePlay() {
         guard let engine else { return }
         let wantPlay = !engine.isPlaying
-        if let room = BunoMoonbase.shared.activeRoom {
-            if room.canControl {
-                Task { await BunoMoonbase.shared.sendTransportRequest(action: wantPlay ? "play" : "pause", positionSeconds: effectiveTime) }
-            }
-            if wantPlay { engine.play() } else { engine.pause() }
+        if BunoSyncPlay.shared.inGroup {
+            // the party plays and pauses everyone together, this device included.
+            if wantPlay { BunoSyncPlay.shared.requestPlay() } else { BunoSyncPlay.shared.requestPause() }
         } else {
+            if wantPlay, BunoPlayerPrefs.unpauseRewind > 0, engine.hasFirstFrame {
+                engineSeek(to: effectiveTime - BunoPlayerPrefs.unpauseRewind)
+            }
             if wantPlay { engine.play() } else { engine.pause() }
         }
         showChrome()
@@ -709,90 +708,10 @@ final class PlayerModel {
     /// are offered again.
     func seek(to time: Double) {
         guard let target = engineSeek(to: time) else { return }
-        if let room = BunoMoonbase.shared.activeRoom, room.canControl {
-            Task { await BunoMoonbase.shared.sendTransportRequest(action: "seek", positionSeconds: target) }
-        }
+        if BunoSyncPlay.shared.inGroup { BunoSyncPlay.shared.requestSeek(target) }
         skipState.rearm(afterSeekTo: target)
         undoUntil = nil
         bumpAutoHide()
-    }
-
-    func syncPartyState(isReady: Bool, commandId: String? = nil) {
-        guard BunoMoonbase.shared.activeRoom != nil else { return }
-        let pos = effectiveTime
-        let paused = !(engine?.isPlaying ?? false)
-        let status = (engine?.isBuffering ?? false) ? "buffering" : (isReady ? "in_sync" : "joining")
-        Task {
-            await BunoMoonbase.shared.sendStateReport(
-                positionSeconds: pos,
-                isPaused: paused,
-                isReady: isReady,
-                commandId: commandId,
-                status: status
-            )
-        }
-    }
-
-    private func handlePartyCommand(_ cmd: BunoMoonbase.TransportCommand) {
-        guard !closed else { return }
-        partyScheduledTask?.cancel()
-        let nowServer = Date().timeIntervalSince1970 + BunoMoonbase.shared.clockOffset
-        let delay = max(0, (cmd.executeAt ?? nowServer) - nowServer)
-        partyScheduledTask = Task { @MainActor [weak self] in
-            if delay > 0.02, delay < 15 {
-                try? await Task.sleep(for: .seconds(delay))
-            }
-            guard let self, !self.closed, !Task.isCancelled, let engine = self.engine else { return }
-            let targetPos = cmd.positionSeconds
-            if abs(self.effectiveTime - targetPos) > 1.2 || cmd.action == "seek" {
-                _ = self.engineSeek(to: targetPos)
-            }
-            switch cmd.action {
-            case "play": engine.play()
-            case "pause": engine.pause()
-            default:
-                if cmd.playbackState == "playing" { engine.play() }
-                else if cmd.playbackState == "paused" { engine.pause() }
-            }
-            self.syncPartyState(isReady: engine.hasFirstFrame, commandId: cmd.commandId)
-        }
-    }
-
-    /// Reopens the current stream at the same position so newly uploaded
-    /// external subtitles (e.g. from SubDL) appear in the track picker.
-    func reloadTracksAfterSubtitleUpload() {
-        guard !closed, let engine, let session else { return }
-        startTask?.cancel()
-        startTask = nil
-        let resume = QualityResume(
-            position: effectiveTime,
-            autoplay: engine.status != .paused,
-            rate: speedBoost ? savedRate : engine.rate,
-            fit: engine.videoFit,
-            tracks: trackSelection.current(engine: engine, session: session)
-        )
-        qualityResume = resume
-        mediaSourceID = session.mediaSourceID
-        enqueueStop(position: resume.position)
-        scrubPreviews.reset()
-        chapterPreviews.close()
-        engine.stop()
-        self.engine = nil
-        self.session = nil
-        pendingSeek = nil
-        scrubbing = false
-        scrubTime = nil
-        speedBoost = false
-        progressed = false
-        progressStart = nil
-        chapterImagesStarted = false
-        preloadTask?.cancel()
-        preloadTask = nil
-        preparedNext = nil
-        prepared?.session = nil
-        closeDrawer()
-        bumpAutoHide()
-        beginOpen()
     }
 
     /// Moves the playhead without counting as the viewer's seek, for skips.
@@ -813,7 +732,7 @@ final class PlayerModel {
     }
 
     private func flashSeekFeedback(forward: Bool) {
-        let step = Int(PlayerTimelineMath.seekStep)
+        let step = Int(forward ? PlayerTimelineMath.seekStep : PlayerTimelineMath.seekBackStep)
         let amount = seekFeedback.map { $0.forward == forward ? $0.amount + step : step } ?? step
         seekFeedback = SeekFeedback(forward: forward, amount: amount)
         feedbackTask?.cancel()
@@ -845,7 +764,7 @@ final class PlayerModel {
         switch PlayerTimelineMath.doubleTapZone(x: x, width: width) {
         case .backward:
             PlayerHaptics.selection()
-            seek(by: -PlayerTimelineMath.seekStep)
+            seek(by: -PlayerTimelineMath.seekBackStep)
         case .forward:
             PlayerHaptics.selection()
             seek(by: PlayerTimelineMath.seekStep)
@@ -883,6 +802,7 @@ final class PlayerModel {
 
     func setSpeed(_ rate: Double) {
         engine?.setRate(rate)
+        UserDefaults.standard.set(rate, forKey: BunoPlayerPrefs.Key.lastSpeed)
         bumpAutoHide()
     }
 
@@ -963,7 +883,8 @@ final class PlayerModel {
     func toggleTimeDisplay() {
         guard controlsVisible else { return }
         PlayerHaptics.selection()
-        showTotalDuration.toggle()
+        let all = BunoPlayerPrefs.TimeDisplay.allCases
+        timeDisplay = all[((all.firstIndex(of: timeDisplay) ?? 0) + 1) % all.count]
         bumpAutoHide()
     }
 
@@ -1308,5 +1229,37 @@ extension PlayerModel {
             urls.append(backdrop)
         }
         return urls
+    }
+}
+
+extension PlayerModel {
+    /// "Direct play · 4K HEVC …", for the quality drawer.
+    var streamDescription: String? {
+        guard let session else { return nil }
+        let method = switch session.method {
+        case .directPlay: "Direct play"
+        case .directStream: "Direct stream"
+        case .transcode: "Converting on the server"
+        }
+        return [method, session.technicalLine].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+// MARK: Watch party (Jellyfin SyncPlay)
+
+extension PlayerModel: BunoSyncPlayer {
+    var syncItemID: String { item.id }
+    var syncPosition: Double { effectiveTime }
+    var syncIsPlaying: Bool { engine?.isPlaying ?? false }
+    var syncIsReady: Bool { (engine?.hasFirstFrame ?? false) && !(engine?.isBuffering ?? true) }
+    func syncPlay() { engine?.play() }
+    func syncPause() { engine?.pause() }
+    func syncSeek(_ seconds: Double) {
+        engineSeek(to: seconds)
+        skipState.rearm(afterSeekTo: seconds)
+    }
+    func syncRate(_ rate: Double) {
+        guard !speedBoost else { return }
+        engine?.setRate(rate)
     }
 }
