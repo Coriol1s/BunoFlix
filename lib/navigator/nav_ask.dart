@@ -894,7 +894,13 @@ class _AskOverlayState extends State<_AskOverlay> {
                 child: CircularProgressIndicator(strokeWidth: 2, color: Nav.textMuted),
               ),
               const SizedBox(width: 8),
-              Text('Thinking…', style: Nav.style(13, color: Nav.textMuted)),
+              ValueListenableBuilder<String?>(
+                valueListenable: NavSceneFinder.progress,
+                builder: (_, step, _) => Text(
+                  step ?? 'Thinking…',
+                  style: Nav.style(13, color: Nav.textMuted),
+                ),
+              ),
             ],
           ),
         if (card != null) ...[

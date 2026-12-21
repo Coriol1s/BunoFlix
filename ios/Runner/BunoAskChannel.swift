@@ -50,7 +50,7 @@ final class BunoAskChannel: NSObject {
     case "listenStop":
       listener.stop()
       result(nil)
-    case "prewarm", "route", "pick", "pickScene", "planScene", "answer":
+    case "prewarm", "route", "pick", "pickScene", "planScene", "rateChunk", "answer":
       #if canImport(FoundationModels)
       if #available(iOS 26.0, *) {
         if call.method == "prewarm" {
@@ -75,6 +75,11 @@ final class BunoAskChannel: NSObject {
                 args["question"] as? String ?? "",
                 moments: args["moments"] as? [[String: Any]] ?? [],
                 plot: args["plot"] as? String ?? "")
+            case "rateChunk":
+              value = try await BunoAskModel.rateChunk(
+                args["question"] as? String ?? "",
+                plot: args["plot"] as? String ?? "",
+                text: args["text"] as? String ?? "")
             case "planScene":
               value = try await BunoAskModel.planScene(
                 args["question"] as? String ?? "",
@@ -251,6 +256,13 @@ struct BunoAskMoment {
 
 @available(iOS 26.0, *)
 @Generable
+struct BunoChunkRating {
+  @Guide(description: "How likely it is that the moment happens in this stretch of dialogue, from 0 (not at all) to 10 (certainly).", .range(0...10))
+  var score: Int
+}
+
+@available(iOS 26.0, *)
+@Generable
 struct BunoScenePlan {
   @Guide(description: "The number of the plot sentence that describes the moment the person wants, copied exactly. -1 if no sentence fits.")
   var sentence: Int
@@ -325,6 +337,24 @@ enum BunoAskModel {
       .filter { valid.contains($0.id) }
       .map { ["id": $0.id, "why": $0.why] }
     return ["reply": response.content.reply, "picks": picks]
+  }
+
+  static func rateChunk(_ question: String, plot: String, text: String) async throws -> [String: Any] {
+    let plotLine = plot.isEmpty ? "" : "From the plot, what happens then: " + plot + "\n"
+    let prompt = """
+      The person wants this moment in a film: \(question)
+      \(plotLine)
+      Here is about ten minutes of the film's dialogue, in order:
+      \(text)
+
+      How likely is it that the moment happens during this stretch?
+      """
+    let r = try await LanguageModelSession(model: .default, instructions: instructions).respond(
+      to: prompt,
+      generating: BunoChunkRating.self,
+      options: GenerationOptions(temperature: 0)
+    ).content
+    return ["score": r.score]
   }
 
   static func planScene(

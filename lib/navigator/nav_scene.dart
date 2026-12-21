@@ -63,6 +63,10 @@ class _Transcript {
 class NavSceneFinder {
   NavSceneFinder._();
 
+  /// What a long search is doing, for Ask Buno to show ("Reading the
+  /// script… 4 of 14"). Null when there's nothing to say.
+  static final progress = ValueNotifier<String?>(null);
+
   static final _dio = Dio(
     BaseOptions(
       connectTimeout: const Duration(seconds: 10),
@@ -113,7 +117,8 @@ class NavSceneFinder {
     // A remembered line: match it in the dialogue.
     if (quote.isNotEmpty && cues.isNotEmpty) {
       final matches = _matchQuote(cues, quote);
-      if (matches.isNotEmpty) {
+      // The line itself, word for word, is as sure as it gets.
+      if (matches.isNotEmpty && matches.first.score >= 1) {
         await _choose(matches, channel, question, '');
         return NavSceneResult(full, matches, note: transcript.note);
       }
@@ -160,11 +165,27 @@ class NavSceneFinder {
     }
 
     final matches = _matchDescription(full, cues, runtime, keywords, lines, at);
-    if (matches.isEmpty) {
+    final sure = matches.isNotEmpty &&
+        matches.first.score >= 1.5 &&
+        (matches.length < 2 || matches[0].score - matches[1].score >= 0.3);
+    if (sure) {
+      await _choose(matches, channel, question, plotLine, always: true);
+      return NavSceneResult(full, matches, note: transcript.note);
+    }
+
+    // Not sure: have the model read the whole script, ten minutes at a time.
+    final total = runtime?.inMilliseconds.toDouble() ?? cues.last.end * 1000;
+    final read = await _readScript(cues, channel, question, plotLine, at, total);
+    if (read.isEmpty && matches.isEmpty) {
       return NavSceneResult(full, const [], problem: "I couldn't find that scene.", note: transcript.note);
     }
-    await _choose(matches, channel, question, plotLine, always: true);
-    return NavSceneResult(full, matches, note: transcript.note);
+    final merged = [
+      ...read,
+      for (final m in matches)
+        if (read.every((r) => (r.at - m.at).inSeconds.abs() > 45)) m,
+    ].take(6).toList();
+    if (read.isEmpty) await _choose(merged, channel, question, plotLine, always: true);
+    return NavSceneResult(full, merged, note: transcript.note);
   }
 
   // ── Loading ─────────────────────────────────────────────────────────────
@@ -495,6 +516,152 @@ class NavSceneFinder {
         .where((c) => (c.$1 - s).abs() < 120)
         .fold<(double, String)?>(null, (best, c) => best == null || (c.$1 - s).abs() < (best.$1 - s).abs() ? c : best);
     return near == null ? at : Duration(milliseconds: (near.$1 * 1000).round());
+  }
+
+  // ── Reading the script ──────────────────────────────────────────────────
+
+  static String _clean(String t) => t.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  /// The dialogue in stretches of about ten minutes, each short enough for
+  /// the on-device model to read in one go.
+  static List<List<SubtitleCue>> _chunks(List<SubtitleCue> cues) {
+    final out = <List<SubtitleCue>>[];
+    var current = <SubtitleCue>[];
+    var chars = 0;
+    for (final c in cues) {
+      final len = _clean(c.text).length + 1;
+      if (current.isNotEmpty &&
+          (c.start - current.first.start > 600 || chars + len > 4800)) {
+        out.add(current);
+        current = [];
+        chars = 0;
+      }
+      current.add(c);
+      chars += len;
+    }
+    if (current.isNotEmpty) out.add(current);
+    return out;
+  }
+
+  static String _clock(double seconds) {
+    final s = seconds.round();
+    final h = s ~/ 3600, m = (s % 3600) ~/ 60;
+    return h > 0 ? '${h}h${m.toString().padLeft(2, '0')}' : '${m}m';
+  }
+
+  /// Rates every stretch of dialogue, then narrows the best ones down to a
+  /// minute and then to a line. Best first.
+  static Future<List<NavSceneMatch>> _readScript(
+    List<SubtitleCue> cues,
+    MethodChannel channel,
+    String question,
+    String plotLine,
+    double? at,
+    double totalMs,
+  ) async {
+    final chunks = _chunks(cues);
+    final rated = <(int, double)>[];
+    try {
+      for (var i = 0; i < chunks.length; i++) {
+        progress.value = 'Reading the script… ${i + 1} of ${chunks.length}';
+        final text = chunks[i].map((c) => _clean(c.text)).join('\n');
+        try {
+          final raw = await channel.invokeMethod<Map>('rateChunk', {
+            'question': question,
+            'plot': plotLine,
+            'text': text,
+          });
+          var score = ((raw?['score'] as num?) ?? 0).toDouble();
+          // Where the plot puts it nudges, but never outweighs, the reading.
+          if (at != null) {
+            final mid = (chunks[i].first.start + chunks[i].last.end) / 2 * 1000 / totalMs;
+            score += 2 * math.exp(-math.pow(mid - at, 2) / (2 * 0.12 * 0.12));
+          }
+          rated.add((i, score));
+        } catch (e) {
+          debugPrint('[NavScene] rate $i: $e');
+        }
+      }
+      if (rated.isEmpty) return const [];
+      rated.sort((a, b) => b.$2.compareTo(a.$2));
+      // The runner-up is read too when it scored close.
+      final top = [
+        rated.first.$1,
+        if (rated.length > 1 && rated.first.$2 - rated[1].$2 < 2.5) rated[1].$1,
+      ];
+
+      final out = <NavSceneMatch>[];
+      for (final (n, index) in top.indexed) {
+        progress.value = n == 0 ? 'Found the part, finding the moment…' : 'Checking one more part…';
+        final chunk = chunks[index];
+        // About a minute of dialogue each.
+        final windows = <List<SubtitleCue>>[];
+        for (final c in chunk) {
+          if (windows.isEmpty || c.start - windows.last.first.start > 60) windows.add([]);
+          windows.last.add(c);
+        }
+        final order = await _rank(
+          channel,
+          question,
+          plotLine,
+          [
+            for (final w in windows)
+              '(${_clock(w.first.start)}) ${_cut(w.map((c) => _clean(c.text)).join(' '), 420)}',
+          ],
+        );
+        final best = windows[order.first];
+        // Then the line inside that minute where it starts.
+        final lineOrder = await _rank(
+          channel,
+          question,
+          plotLine,
+          [for (final c in best) _cut(_clean(c.text), 160)],
+        );
+        final cue = best[lineOrder.first];
+        out.add(NavSceneMatch(_at(cue), _join(best, best.indexOf(cue), 4), 3 - n.toDouble()));
+        // The other likely minutes of the best part follow, for Next match.
+        if (n == 0) {
+          for (final o in order.skip(1).take(2)) {
+            out.add(NavSceneMatch(_at(windows[o].first), _join(windows[o], 0, 4), 1));
+          }
+        }
+      }
+      // Best part's pick, the runner-up part's pick, then the near misses.
+      out.sort((a, b) => b.score.compareTo(a.score));
+      return out;
+    } finally {
+      progress.value = null;
+    }
+  }
+
+  static String _cut(String s, int max) => s.length <= max ? s : '${s.substring(0, max)}…';
+
+  /// The model's pick first, then the rest in order.
+  static Future<List<int>> _rank(
+    MethodChannel channel,
+    String question,
+    String plotLine,
+    List<String> lines,
+  ) async {
+    final order = List<int>.generate(lines.length, (i) => i);
+    if (lines.length < 2) return order;
+    try {
+      final raw = await channel.invokeMethod<Map>('pickScene', {
+        'question': question,
+        'plot': plotLine,
+        'moments': [
+          for (var i = 0; i < lines.length; i++) {'index': i, 'line': lines[i]},
+        ],
+      });
+      final pick = (raw?['index'] as num?)?.toInt();
+      if (pick != null && pick > 0 && pick < lines.length) {
+        order.remove(pick);
+        order.insert(0, pick);
+      }
+    } catch (e) {
+      debugPrint('[NavScene] rank: $e');
+    }
+    return order;
   }
 
   /// A clear winner stays first; a close call, or any described moment, goes
