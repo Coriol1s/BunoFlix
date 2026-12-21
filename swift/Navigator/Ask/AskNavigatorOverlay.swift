@@ -287,7 +287,12 @@ private struct AskNavigatorPanel: View {
     /// The mark, field and send button share one glass capsule.
     private func composer(_ conversation: AskNavigatorConversation) -> some View {
         HStack(spacing: Spacing.m) {
-            NavigatorMark(size: 22)
+            Image("ask-buno")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 22, height: 22)
+                .foregroundStyle(Palette.foreground)
             TextField("", text: $draft, prompt: navigatorPrompt(placeholder))
                 .foregroundStyle(Palette.foreground)
                 .focused($composerFocused)
@@ -590,7 +595,12 @@ private struct AskUnavailableView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             HStack(spacing: Spacing.s) {
-                NavigatorMark(size: 20)
+                Image("ask-buno")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 20, height: 20)
+                    .foregroundStyle(Palette.foreground)
                 Text(title)
                     .navigatorFont(.headline)
                     .foregroundStyle(Palette.foreground)
@@ -611,8 +621,8 @@ private struct AskUnavailableView: View {
 
     private var message: String {
         availability == .preparing
-            ? "Ask Navigator runs on Apple’s on-device model, which is still downloading. Try again in a few minutes."
-            : "Ask Navigator runs on Apple’s on-device model. Turn on Apple Intelligence in the Settings app to use it."
+            ? "Ask Buno runs on Apple’s on-device model, which is still downloading. Try again in a few minutes."
+            : "Ask Buno runs on Apple’s on-device model. Turn on Apple Intelligence in the Settings app to use it."
     }
 }
 

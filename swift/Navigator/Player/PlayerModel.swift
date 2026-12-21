@@ -13,11 +13,13 @@ final class PlayerModel {
     enum Drawer: String {
         case tracks
         case chapters
+        case party
 
         var title: String {
             switch self {
             case .tracks: "Audio & subtitles"
             case .chapters: "Chapters"
+            case .party: "Watch party"
             }
         }
     }
@@ -30,6 +32,8 @@ final class PlayerModel {
     let item: MediaItem
     // parity: player.offline
     private let downloadID: UUID?
+    /// Optional start offset (e.g. from Ask Buno scene finding).
+    private let initialStartSeconds: Double?
     /// The version to play, or nil for the server's default.
     private(set) var mediaSourceID: String?
     let metadata: PlayerMetadata
@@ -118,11 +122,15 @@ final class PlayerModel {
     @ObservationIgnored private var closed = false
     @ObservationIgnored private var progressStart: Double?
     @ObservationIgnored private var chapterImagesStarted = false
+    @ObservationIgnored private var partyReadySent = false
+    @ObservationIgnored private var lastPartyReportAt: Double = 0
+    @ObservationIgnored private var partyScheduledTask: Task<Void, Never>?
 
     init(request: PlaybackRequest, appModel: AppModel, run: PlayerRun, prepared: PreparedEpisode? = nil) {
         let item = request.item
         self.item = item
         downloadID = request.downloadID
+        initialStartSeconds = request.startSeconds
         mediaSourceID = request.mediaSourceID
         self.appModel = appModel
         self.run = run
@@ -242,6 +250,9 @@ final class PlayerModel {
         run.stillWatching.preset = preferences.stillWatching
         beginOpen()
         startLoop()
+        BunoMoonbase.shared.onTransportCommand = { [weak self] cmd in
+            self?.handlePartyCommand(cmd)
+        }
         // A downloaded episode must not request an online next episode.
         guard downloadID == nil else { return }
         startContinuation()
@@ -363,6 +374,8 @@ final class PlayerModel {
             guard !closed, !Task.isCancelled else { return }
             if let resume = qualityResume {
                 session.startSeconds = resume.position
+            } else if let initialStartSeconds {
+                session.startSeconds = initialStartSeconds
             } else if let start = PlayerLaunchHook.startOverride(itemID: item.id, duration: session.durationSeconds) {
                 session.startSeconds = start
             }
@@ -471,6 +484,8 @@ final class PlayerModel {
             SkipSegmentPlan.completesItem(position: $0.ended ? $0.duration : $0.position, duration: $0.duration, creditsStart: creditsStart)
         } == true
         closed = true
+        partyScheduledTask?.cancel()
+        BunoMoonbase.shared.onTransportCommand = nil
         secondarySubtitle.cancel()
         loop?.cancel()
         startTask?.cancel()
@@ -609,6 +624,13 @@ final class PlayerModel {
 
         setIdleTimer(disabled: engine.isPlaying)
         report(engine: engine, now: now)
+        if BunoMoonbase.shared.activeRoom != nil, engine.hasFirstFrame {
+            if !partyReadySent || now - lastPartyReportAt >= 5 {
+                partyReadySent = true
+                lastPartyReportAt = now
+                syncPartyState(isReady: true)
+            }
+        }
     }
 
     private func report(engine: any PlayerEngine, now: Double) {
@@ -671,7 +693,15 @@ final class PlayerModel {
 
     func togglePlay() {
         guard let engine else { return }
-        if engine.isPlaying { engine.pause() } else { engine.play() }
+        let wantPlay = !engine.isPlaying
+        if let room = BunoMoonbase.shared.activeRoom {
+            if room.canControl {
+                Task { await BunoMoonbase.shared.sendTransportRequest(action: wantPlay ? "play" : "pause", positionSeconds: effectiveTime) }
+            }
+            if wantPlay { engine.play() } else { engine.pause() }
+        } else {
+            if wantPlay { engine.play() } else { engine.pause() }
+        }
         showChrome()
     }
 
@@ -679,9 +709,90 @@ final class PlayerModel {
     /// are offered again.
     func seek(to time: Double) {
         guard let target = engineSeek(to: time) else { return }
+        if let room = BunoMoonbase.shared.activeRoom, room.canControl {
+            Task { await BunoMoonbase.shared.sendTransportRequest(action: "seek", positionSeconds: target) }
+        }
         skipState.rearm(afterSeekTo: target)
         undoUntil = nil
         bumpAutoHide()
+    }
+
+    func syncPartyState(isReady: Bool, commandId: String? = nil) {
+        guard BunoMoonbase.shared.activeRoom != nil else { return }
+        let pos = effectiveTime
+        let paused = !(engine?.isPlaying ?? false)
+        let status = (engine?.isBuffering ?? false) ? "buffering" : (isReady ? "in_sync" : "joining")
+        Task {
+            await BunoMoonbase.shared.sendStateReport(
+                positionSeconds: pos,
+                isPaused: paused,
+                isReady: isReady,
+                commandId: commandId,
+                status: status
+            )
+        }
+    }
+
+    private func handlePartyCommand(_ cmd: BunoMoonbase.TransportCommand) {
+        guard !closed else { return }
+        partyScheduledTask?.cancel()
+        let nowServer = Date().timeIntervalSince1970 + BunoMoonbase.shared.clockOffset
+        let delay = max(0, (cmd.executeAt ?? nowServer) - nowServer)
+        partyScheduledTask = Task { @MainActor [weak self] in
+            if delay > 0.02, delay < 15 {
+                try? await Task.sleep(for: .seconds(delay))
+            }
+            guard let self, !self.closed, !Task.isCancelled, let engine = self.engine else { return }
+            let targetPos = cmd.positionSeconds
+            if abs(self.effectiveTime - targetPos) > 1.2 || cmd.action == "seek" {
+                _ = self.engineSeek(to: targetPos)
+            }
+            switch cmd.action {
+            case "play": engine.play()
+            case "pause": engine.pause()
+            default:
+                if cmd.playbackState == "playing" { engine.play() }
+                else if cmd.playbackState == "paused" { engine.pause() }
+            }
+            self.syncPartyState(isReady: engine.hasFirstFrame, commandId: cmd.commandId)
+        }
+    }
+
+    /// Reopens the current stream at the same position so newly uploaded
+    /// external subtitles (e.g. from SubDL) appear in the track picker.
+    func reloadTracksAfterSubtitleUpload() {
+        guard !closed, let engine, let session else { return }
+        startTask?.cancel()
+        startTask = nil
+        let resume = QualityResume(
+            position: effectiveTime,
+            autoplay: engine.status != .paused,
+            rate: speedBoost ? savedRate : engine.rate,
+            fit: engine.videoFit,
+            tracks: trackSelection.current(engine: engine, session: session)
+        )
+        qualityResume = resume
+        mediaSourceID = session.mediaSourceID
+        enqueueStop(position: resume.position)
+        scrubPreviews.reset()
+        chapterPreviews.close()
+        engine.stop()
+        self.engine = nil
+        self.session = nil
+        pendingSeek = nil
+        scrubbing = false
+        scrubTime = nil
+        speedBoost = false
+        progressed = false
+        progressStart = nil
+        chapterImagesStarted = false
+        preloadTask?.cancel()
+        preloadTask = nil
+        preparedNext = nil
+        prepared?.session = nil
+        closeDrawer()
+        bumpAutoHide()
+        beginOpen()
     }
 
     /// Moves the playhead without counting as the viewer's seek, for skips.

@@ -30,6 +30,7 @@ struct AskContext: Equatable {
 /// and it cannot open while the overlay is still on screen.
 enum AskDestination: Equatable {
     case route(Route, artwork: TitleArtwork?)
+    case playAt(MediaItem, seconds: Double, artwork: PlayerArtwork?)
 }
 
 /// Which part of a title to play. All nil plays a movie, or continues a
@@ -145,6 +146,152 @@ final class AskNavigatorActions: AskToolActions {
         guard let appearance = AppearancePreference(rawValue: mode) else { return "unknownMode" }
         settings.appearance = appearance
         return "changed: The app now uses the \(appearance.title.lowercased()) appearance."
+    }
+
+    func playScene(title: String?, year: Int?, scene: String) async -> String {
+        guard let service = app.service, let jf = app.buno else {
+            return "notSignedIn: Playback needs a Jellyfin server."
+        }
+        let targetItem: MediaItem
+        let catalog: CatalogTitle?
+        if let title = title?.trimmed, !isOnScreen(title, year: year) {
+            switch await find(title, year: year, preferLibrary: true) {
+            case let .found(entry):
+                guard let id = await libraryItemID(for: entry) else { return AskToolReply.notInLibrary(entry.title.name) }
+                let stub = MediaItem(id: id, kind: entry.title.kind == .movie ? .movie : .series, name: entry.title.name,
+                                     overview: entry.title.overview, year: entry.title.year)
+                targetItem = (try? await service.playTarget(for: stub)) ?? stub
+                catalog = entry.title
+            case .missing:
+                return AskToolReply.notFound(title)
+            case .failed:
+                return AskToolReply.searchFailed
+            }
+        } else {
+            guard let item = context.libraryItem else {
+                return context.name.map { "notInLibrary: \($0) is not in your library." } ?? AskToolReply.noTitle
+            }
+            targetItem = (try? await service.playTarget(for: item)) ?? item
+            catalog = context.title
+        }
+
+        onActivity("Finding that scene…")
+        guard let match = await BunoSceneFinder.findScene(
+            item: targetItem,
+            catalog: catalog,
+            scene: scene,
+            jellyfin: jf,
+            onStatus: { [weak self] msg in self?.onActivity(msg) }
+        ) else {
+            return "sceneNotFound: Could not find that scene in \(targetItem.name)."
+        }
+
+        let logoURL = await logo(for: catalog)
+        let artwork = catalog.map { PlayerArtwork(backdrop: ArtworkURL.hero($0).first, logo: logoURL) }
+        onDestination(.playAt(targetItem, seconds: match.startSeconds, artwork: artwork))
+        let mins = Int(match.startSeconds) / 60
+        let secs = Int(match.startSeconds) % 60
+        let note = match.note.map { " (\($0))" } ?? ""
+        return "playing: Playing \(targetItem.name) from \(mins):\(String(format: "%02d", secs))\(note)."
+    }
+
+    func playNextEpisode(show: String?) async -> String {
+        guard let service = app.service else {
+            return "notSignedIn: Playback needs a Jellyfin server."
+        }
+        let targetShow: MediaItem
+        let catalog: CatalogTitle?
+        if let show = show?.trimmed, !isOnScreen(show, year: nil) {
+            switch await find(show, year: nil, preferLibrary: true) {
+            case let .found(entry):
+                guard let id = await libraryItemID(for: entry) else { return AskToolReply.notInLibrary(entry.title.name) }
+                targetShow = MediaItem(id: id, kind: .series, name: entry.title.name, overview: entry.title.overview, year: entry.title.year)
+                catalog = entry.title
+            case .missing:
+                return AskToolReply.notFound(show)
+            case .failed:
+                return AskToolReply.searchFailed
+            }
+        } else {
+            guard let item = context.libraryItem else { return AskToolReply.noTitle }
+            targetShow = item
+            catalog = context.title
+        }
+        do {
+            let target = try await service.playTarget(for: targetShow)
+            let logoURL = await logo(for: catalog)
+            let artwork = catalog.map { PlayerArtwork(backdrop: ArtworkURL.hero($0).first, logo: logoURL) }
+            onDestination(.route(.player(target, artwork: artwork), artwork: nil))
+            if let s = target.seasonNumber, let e = target.episodeNumber {
+                return AskToolReply.playing("\(targetShow.name) S\(s) E\(e)")
+            }
+            return AskToolReply.playing(target.name)
+        } catch {
+            return "playFailed: Could not start the next episode of \(targetShow.name)."
+        }
+    }
+
+    func requestTitle(title: String, year: Int?, kind: String?) async -> String {
+        let cfg = BunoConfig.shared
+        let key = cfg.seerrApiKey.bunoTrim
+        guard !key.isEmpty, let base = await BunoNetwork.firstReachable(cfg.seerrCandidates, path: "/api/v1/status") else {
+            return "notConfigured: Add your Seerr address and API key in Settings › BunoFlix to request titles."
+        }
+        onActivity("Requesting “\(title)”…")
+        let mediaKind: CatalogKind? = {
+            switch kind?.lowercased() {
+            case "movie": return .movie
+            case "tv", "show", "series": return .series
+            default: return nil
+            }
+        }()
+        guard case let .found(entry) = await find(title, year: year, preferLibrary: false) else {
+            return AskToolReply.notFound(title)
+        }
+        var tmdb = entry.title.tmdbID
+        if tmdb == nil, let full = try? await metadata.title(kind: entry.title.kind, imdbID: entry.title.id) {
+            tmdb = full.tmdbID
+        }
+        guard let tmdb else { return "notFound: Could not find a TMDB ID for \(entry.title.name)." }
+        let mediaType = (mediaKind ?? entry.title.kind) == .movie ? "movie" : "tv"
+        guard let url = BunoHTTP.url(base, "/api/v1/request") else { return "failed: Bad Seerr URL." }
+        var body: JSONObject = ["mediaType": mediaType, "mediaId": tmdb]
+        if mediaType == "tv" { body["seasons"] = "all" }
+        var headers = ["X-Api-Key": key, "Accept": "application/json"]
+        if let uid = Int(cfg.seerrUserId.bunoTrim) { body["userId"] = uid }
+        guard let res = await BunoHTTP.send(BunoHTTP.request(url, method: "POST", headers: headers, json: body)) else {
+            return "failed: Could not reach Seerr."
+        }
+        if (200..<300).contains(res.status) {
+            return "requested: Requested \(entry.title.name) on Seerr."
+        }
+        if res.status == 409 {
+            return "alreadyRequested: \(entry.title.name) is already requested or available."
+        }
+        return "failed: Seerr returned status \(res.status)."
+    }
+
+    func recommend(topic: String?) async -> String {
+        let sections = app.homeStore.content?.sections ?? []
+        let allEntries = sections.flatMap(\.items)
+        guard !allEntries.isEmpty else {
+            return "empty: No Home recommendations are loaded yet."
+        }
+        let needle = (topic?.bunoTrim ?? "").lowercased()
+        let matches: [CatalogEntry]
+        if needle.isEmpty {
+            matches = Array(sections.filter { $0.id.hasPrefix("buno:") }.flatMap(\.items).prefix(5))
+        } else {
+            let filtered = allEntries.filter { entry in
+                let hay = ([entry.title.name, entry.title.overview ?? ""] + (entry.title.genres ?? [])).joined(separator: " ").lowercased()
+                return hay.contains(needle)
+            }
+            matches = Array((filtered.isEmpty ? sections.filter { $0.id.hasPrefix("buno:") }.flatMap(\.items) : filtered).prefix(5))
+        }
+        let final = matches.isEmpty ? Array(allEntries.prefix(5)) : matches
+        for e in final { pick(e) }
+        let names = final.map(\.title.name).joined(separator: ", ")
+        return "recommended: \(names)."
     }
 
     // MARK: Search

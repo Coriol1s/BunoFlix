@@ -16,10 +16,11 @@ struct NavigatorApp: App {
         // Artwork is fetched once per size and reused across launches.
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
         let info = JellyfinService.ClientInfo(
-            name: "Navigator",
+            name: "BunoFlix",
             version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0",
             deviceName: UIDevice.current.name
         )
+        BunoRows.install()
         let settings = AppSettings()
         let playback = PlaybackController()
         #if DEBUG
@@ -103,6 +104,7 @@ struct PlaybackRequest: Identifiable, Hashable {
     let mediaSourceID: String?
     var artwork: PlayerArtwork?
     var downloadID: UUID? = nil
+    var startSeconds: Double? = nil
 
     var id: String {
         if let downloadID { return "download/\(downloadID.uuidString)" }
@@ -115,8 +117,10 @@ struct RootView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(PlaybackController.self) private var playback
     @Environment(AppRouter.self) private var router
+    @Environment(SeerrAccount.self) private var seerr
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
+    @State private var wasSignedIn = false
 
     var body: some View {
         @Bindable var playback = playback
@@ -149,6 +153,8 @@ struct RootView: View {
         ))
         .task {
             model.restore()
+            BunoNetwork.shared.restoreIfNeeded(model: model)
+            if model.phase == .signedIn { wasSignedIn = true }
             #if DEBUG
             await DownloadLab.signInIfNeeded(model)
             #endif
@@ -156,6 +162,7 @@ struct RootView: View {
             DownloadManager.shared.activate(account: model.service?.downloadAccount)
             DownloadProgressSync.shared.flush(service: model.service, manager: DownloadManager.shared)
             #endif
+            await BunoNetwork.shared.start(model: model, seerr: seerr)
         }
         #if os(iOS)
         .onChange(of: model.service?.downloadAccount) { previous, account in
@@ -172,7 +179,17 @@ struct RootView: View {
         }
         #endif
         .onChange(of: model.phase) { _, phase in
+            if phase == .signedIn {
+                wasSignedIn = true
+                BunoNetwork.shared.backupSession(model.service?.session)
+                Task { await BunoNetwork.shared.start(model: model, seerr: seerr) }
+                return
+            }
             guard phase == .signedOut else { return }
+            if wasSignedIn {
+                wasSignedIn = false
+                BunoNetwork.shared.clearSessionBackup()
+            }
             #if os(tvOS)
             router.reset()
             #else
@@ -181,9 +198,29 @@ struct RootView: View {
             for tab in AppTab.allCases { router.popToRoot(tab) }
             #endif
         }
+        .onOpenURL { url in
+            handleOpenURL(url)
+        }
         .modifier(PlayerLaunchHook())
         .fullScreenCover(item: $playback.request) { request in
             PlayerScreen(request: request)
+        }
+    }
+
+    private func handleOpenURL(_ url: URL) {
+        guard let scheme = url.scheme?.lowercased(), ["moonfin", "bunoflix"].contains(scheme),
+              url.host()?.lowercased() == "party",
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let code = components.queryItems?.first(where: { $0.name == "code" })?.value?.bunoTrim,
+              !code.isEmpty else { return }
+        Task {
+            guard let jf = model.buno else { return }
+            BunoMoonbase.shared.jellyfin = jf
+            let ok = await BunoMoonbase.shared.joinRoom(code: code)
+            if ok, let contentID = BunoMoonbase.shared.activeRoom?.selectedContentId,
+               let item = try? await model.service?.loadItem(id: contentID) {
+                playback.play(item)
+            }
         }
     }
 }

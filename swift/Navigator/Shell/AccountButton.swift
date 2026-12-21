@@ -130,12 +130,17 @@ struct AccountPill: View {
         let height = AccountButton.size
         return HStack(spacing: 0) {
             Button(action: openAsk) {
-                NavigatorMark(size: ControlMetrics.iconSize, tint: Palette.foreground)
+                Image("ask-buno")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: ControlMetrics.iconSize + 2, height: ControlMetrics.iconSize + 2)
+                    .foregroundStyle(Palette.foreground)
                     // a slot as wide as the pill is tall: the mark sits where a round button's icon would.
                     .frame(width: height, height: height)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("Ask Navigator")
+            .accessibilityLabel("Ask Buno")
             .accessibilityIdentifier("ask-navigator")
 
             Button(action: openAccount) {

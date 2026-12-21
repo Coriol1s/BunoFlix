@@ -135,10 +135,12 @@ final class PlaybackController {
     /// Plays an item. `mediaSourceID` picks one of its versions from
     /// `JellyfinService.mediaVersions(for:)`; nil plays the server's default.
     /// The player fades in over the app, as on mobile, instead of sliding up.
-    func play(_ item: MediaItem, mediaSourceID: String? = nil, artwork: PlayerArtwork? = nil) {
+    func play(_ item: MediaItem, mediaSourceID: String? = nil, artwork: PlayerArtwork? = nil, startSeconds: Double? = nil) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
-        withTransaction(transaction) { request = PlaybackRequest(item: item, mediaSourceID: mediaSourceID, artwork: artwork) }
+        withTransaction(transaction) {
+            request = PlaybackRequest(item: item, mediaSourceID: mediaSourceID, artwork: artwork, startSeconds: startSeconds)
+        }
     }
 
     #if os(iOS)

@@ -287,17 +287,26 @@ private struct HomeFeed: View {
     private func catalogs(_ sections: [CatalogSection]) -> some View {
         VStack(alignment: .leading, spacing: railGap) {
             ForEach(sections) { section in
-                MediaSection(title: section.name, id: railID(section), metrics: metrics,
-                             items: section.items, gutter: metrics.homeRailGutter) { entry in
-                    // A title the library lacks opens the provider's title page.
-                    MediaCard(item: entry.homeItem, width: metrics.posterWidth,
-                              catalog: entry.libraryItemID == nil ? entry : nil,
-                              catalogPoster: entry.title.poster, preferPressScale: true,
-                              zoomSource: "\(section.id)-\(entry.id)",
-                              artworkTitle: showsServerArtwork(section) ? nil : entry.title)
+                VStack(alignment: .leading, spacing: Spacing.m) {
+                    if section.id == "buno:mood" {
+                        BunoMoodChipBar(gutter: metrics.homeRailGutter) {
+                            model.homeStore.refreshExtraSections()
+                        }
+                    }
+                    if !section.items.isEmpty {
+                        MediaSection(title: section.name, id: railID(section), metrics: metrics,
+                                     items: section.items, gutter: metrics.homeRailGutter) { entry in
+                            // A title the library lacks opens the provider's title page.
+                            MediaCard(item: entry.homeItem, width: metrics.posterWidth,
+                                      catalog: entry.libraryItemID == nil ? entry : nil,
+                                      catalogPoster: entry.title.poster, preferPressScale: true,
+                                      zoomSource: "\(section.id)-\(entry.id)",
+                                      artworkTitle: showsServerArtwork(section) ? nil : entry.title)
+                        }
+                        // Mobile rails keep 4 points under the cards for the press lift.
+                        .padding(.bottom, 4)
+                    }
                 }
-                // Mobile rails keep 4 points under the cards for the press lift.
-                .padding(.bottom, 4)
             }
         }
         .padding(.top, sections.isEmpty ? 0 : firstRailGap)
@@ -336,6 +345,67 @@ private struct HomeFeed: View {
 
 enum HomeScrollSpace: Hashable {
     case viewport
+}
+
+private struct BunoMoodChipBar: View {
+    let gutter: CGFloat
+    let onSelect: () -> Void
+    @Environment(HapticsService.self) private var haptics
+    @State private var selected = BunoRanker.shared.mood
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Spacing.s) {
+                ForEach(BunoRanker.moods, id: \.id) { item in
+                    let isSelected = selected == item.id
+                    Button {
+                        guard selected != item.id else { return }
+                        selected = item.id
+                        BunoRanker.shared.mood = item.id
+                        haptics.play(.selection)
+                        onSelect()
+                    } label: {
+                        Text(item.label)
+                            .navigatorFont(.chip)
+                            .foregroundStyle(isSelected ? Palette.background : Palette.foreground)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .modifier(BunoChipSurface(selected: isSelected))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityIdentifier("buno-mood-\(item.id)")
+                }
+            }
+            .padding(.horizontal, gutter)
+            .padding(.vertical, 2)
+        }
+        .onAppear { selected = BunoRanker.shared.mood }
+    }
+}
+
+private struct BunoChipSurface: ViewModifier {
+    let selected: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if #available(iOS 26, *), !reduceTransparency {
+            content.glassEffect(
+                selected ? Glass.regular.tint(Palette.foreground).interactive() : Glass.regular.interactive(),
+                in: Capsule()
+            )
+        } else {
+            content.background(
+                Capsule().fill(selected ? Palette.foreground : Palette.muted.opacity(0.85))
+            )
+        }
+        #else
+        content.background(
+            Capsule().fill(selected ? Palette.foreground : Palette.muted.opacity(0.85))
+        )
+        #endif
+    }
 }
 
 private struct HomeMessage<Action: View>: View {

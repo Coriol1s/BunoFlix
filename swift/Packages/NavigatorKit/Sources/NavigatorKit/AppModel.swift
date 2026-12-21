@@ -142,6 +142,23 @@ public final class AppModel {
         loadAccount()
     }
 
+    /// BunoFlix: restores a backed-up session when LiveContainer's Keychain
+    /// returns empty on launch.
+    public func restoreSession(_ session: StoredSession) {
+        guard phase == .signedOut else { return }
+        try? adopt(session)
+    }
+
+    /// BunoFlix: switches the active Jellyfin server URL (e.g. VPN <-> Funnel
+    /// failover) without signing the user out.
+    public func updateServerURL(_ url: URL) {
+        guard var session = service?.session, session.server != url else { return }
+        session.server = url
+        try? keychain.save(session)
+        service = JellyfinService(session: session, clientInfo: clientInfo)
+        reloadHome()
+    }
+
     /// Reads the user's picture tag once for this session. A failure keeps
     /// the letter avatar; the next launch tries again.
     private func loadAccount() {

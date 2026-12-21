@@ -149,7 +149,7 @@ final class AskNavigatorConversation {
         } catch {
             if Task.isCancelled { return removeIfEmpty(reply.id) }
             haptics?.play(.failure)
-            update(reply.id) { $0.text = "Ask Navigator could not answer. Try again." }
+            update(reply.id) { $0.text = "Ask Buno could not answer. Try again." }
         }
     }
 
@@ -172,13 +172,13 @@ final class AskNavigatorConversation {
         case .guardrailViolation, .refusal:
             "I can’t help with that. Try asking to play or open a title."
         case .unsupportedLanguageOrLocale:
-            "Ask Navigator does not support this language yet. Ask in a language that Apple Intelligence supports."
+            "Ask Buno does not support this language yet. Ask in a language that Apple Intelligence supports."
         case .rateLimited, .concurrentRequests:
-            "Ask Navigator is busy. Try again in a moment."
+            "Ask Buno is busy. Try again in a moment."
         case .assetsUnavailable:
             "Apple Intelligence is not ready yet. Try again later."
         default:
-            "Ask Navigator could not answer. Try again."
+            "Ask Buno could not answer. Try again."
         }
     }
 

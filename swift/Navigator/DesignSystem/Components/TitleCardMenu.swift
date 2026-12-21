@@ -78,6 +78,32 @@ struct TitleCardMenu<Preview: View>: ViewModifier {
             .disabled(resolving)
             .accessibilityIdentifier("poster-menu-play")
         }
+
+        if let item = target.item, let tmdb = target.catalog?.title.tmdbID ?? target.artworkTitle?.tmdbID {
+            let kindKey = item.kind == .series ? "tv" : "movie"
+            let catKind: CatalogKind = item.kind == .series ? .series : .movie
+            Divider()
+            if BunoConfig.shared.traktSignedIn {
+                Button {
+                    haptics.play(.selection)
+                    Task {
+                        let ok = await BunoRows.addToTraktWatchlist(kind: catKind, tmdbID: tmdb)
+                        haptics.play(ok ? .impact : .failure)
+                    }
+                } label: {
+                    Label("Add to Trakt Watchlist", systemImage: "bookmark.fill")
+                }
+                .accessibilityIdentifier("poster-menu-trakt-watchlist")
+            }
+            Button(role: .destructive) {
+                haptics.play(.remove)
+                BunoTaste.shared.recordDismiss("\(kindKey):\(tmdb)")
+                model.homeStore.refreshExtraSections()
+            } label: {
+                Label("Not Interested", systemImage: "hand.thumbsdown")
+            }
+            .accessibilityIdentifier("poster-menu-not-interested")
+        }
     }
 
     private var detailsLabel: LocalizedStringKey {

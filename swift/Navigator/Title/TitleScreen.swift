@@ -177,8 +177,13 @@ struct TitleScreen: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .background { InteractivePopGesture(isEnabled: true) }
-        // Ask Navigator uses this title while it is on screen.
+        // Ask Buno uses this title while it is on screen.
         .askContext(AskContext(page: model))
+        .onChange(of: model.tmdbID ?? artwork?.tmdbID, initial: true) { _, tmdb in
+            guard let tmdb else { return }
+            let kindKey = model.isSeries ? "tv" : "movie"
+            BunoTaste.shared.recordOpen("\(kindKey):\(tmdb)")
+        }
         // Several versions open the Streams page in download mode, so you
         // choose a file on the same cards, with the file names, as for Play.
         .onChange(of: downloadState.versionChoice?.id) {

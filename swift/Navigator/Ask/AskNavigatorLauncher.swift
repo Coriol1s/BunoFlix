@@ -120,6 +120,8 @@ private struct AskNavigatorCover: ViewModifier {
         switch destination {
         case let .route(route, artwork):
             router.open(route, artwork: artwork)
+        case let .playAt(item, seconds, artwork):
+            router.playback.play(item, mediaSourceID: nil, artwork: artwork, startSeconds: seconds)
         }
     }
 }

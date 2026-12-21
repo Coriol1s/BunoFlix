@@ -2,7 +2,7 @@ import Foundation
 import NavigatorKit
 
 /// One TMDB title being considered for a row.
-final class BunoCand {
+final class BunoCand: @unchecked Sendable {
     let kind: String
     let id: String
     let lang: String

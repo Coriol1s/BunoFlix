@@ -52,17 +52,37 @@ struct SettingsView: View {
             .onChange(of: settings.appearance) { haptics.play(.selection) }
 
             #if os(iOS)
-            // Hide the toggle on devices without the Ask Navigator action.
+            // Hide the toggle on devices without the Ask Buno action.
             if AskAvailability.current != .unsupported {
                 Section {
-                    Toggle("Ask Navigator", isOn: $settings.askNavigatorEnabled)
+                    Toggle("Ask Buno", isOn: $settings.askNavigatorEnabled)
                         .accessibilityIdentifier("settings-ask-navigator")
                 } footer: {
-                    ListFooter("Adds Ask Navigator to the tab bar. It runs on this device with Apple Intelligence.")
+                    ListFooter("Adds Ask Buno to the tab bar. It runs on this device with Apple Intelligence.")
                 }
                 .groupedRows()
             }
             #endif
+
+            Section {
+                NavigationLink {
+                    BunoSettingsView()
+                } label: {
+                    Label("Recommendations & Keys", systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("settings-bunoflix")
+                NavigationLink {
+                    BunoPersonalToolsView()
+                } label: {
+                    Label("Personal Tools", systemImage: "wrench.and.screwdriver")
+                }
+                .accessibilityIdentifier("settings-bunoflix-tools")
+            } header: {
+                ListHeader("BunoFlix")
+            } footer: {
+                ListFooter("TMDB, SubDL, Trakt, Simkl, ranking levers, server failover, Radarr/Sonarr, Trakt calendar, and watch order.")
+            }
+            .groupedRows()
 
             PlaybackSettingsSection()
 

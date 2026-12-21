@@ -83,6 +83,7 @@ struct PlayerDrawer: View {
                     switch panel {
                     case .tracks: tracks
                     case .chapters: chapters
+                    case .party: BunoWatchPartyView(model: model)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -165,6 +166,7 @@ struct PlayerDrawer: View {
                 PlayerQualityPicker(quality: model.streamingQuality, onSelect: model.selectStreamingQuality)
             }
         }
+        BunoSubDLDrawerSection(model: model)
         // last, so the track lists keep their places; timing is the rarer change
         PlayerTimingSection(model: model, engine: engine)
     }

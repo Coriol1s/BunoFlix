@@ -302,6 +302,32 @@ private struct PlayerContent: View {
                 .zIndex(40)
         }
 
+        if !BunoMoonbase.shared.floatingReactions.isEmpty {
+            VStack(alignment: .trailing, spacing: 6) {
+                Spacer()
+                ForEach(BunoMoonbase.shared.floatingReactions) { item in
+                    HStack(spacing: 6) {
+                        Text(item.emoji).font(.title3)
+                        if !item.displayName.isEmpty {
+                            Text(item.displayName)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .padding(.trailing, layout.horizontalInset + 8)
+            .padding(.bottom, 120)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .allowsHitTesting(false)
+            .animation(.spring(duration: 0.35), value: BunoMoonbase.shared.floatingReactions)
+            .zIndex(35)
+        }
+
         markers
     }
 
@@ -565,6 +591,22 @@ private struct PlayerContent: View {
                 #if os(iOS)
                 PlayerGlassGroup(spacing: 6) {
                     HStack(spacing: 0) {
+                        if live {
+                            let partyOn = BunoMoonbase.shared.activeRoom != nil
+                            PlayerChromeButton(
+                                accessibilityLabel: "Watch party",
+                                identifier: "player-party",
+                                size: layout.chromeButtonSize,
+                                visible: model.secondaryVisible,
+                                on: partyOn
+                            ) {
+                                model.toggleDrawer(.party)
+                            } label: {
+                                Image(systemName: "person.2.fill")
+                                    .font(.system(size: layout.chromeIconSize - 2, weight: .semibold))
+                                    .foregroundStyle(PlayerChromeButtonStyle.glyphColor(on: partyOn))
+                            }
+                        }
                         if live, airPlay.available || airPlay.active {
                             PlayerAirPlayButton(
                                 routes: airPlay,
