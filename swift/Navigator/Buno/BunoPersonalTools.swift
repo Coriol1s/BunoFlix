@@ -15,6 +15,18 @@ struct BunoPersonalToolsView: View {
     @State private var arrCalendar: [ArrRow] = []
     @State private var arrBusy = false
     @State private var arrMessage = ""
+    @State private var arrKind = 0
+    @State private var arrQuery = ""
+    @State private var arrMovieHits: [BunoArr.MovieHit] = []
+    @State private var arrSeriesHits: [BunoArr.SeriesHit] = []
+    @State private var arrAddingId: Int?
+    @State private var pickerTarget: PickerTarget?
+
+    private struct PickerTarget: Identifiable {
+        let id: Int
+        let title: String
+        let tvdbId: Int
+    }
 
     @State private var traktItems: [CalendarRow] = []
     @State private var traktBusy = false
@@ -88,6 +100,9 @@ struct BunoPersonalToolsView: View {
                 if next == 1, arrQueue.isEmpty, arrCalendar.isEmpty { await loadArr() }
                 if next == 2, traktItems.isEmpty { await loadTraktCalendar() }
             }
+        }
+        .sheet(item: $pickerTarget) { target in
+            BunoEpisodePickerSheet(title: target.title, tvdbId: target.tvdbId)
         }
     }
 
@@ -164,12 +179,76 @@ struct BunoPersonalToolsView: View {
     @ViewBuilder
     private var arrSection: some View {
         Section {
+            Picker("Type", selection: $arrKind) {
+                Text("Radarr (Movies)").tag(0)
+                Text("Sonarr (Shows)").tag(1)
+            }
+            .pickerStyle(.segmented)
+            HStack {
+                TextField(arrKind == 0 ? "Search movie to add…" : "Search show to pick episodes…", text: $arrQuery)
+                    .onSubmit { Task { await searchArr() } }
+                Button("Search") { Task { await searchArr() } }
+                    .disabled(arrBusy || arrQuery.bunoTrim.isEmpty)
+            }
+            if arrKind == 0 {
+                ForEach(arrMovieHits.prefix(12)) { hit in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(hit.title)
+                            if let year = hit.year {
+                                Text("\(year)").font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                            }
+                        }
+                        Spacer()
+                        if hit.inLibrary {
+                            Text("In Radarr").font(.caption).foregroundStyle(.green)
+                        } else {
+                            Button {
+                                Task { await addRadarrMovie(hit) }
+                            } label: {
+                                if arrAddingId == hit.id {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Text("Add").font(.caption.weight(.semibold))
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .disabled(arrAddingId != nil)
+                        }
+                    }
+                }
+            } else {
+                ForEach(arrSeriesHits.prefix(12)) { hit in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(hit.title)
+                            if let year = hit.year {
+                                Text("\(year)").font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                            }
+                        }
+                        Spacer()
+                        Button("Pick Episodes") {
+                            haptics.play(.selection)
+                            pickerTarget = PickerTarget(id: hit.tvdbId, title: hit.title, tvdbId: hit.tvdbId)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
+                }
+            }
+        } header: {
+            ListHeader("Search & Add")
+        }
+        .groupedRows()
+
+        Section {
             Button {
                 haptics.play(.selection)
                 Task { await loadArr() }
             } label: {
                 HStack {
-                    Text("Refresh Radarr & Sonarr")
+                    Text("Refresh queue & calendar")
                     Spacer()
                     if arrBusy { ProgressView().controlSize(.small) }
                 }
@@ -213,6 +292,42 @@ struct BunoPersonalToolsView: View {
                 ListHeader("Upcoming")
             }
             .groupedRows()
+        }
+    }
+
+    private func searchArr() async {
+        let q = arrQuery.bunoTrim
+        guard !q.isEmpty else { return }
+        arrBusy = true
+        arrMessage = ""
+        defer { arrBusy = false }
+        do {
+            if arrKind == 0 {
+                arrMovieHits = try await BunoArr.lookupMovies(term: q)
+                if arrMovieHits.isEmpty { arrMessage = "No matching movies in Radarr." }
+            } else {
+                arrSeriesHits = try await BunoArr.lookupSeries(term: q)
+                if arrSeriesHits.isEmpty { arrMessage = "No matching shows in Sonarr." }
+            }
+        } catch {
+            arrMessage = error.localizedDescription
+        }
+    }
+
+    private func addRadarrMovie(_ hit: BunoArr.MovieHit) async {
+        arrAddingId = hit.id
+        arrMessage = ""
+        defer { arrAddingId = nil }
+        do {
+            try await BunoArr.addMovie(tmdbId: hit.tmdbId)
+            haptics.play(.impact)
+            arrMessage = "Added \(hit.title) to Radarr and started searching."
+            arrMovieHits = arrMovieHits.map {
+                $0.id == hit.id ? BunoArr.MovieHit(id: $0.id, title: $0.title, year: $0.year, tmdbId: $0.tmdbId, inLibrary: true) : $0
+            }
+        } catch {
+            haptics.play(.failure)
+            arrMessage = error.localizedDescription
         }
     }
 

@@ -25,9 +25,28 @@ final class BunoNetwork {
         }
         guard model.phase == .signedOut else { return }
         let raw = BunoKeychain.read(Self.sessionBackupKey)
-        guard !raw.isEmpty,
-              let session = try? JSONDecoder().decode(StoredSession.self, from: Data(raw.utf8)) else { return }
-        model.restoreSession(session)
+        if !raw.isEmpty,
+           let session = try? JSONDecoder().decode(StoredSession.self, from: Data(raw.utf8)) {
+            model.restoreSession(session)
+            return
+        }
+        let cfg = BunoConfig.shared
+        guard !cfg.autoUser.bunoTrim.isEmpty, !cfg.jellyfinCandidates.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            await self?.autoSignIn(model: model)
+        }
+    }
+
+    func autoSignIn(model: AppModel) async {
+        guard model.phase == .signedOut else { return }
+        let cfg = BunoConfig.shared
+        let user = cfg.autoUser.bunoTrim
+        let pass = cfg.autoPass
+        let candidates = cfg.jellyfinCandidates
+        guard !user.isEmpty, !candidates.isEmpty else { return }
+        let addr = await Self.firstReachable(candidates, path: "/System/Info/Public", timeout: 4) ?? candidates.first!
+        try? await model.signIn(address: addr, username: user, password: pass)
+        backupSession(model.service?.session)
     }
 
     func backupSession(_ session: StoredSession?) {
@@ -40,7 +59,7 @@ final class BunoNetwork {
     }
 
     /// Starts path monitoring, runs Jellyfin VPN/Funnel failover, pulls
-    /// `BunoConfig`, and auto-connects Seerr when configured.
+    /// `BunoConfig`, syncs keys into Navigator metadata & Seerr.
     func start(model: AppModel, seerr: SeerrAccount) async {
         appModel = model
         seerrAccount = seerr
@@ -53,9 +72,20 @@ final class BunoNetwork {
             await BunoConfig.shared.pull()
             await checkFailover(model: model)
             await BunoMoonbase.shared.ping(jellyfin: jf)
+            await syncMetadataKey(model: model)
         }
         await autoConnectSeerr(seerr: seerr)
         startMonitorIfNeeded()
+    }
+
+    private func syncMetadataKey(model: AppModel) async {
+        let key = BunoConfig.shared.tmdbKey.bunoTrim
+        guard !key.isEmpty,
+              model.metadataSettings.status == .ready,
+              model.metadataSettings.preferences.tmdbToken == nil else { return }
+        let cur = model.metadataSettings.preferences
+        let updated = MetadataPreferences(provider: cur.provider, tmdbToken: key, mdbListKey: cur.mdbListKey)
+        try? await model.metadataSettings.save(updated)
     }
 
     func checkFailover(model: AppModel) async {

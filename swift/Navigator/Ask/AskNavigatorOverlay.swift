@@ -165,6 +165,7 @@ private struct AskNavigatorPanel: View {
     /// that land together tick once.
     @State private var ticks: AskRevealTicks?
     @State private var draft = ""
+    @State private var voice = BunoVoiceInput()
     @State private var transcriptHeight: CGFloat = 0
     /// The room above the composer. Past it, the transcript scrolls.
     @State private var transcriptRoom: CGFloat = .infinity
@@ -201,8 +202,12 @@ private struct AskNavigatorPanel: View {
         // the keyboard slides down with the overlay's fade; the overlay
         // waits for it before it leaves
         .onChange(of: closing) { _, closing in
-            if closing { composerFocused = false }
+            if closing {
+                voice.stop()
+                composerFocused = false
+            }
         }
+        .onDisappear { voice.stop() }
         .onChange(of: conversation?.isResponding) { was, now in
             // wakes the taptic engine while the model thinks, so the first
             // tick of the reply lands on its frame
@@ -298,8 +303,22 @@ private struct AskNavigatorPanel: View {
                 .focused($composerFocused)
                 .submitLabel(.send)
                 .onSubmit { send(draft, in: conversation) }
-                .accessibilityLabel("Message Navigator")
+                .accessibilityLabel("Message Buno")
                 .accessibilityIdentifier("ask-composer")
+            Button {
+                haptics.play(.selection)
+                voice.toggle { text, _ in
+                    draft = text
+                }
+            } label: {
+                Image(systemName: voice.isListening ? "mic.fill" : "mic")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(voice.isListening ? Color.red : Palette.mutedForeground)
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(voice.isListening ? "Stop voice input" : "Start voice input")
+            .accessibilityIdentifier("ask-mic")
             AskSendButton(responding: conversation.isResponding, enabled: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
                 if conversation.isResponding {
                     haptics.play(.impact)
@@ -324,6 +343,7 @@ private struct AskNavigatorPanel: View {
     }
 
     private func send(_ text: String, in conversation: AskNavigatorConversation) {
+        voice.stop()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !conversation.isResponding else { return }
         conversation.send(text)
         draft = ""

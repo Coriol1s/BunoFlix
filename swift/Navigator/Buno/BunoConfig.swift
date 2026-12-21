@@ -37,6 +37,9 @@ final class BunoConfig {
     var sonarrUrl = ""
     var sonarrFunnel = ""
     var sonarrKey = ""
+    // Local-only auto sign-in credentials (never included in toSyncJSON()).
+    var autoUser = ""
+    var autoPass = ""
 
     // Tuning
     var hindiBoost = 0.5
@@ -108,6 +111,8 @@ final class BunoConfig {
     var jellyfinCandidates: [String] { Self.urls([jellyfinVpn, jellyfinFunnel]) }
     var radarrCandidates: [String] { Self.urls([radarrUrl, radarrFunnel]) }
     var sonarrCandidates: [String] { Self.urls([sonarrUrl, sonarrFunnel]) }
+    var radarrDirect: Bool { !radarrKey.bunoTrim.isEmpty && !radarrCandidates.isEmpty }
+    var sonarrDirect: Bool { !sonarrKey.bunoTrim.isEmpty && !sonarrCandidates.isEmpty }
 
     // MARK: Sync shape (the same keys the Flutter app writes)
 
@@ -202,6 +207,8 @@ final class BunoConfig {
         simklClientId = sec["simklClientId"] ?? ""; simklAccess = sec["simklAccess"] ?? ""
         simklRefresh = sec["simklRefresh"] ?? ""; mlToken = sec["mlToken"] ?? ""
         seerrApiKey = sec["seerrApiKey"] ?? ""; radarrKey = sec["radarrKey"] ?? ""; sonarrKey = sec["sonarrKey"] ?? ""
+        autoUser = BunoKeychain.read("autoUser")
+        autoPass = BunoKeychain.read("autoPass")
         traktExpiresAt = d.integer(forKey: "buno.traktExpiresAt")
         simklExpiresAt = d.integer(forKey: "buno.simklExpiresAt")
     }
@@ -218,6 +225,7 @@ final class BunoConfig {
             "traktClientSecret": traktClientSecret, "traktAccess": traktAccess, "traktRefresh": traktRefresh,
             "simklClientId": simklClientId, "simklAccess": simklAccess, "simklRefresh": simklRefresh,
             "mlToken": mlToken, "seerrApiKey": seerrApiKey, "radarrKey": radarrKey, "sonarrKey": sonarrKey,
+            "autoUser": autoUser, "autoPass": autoPass,
         ]
         for (k, v) in values { BunoKeychain.write(k, v.bunoTrim) }
         d.set(traktExpiresAt, forKey: "buno.traktExpiresAt")

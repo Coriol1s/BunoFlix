@@ -68,6 +68,8 @@ struct TitleScreen: View {
     @State private var seerrTitle = SeerrTitleModel()
     @Environment(SeerrAccount.self) private var seerr: SeerrAccount?
     @Environment(\.scenePhase) private var scenePhase
+    @State private var sonarrPickerTVDB: Int?
+    @State private var sonarrResolving = false
     #endif
 
     init(item: MediaItem, episode: EpisodeCoordinates? = nil, artwork: TitleArtwork? = nil) {
@@ -582,10 +584,58 @@ struct TitleScreen: View {
         // Downloads on the episode cards and season row: library titles
         // only, while signed in.
         rail.downloadState = access == nil && app.service != nil ? downloadState : nil
-        rail.seasonAction = access == .missing ? nil : requestAction
+        rail.seasonAction = combinedSeasonAction
         #endif
         return rail
     }
+
+    #if os(iOS)
+    private var combinedSeasonAction: AnyView? {
+        let seasonRequest = access == .missing ? nil : requestAction
+        let canPickSonarr = model.isSeries && BunoConfig.shared.sonarrDirect && (model.tmdbID ?? artwork?.tmdbID) != nil
+        guard seasonRequest != nil || canPickSonarr else { return nil }
+        return AnyView(
+            HStack(spacing: Spacing.s) {
+                if let seasonRequest { seasonRequest }
+                if canPickSonarr {
+                    Button {
+                        guard !sonarrResolving, let tmdb = model.tmdbID ?? artwork?.tmdbID else { return }
+                        sonarrResolving = true
+                        haptics.play(.selection)
+                        Task {
+                            defer { sonarrResolving = false }
+                            if let tvdb = await BunoArr.tvdbId(forTMDB: tmdb) {
+                                sonarrPickerTVDB = tvdb
+                            } else {
+                                haptics.play(.failure)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            if sonarrResolving { ProgressView().controlSize(.mini) }
+                            else { Image(systemName: "checklist") }
+                            Text("Pick Episodes")
+                        }
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(.ultraThinMaterial, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(sonarrResolving)
+                    .sheet(isPresented: Binding(
+                        get: { sonarrPickerTVDB != nil },
+                        set: { if !$0 { sonarrPickerTVDB = nil } }
+                    )) {
+                        if let tvdb = sonarrPickerTVDB {
+                            BunoEpisodePickerSheet(title: model.item.name, tvdbId: tvdb)
+                        }
+                    }
+                }
+            }
+        )
+    }
+    #endif
 
     private func toggleWatched() {
         guard let service = app.service else { return }

@@ -32,6 +32,7 @@ struct BunoSettingsView: View {
     var body: some View {
         Form {
             syncSection
+            autoSignInSection
             apiKeysSection
             traktSection
             simklSection
@@ -105,6 +106,18 @@ struct BunoSettingsView: View {
             ListHeader("Profile Sync")
         } footer: {
             ListFooter(syncMessage.isEmpty ? "Shares settings with Flutter BunoFlix on your Jellyfin profile." : syncMessage)
+        }
+        .groupedRows()
+    }
+
+    private var autoSignInSection: some View {
+        Section {
+            plainRow("Username", placeholder: "Jellyfin username", text: saved($config.autoUser))
+            keyRow("Password", text: saved($config.autoPass))
+        } header: {
+            ListHeader("Auto Sign-In")
+        } footer: {
+            ListFooter("Saved only on this device (never synced). Signs you back in automatically if LiveContainer clears its Keychain.")
         }
         .groupedRows()
     }

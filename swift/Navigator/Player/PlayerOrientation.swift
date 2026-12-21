@@ -10,6 +10,7 @@ import UIKit
 enum PlayerOrientation {
     #if os(iOS)
     private(set) static var mask: UIInterfaceOrientationMask = defaultMask
+    private(set) static var isLocked = false
 
     private static var defaultMask: UIInterfaceOrientationMask {
         UIDevice.current.userInterfaceIdiom == .phone ? .portrait : .all
@@ -18,6 +19,7 @@ enum PlayerOrientation {
 
     static func enterPlayer() {
         #if os(iOS)
+        isLocked = false
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         apply(.landscape)
         #endif
@@ -25,8 +27,35 @@ enum PlayerOrientation {
 
     static func leavePlayer() {
         #if os(iOS)
+        isLocked = false
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         apply(defaultMask)
+        #endif
+    }
+
+    @discardableResult
+    static func toggleLock() -> Bool {
+        #if os(iOS)
+        if isLocked {
+            isLocked = false
+            apply(UIDevice.current.userInterfaceIdiom == .phone ? .landscape : .all)
+        } else {
+            isLocked = true
+            let current: UIInterfaceOrientation? = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first?.effectiveGeometry.interfaceOrientation
+            let lockedMask: UIInterfaceOrientationMask = switch current {
+            case .landscapeLeft: .landscapeLeft
+            case .landscapeRight: .landscapeRight
+            case .portraitUpsideDown: .portraitUpsideDown
+            case .portrait: .portrait
+            default: UIDevice.current.userInterfaceIdiom == .phone ? .landscape : .all
+            }
+            apply(lockedMask)
+        }
+        return isLocked
+        #else
+        return false
         #endif
     }
 

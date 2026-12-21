@@ -94,6 +94,9 @@ private struct PlayerContent: View {
     #if os(iOS)
     @State private var airPlay = PlayerAirPlayRoutes()
     @State private var adjustments = PlayerAdjustments()
+    @State private var osdLocked = false
+    @State private var showUnlockHint = false
+    @State private var rotationLocked = false
     #endif
     @State private var sensorHousing: SensorHousingSide?
     /// Distances from the window bottom to the top of the visible title text
@@ -327,6 +330,47 @@ private struct PlayerContent: View {
             .animation(.spring(duration: 0.35), value: BunoMoonbase.shared.floatingReactions)
             .zIndex(35)
         }
+
+        #if os(iOS)
+        if osdLocked {
+            ZStack(alignment: .topTrailing) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.easeOut(duration: 0.2)) { showUnlockHint = true }
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(3))
+                            withAnimation(.easeOut(duration: 0.2)) { showUnlockHint = false }
+                        }
+                    }
+                if showUnlockHint {
+                    PlayerChromeButton(
+                        accessibilityLabel: "Unlock controls",
+                        identifier: "player-osd-unlock",
+                        pill: true,
+                        on: true
+                    ) {
+                        osdLocked = false
+                        showUnlockHint = false
+                        model.showChrome()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "lock.open.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                            Text("Unlock")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(.black)
+                    }
+                    .padding(.top, layout.topInset)
+                    .padding(.trailing, layout.horizontalInset)
+                    .transition(.opacity)
+                }
+            }
+            .ignoresSafeArea()
+            .zIndex(50)
+        }
+        #endif
 
         markers
     }
@@ -606,6 +650,38 @@ private struct PlayerContent: View {
                                     .font(.system(size: layout.chromeIconSize - 2, weight: .semibold))
                                     .foregroundStyle(PlayerChromeButtonStyle.glyphColor(on: partyOn))
                             }
+                            PlayerChromeButton(
+                                accessibilityLabel: rotationLocked ? "Unlock rotation" : "Lock rotation",
+                                identifier: "player-rotation-lock",
+                                size: layout.chromeButtonSize,
+                                visible: model.secondaryVisible,
+                                on: rotationLocked
+                            ) {
+                                rotationLocked = PlayerOrientation.toggleLock()
+                            } label: {
+                                Image(systemName: "lock.rotation")
+                                    .font(.system(size: layout.chromeIconSize - 2, weight: .semibold))
+                                    .foregroundStyle(PlayerChromeButtonStyle.glyphColor(on: rotationLocked))
+                            }
+                            PlayerChromeButton(
+                                accessibilityLabel: "Lock controls",
+                                identifier: "player-osd-lock",
+                                size: layout.chromeButtonSize,
+                                visible: model.secondaryVisible,
+                                on: osdLocked
+                            ) {
+                                osdLocked = true
+                                showUnlockHint = true
+                                model.chromeVisible = false
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .seconds(2.5))
+                                    withAnimation(.easeOut(duration: 0.2)) { showUnlockHint = false }
+                                }
+                            } label: {
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: layout.chromeIconSize - 3, weight: .semibold))
+                                    .foregroundStyle(PlayerChromeButtonStyle.glyphColor(on: osdLocked))
+                            }
                         }
                         if live, airPlay.available || airPlay.active {
                             PlayerAirPlayButton(
@@ -778,13 +854,26 @@ private struct PlayerContent: View {
                     .lineLimit(2)
                     .accessibilityIdentifier("player-metadata")
             }
-            Text(model.metadata.title)
-                .playerFont(.title(layout.titleFontSize))
-                .lineSpacing(max(0, layout.titleLineHeight - layout.titleFontSize * 1.2))
-                .foregroundStyle(.white)
-                .lineLimit(layout.titleMaxLines)
-                .accessibilityAddTraits(.isHeader)
+            if let logo = model.metadata.logo {
+                TitleWordmark(
+                    url: logo,
+                    title: model.metadata.title,
+                    slot: CGSize(width: min(260, layout.titleFontSize * 9), height: layout.titleFontSize * 2.1),
+                    alignment: .bottomLeading,
+                    fallbackRole: .resumeWordmarkFallback,
+                    fallbackColor: .white
+                )
+                .shadow(color: .black.opacity(0.45), radius: 6, y: 2)
                 .accessibilityIdentifier("player-title")
+            } else {
+                Text(model.metadata.title)
+                    .playerFont(.title(layout.titleFontSize))
+                    .lineSpacing(max(0, layout.titleLineHeight - layout.titleFontSize * 1.2))
+                    .foregroundStyle(.white)
+                    .lineLimit(layout.titleMaxLines)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("player-title")
+            }
         }
         .padding(.bottom, stacked ? 0 : 6)
         .opacity(visible ? 1 : 0)
