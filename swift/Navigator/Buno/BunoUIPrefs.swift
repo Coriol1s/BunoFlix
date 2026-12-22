@@ -17,6 +17,7 @@ enum BunoUIPrefs {
         static let ratingChips = "bunoflix.title.ratingChips"
         static let episodeRatings = "bunoflix.title.episodeRatings"
         static let downloadsTab = "bunoflix.tabs.downloads"
+        static let sportsTab = "bunoflix.tabs.sports"
         static let subtitleBackground = "bunoflix.subs.background"
         static let subtitleRaise = "bunoflix.subs.raise"
         static let homeRowsChanged = "bunoflix.home.rowsChanged"

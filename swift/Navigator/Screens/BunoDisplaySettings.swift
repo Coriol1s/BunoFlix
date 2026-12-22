@@ -11,6 +11,7 @@ struct BunoHomeSettingsSection: View {
     @AppStorage(BunoUIPrefs.Key.moonbaseRows) private var moonbaseRows = true
     @AppStorage(BunoUIPrefs.Key.posterBadges) private var badges = true
     @AppStorage(BunoUIPrefs.Key.downloadsTab) private var downloadsTab = true
+    @AppStorage(BunoUIPrefs.Key.sportsTab) private var sportsTab = true
     @AppStorage(BunoHero.Key.source) private var heroSource = "recent"
     @AppStorage(BunoHero.Key.followed) private var heroFollowed = true
     @AppStorage(BunoHero.Key.skipWatched) private var heroSkipWatched = true
@@ -34,12 +35,13 @@ struct BunoHomeSettingsSection: View {
             Toggle("Poster badges", isOn: $badges)
                 .onChange(of: badges) { _, on in if on { model.homeStore.refreshExtraSections() } }
             #if os(iOS)
+            Toggle("Sports tab", isOn: $sportsTab)
             Toggle("Downloads tab", isOn: $downloadsTab)
             #endif
         } header: {
             ListHeader("Home")
         } footer: {
-            ListFooter("The hero banner picks from every library title on Home. Next Up adds the next episode of shows you're watching. Poster badges are the labels Moonbase puts on cards.")
+            ListFooter("The hero banner picks from every library title on Home. Next Up adds the next episode of shows you're watching. Poster badges are the labels Moonbase puts on cards. An iPhone fits five tabs; with both Sports and Downloads on, some move under More.")
         }
         .groupedRows()
     }

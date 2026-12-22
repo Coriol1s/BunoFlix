@@ -95,6 +95,9 @@ public struct PlayerLoadRequest: Sendable {
     public var externalSubtitles: [ExternalSubtitle]
     public var nowPlaying: PlayerNowPlaying
     public var autoplay: Bool
+    public var isLive = false
+    /// Seconds to stay behind a live stream, for one that keeps stalling.
+    public var liveCushion: Double?
 
     public init(url: URL, headers: [String: String] = [:], startSeconds: Double = 0, externalSubtitles: [ExternalSubtitle] = [], nowPlaying: PlayerNowPlaying, autoplay: Bool = true) {
         self.url = url
@@ -114,6 +117,7 @@ public struct PlayerLoadRequest: Sendable {
             nowPlaying: nowPlaying,
             autoplay: autoplay
         )
+        isLive = session.isLive
     }
 }
 

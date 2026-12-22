@@ -173,6 +173,10 @@ public struct PlaybackSession: Sendable {
     public var hasSegments: Bool?
     public var trackDefaults: ServerTrackDefaults?
     public var trickplay: TrickplaySource?
+    /// A live channel: no length, no resume point, no seeking.
+    public var isLive = false
+    /// The server's open connection to the channel, closed by the stop report.
+    public var liveStreamID: String?
 
     public init(
         itemID: String,

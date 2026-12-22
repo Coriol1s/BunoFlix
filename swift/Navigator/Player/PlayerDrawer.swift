@@ -86,6 +86,7 @@ struct PlayerDrawer: View {
                     case .chapters: chapters
                     case .party: BunoWatchPartyView(model: model)
                     case .quality: quality
+                    case .channels: channels
                     }
                 }
                 .padding(.horizontal, 8)
@@ -163,7 +164,7 @@ struct PlayerDrawer: View {
                 .foregroundStyle(.white.opacity(0.65))
                 .padding(12)
         }
-        BunoSubDLDrawerSection(model: model)
+        if model.live == nil { BunoSubDLDrawerSection(model: model) }
         // last, so the track lists keep their places; timing is the rarer change
         PlayerTimingSection(model: model, engine: engine)
     }
@@ -255,6 +256,29 @@ struct PlayerDrawer: View {
     // BunoFlix: every bitrate cap as a row, like the track lists. Original
     // plays the file as it is; a cap makes the server convert when the file
     // is above it.
+    @ViewBuilder private var channels: some View {
+        #if os(iOS)
+        let board = SportsHub.shared.board
+        section("Live now") {
+            if board.live.isEmpty {
+                Text("Nothing else is live.").playerFont(.drawerEmpty).foregroundStyle(.white.opacity(0.7)).padding(10)
+            }
+            ForEach(board.live) { channelRow($0) }
+        }
+        if !board.channels.isEmpty {
+            section("Other channels") {
+                ForEach(board.channels) { channelRow($0) }
+            }
+        }
+        #endif
+    }
+
+    private func channelRow(_ match: LiveMatch) -> some View {
+        DrawerRow(label: match.title, detail: match.line.isEmpty ? nil : match.line, selected: match.channelID == model.live?.channelID) {
+            model.switchLive(to: match)
+        }
+    }
+
     @ViewBuilder private var quality: some View {
         if let now = model.streamDescription {
             section("Now playing") {

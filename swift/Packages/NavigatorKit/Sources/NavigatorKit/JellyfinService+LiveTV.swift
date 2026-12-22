@@ -1,0 +1,143 @@
+import Foundation
+import JellyfinAPI
+
+/// When the server last read its channel list and guide.
+public struct LiveGuideState: Sendable, Equatable {
+    public var taskID: String
+    public var updatedAt: Date?
+    public var isRunning: Bool
+}
+
+extension JellyfinService {
+    // MARK: Lists
+
+    /// The Sports tab, from the server's channels and guide.
+    public func liveSports(everyChannel: Bool = false, now: Date = Date()) async throws -> LiveSportsBoard {
+        let channelQuery = Paths.GetLiveTvChannelsParameters(
+            userID: session.userID, limit: 1000, enableImages: true, fields: [.genres, .overview], isAddCurrentProgram: true
+        )
+        let programQuery = Paths.GetLiveTvProgramsParameters(
+            userID: session.userID, maxStartDate: now.addingTimeInterval(4 * 86_400), minEndDate: now, isSports: true,
+            limit: 400, sortBy: [.startDate], enableImages: true, fields: [.genres, .overview], enableTotalRecordCount: false
+        )
+        let guideRequest = Paths.getLiveTvPrograms(parameters: programQuery)
+        async let programRequest = try? client.send(guideRequest).value
+        let channels = try await client.send(Paths.getLiveTvChannels(parameters: channelQuery)).value.items ?? []
+        // the guide is extra: channels alone can be watched.
+        let programs = await programRequest?.items ?? []
+
+        let listed = channels.compactMap { Self.listing(channel: $0, program: $0.currentProgram) }
+        let byID = Dictionary(listed.map { ($0.channelID, $0) }, uniquingKeysWith: { first, _ in first })
+        let guide = programs.compactMap { program -> LiveListing? in
+            guard let id = program.channelID, let channel = byID[id] else { return nil }
+            return Self.listing(channel, program: program)
+        }
+        return LiveSportsBoard.build(channels: listed, programs: guide, now: now, everyChannel: everyChannel)
+    }
+
+    static func listing(channel: BaseItemDto, program: BaseItemDto?) -> LiveListing? {
+        guard let id = channel.id, let name = channel.name else { return nil }
+        let image = channel.imageTags?["Primary"].map { ImageRef(itemID: id, kind: .primary, tag: $0) }
+        let bare = LiveListing(channelID: id, channelName: name, channelNumber: channel.channelNumber ?? channel.number, channelImage: image,
+                               genres: channel.genres ?? [])
+        return program.map { listing(bare, program: $0) } ?? bare
+    }
+
+    private static func listing(_ channel: LiveListing, program: BaseItemDto) -> LiveListing {
+        var out = channel
+        out.programID = program.id
+        out.name = program.name
+        out.detail = program.episodeTitle
+        out.start = program.startDate
+        out.end = program.endDate
+        out.genres = (program.genres ?? []) + channel.genres
+        out.isSports = program.isSports == true
+        if let id = program.id, let tag = program.imageTags?["Primary"] { out.image = ImageRef(itemID: id, kind: .primary, tag: tag) }
+        else if let id = program.id, let tag = program.imageTags?["Thumb"] { out.image = ImageRef(itemID: id, kind: .thumb, tag: tag) }
+        return out
+    }
+
+    // MARK: The server's guide
+
+    /// Nil for people who are not administrators of the server.
+    public func liveGuideState() async -> LiveGuideState? {
+        guard let tasks = try? await client.send(Paths.getTasks()).value,
+              let task = tasks.first(where: { $0.key == "RefreshGuide" }), let id = task.id else { return nil }
+        return LiveGuideState(taskID: id, updatedAt: task.lastExecutionResult?.endTimeUtc, isRunning: task.state == .running)
+    }
+
+    /// Has the server read its channel lists and guide again.
+    public func refreshLiveGuide(_ state: LiveGuideState) async throws {
+        try await client.send(Paths.startTask(taskID: state.taskID))
+    }
+
+    // MARK: Playback
+
+    /// Opens a channel. The server connects to its source and either passes
+    /// the stream on as it comes or repackages it, as the player needs.
+    public func liveSession(channelID: String, client playerClient: PlaybackClient, streamingQuality: StreamingQuality = .original) async throws -> PlaybackSession {
+        var body = Self.playbackInfoRequest(client: playerClient, userID: session.userID, streamingQuality: streamingQuality)
+        body.isAutoOpenLiveStream = true
+        let capped = streamingQuality != .original || BunoPlaybackCaps.active
+        if capped { body.enableDirectPlay = false }
+        let info = try await client.send(Paths.getPostedPlaybackInfo(itemID: channelID, body)) {
+            $0.timeoutInterval = Self.playbackInfoTimeout
+        }.value
+        guard let source = info.mediaSources?.first(where: { $0.id != nil }), let sourceID = source.id else {
+            throw ServiceError.noPlayableSource
+        }
+
+        let url: URL
+        let headers: [String: String]
+        let method: PlaybackMethod
+        if playerClient == .aether, !capped, Self.passesThrough(source) {
+            url = try Self.liveStreamURL(server: session.server, channelID: channelID, sourceID: sourceID,
+                                         liveStreamID: source.liveStreamID, playSessionID: info.playSessionID)
+            headers = ["Authorization": authorizationHeader]
+            method = .directPlay
+        } else if let path = source.transcodingURL, let repackaged = URL(string: session.server.absoluteString + path) {
+            url = repackaged
+            headers = [:]
+            method = source.isSupportsDirectStream == true && !capped ? .directStream : .transcode
+        } else {
+            if let id = source.liveStreamID { try? await closeLiveStream(id) }
+            throw ServiceError.noPlayableSource
+        }
+
+        let streams = Self.streams(source)
+        var session = PlaybackSession(
+            itemID: channelID, mediaSourceID: sourceID, playSessionID: info.playSessionID, url: url, httpHeaders: headers,
+            method: method, container: source.container, streams: streams, technicalLine: Self.technicalLine(streams),
+            hasSegments: false, streamingQuality: streamingQuality
+        )
+        session.isLive = true
+        session.liveStreamID = source.liveStreamID
+        return session
+    }
+
+    /// Whether the server can hand the stream over untouched. It can for one
+    /// continuous stream (MPEG-TS), but an HLS channel is a list of addresses
+    /// that only make sense at its source, so the server repackages those.
+    static func passesThrough(_ source: MediaSourceInfo) -> Bool {
+        guard source.isSupportsDirectPlay == true || source.isSupportsDirectStream == true else { return false }
+        let container = source.container?.lowercased() ?? ""
+        if container.contains("hls") || container.contains("m3u8") || container.contains("dash") { return false }
+        let path = source.path?.lowercased() ?? ""
+        return !path.contains(".m3u8") && !path.contains(".mpd")
+    }
+
+    static func liveStreamURL(server: URL, channelID: String, sourceID: String, liveStreamID: String?, playSessionID: String?) throws -> URL {
+        var components = URLComponents(url: server.appending(path: "Videos/\(channelID)/stream.ts"), resolvingAgainstBaseURL: false)
+        var query = [URLQueryItem(name: "static", value: "true"), URLQueryItem(name: "mediaSourceId", value: sourceID)]
+        if let liveStreamID { query.append(URLQueryItem(name: "liveStreamId", value: liveStreamID)) }
+        if let playSessionID { query.append(URLQueryItem(name: "playSessionId", value: playSessionID)) }
+        components?.queryItems = query
+        guard let url = components?.url else { throw ServiceError.noPlayableSource }
+        return url
+    }
+
+    /// Lets go of a channel, so the server drops its connection to the source.
+    public func closeLiveStream(_ id: String) async throws {
+        try await client.send(Paths.closeLiveStream(liveStreamID: id))
+    }
+}

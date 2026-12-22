@@ -163,14 +163,15 @@ extension JellyfinService {
         subtitleStreamIndex: Int? = nil,
         failed: Bool = false
     ) async throws {
-        let ticks = PlaybackTicks.ticks(positionSeconds)
+        let ticks = playback.isLive ? nil : PlaybackTicks.ticks(positionSeconds)
         switch event {
         case .start, .progress:
             let state = PlaybackStateInfo(
                 audioStreamIndex: audioStreamIndex,
-                canSeek: true,
+                canSeek: !playback.isLive,
                 isPaused: isPaused,
                 itemID: playback.itemID,
+                liveStreamID: playback.liveStreamID,
                 mediaSourceID: playback.mediaSourceID,
                 playMethod: PlayMethod(rawValue: playback.method.rawValue),
                 playSessionID: playback.playSessionID,
@@ -186,6 +187,7 @@ extension JellyfinService {
             let stop = PlaybackStopInfo(
                 isFailed: failed,
                 itemID: playback.itemID,
+                liveStreamID: playback.liveStreamID,
                 mediaSourceID: playback.mediaSourceID,
                 playSessionID: playback.playSessionID,
                 positionTicks: ticks

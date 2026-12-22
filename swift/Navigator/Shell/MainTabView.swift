@@ -25,6 +25,7 @@ struct MainTabView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var askContexts = AskContextTracker()
     @AppStorage(BunoUIPrefs.Key.downloadsTab) private var showDownloadsTab = true
+    @AppStorage(BunoUIPrefs.Key.sportsTab) private var showSportsTab = true
     @State private var arrQueue = BunoArrQueue.shared
     @State private var askShown = false
     /// The title Ask Navigator opened over, held while it is open.
@@ -56,6 +57,15 @@ struct MainTabView: View {
             }
             .badge(arrQueue.activeCount)
             .accessibilityIdentifier(AppTab.requests.accessibilityIdentifier)
+
+            if showSportsTab {
+            Tab(value: AppTab.sports) {
+                TabStack(tab: .sports) { SportsScreen() }
+            } label: {
+                TabLabel(tab: .sports, selected: router.tab == .sports)
+            }
+            .accessibilityIdentifier(AppTab.sports.accessibilityIdentifier)
+            }
 
             if showDownloadsTab {
             Tab(value: AppTab.downloads) {
@@ -96,6 +106,9 @@ struct MainTabView: View {
         .background { DownloadFinishHaptic() }
         .onChange(of: showDownloadsTab) { _, shown in
             if !shown, router.tab == .downloads { router.tab = .home }
+        }
+        .onChange(of: showSportsTab) { _, shown in
+            if !shown, router.tab == .sports { router.tab = .home }
         }
         .environment(askContexts)
         // ask is an action, not a place, so it lives in the account pill

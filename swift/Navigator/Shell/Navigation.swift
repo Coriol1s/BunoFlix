@@ -9,6 +9,7 @@ enum AppTab: String, Hashable, CaseIterable {
     #if os(iOS)
     case library
     case requests
+    case sports
     case downloads
     #endif
     case search
@@ -22,6 +23,7 @@ enum AppTab: String, Hashable, CaseIterable {
         #if os(iOS)
         case .library: "Library"
         case .requests: "Requests"
+        case .sports: "Sports"
         case .downloads: "Downloads"
         #endif
         case .search: "Search"
@@ -41,6 +43,7 @@ enum AppTab: String, Hashable, CaseIterable {
         // one rule for every tab, so the selected state reads the same on each.
         case .library: selected ? "rectangle.stack.fill" : "rectangle.stack"
         case .requests: selected ? "plus.circle.fill" : "plus.circle"
+        case .sports: selected ? "trophy.fill" : "trophy"
         case .downloads: selected ? "arrow.down.circle.fill" : "arrow.down.circle"
         #endif
         case .search: "magnifyingglass"
@@ -146,6 +149,13 @@ final class PlaybackController {
             request = PlaybackRequest(item: item, mediaSourceID: mediaSourceID, artwork: artwork, startSeconds: startSeconds,
                                       sceneMatches: sceneMatches)
         }
+    }
+
+    /// Plays a live channel.
+    func playLive(_ match: LiveMatch, artwork: URL?) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { request = PlaybackRequest(live: match, artwork: artwork) }
     }
 
     #if os(iOS)
@@ -335,5 +345,12 @@ struct RouteDestination: View {
             // The router presents the player full screen; it is never pushed.
             EmptyView()
         }
+    }
+}
+
+extension PlaybackRequest {
+    init(live match: LiveMatch, artwork: URL?) {
+        self.init(item: MediaItem(id: match.channelID, kind: .movie, name: match.title), mediaSourceID: nil,
+                  artwork: artwork.map { PlayerArtwork(backdrop: $0, logo: nil) }, live: match)
     }
 }

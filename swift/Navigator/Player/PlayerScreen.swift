@@ -59,6 +59,19 @@ struct PlayerScreen: View {
     private func wire(_ model: PlayerModel) {
         model.onAdvance = { old, next in advance(from: old, to: next) }
         model.onStop = { close() }
+        model.onSwitchLive = { old, match in switchLive(from: old, to: match) }
+    }
+
+    /// Changes channel in place, as `advance` does for episodes.
+    private func switchLive(from old: PlayerModel, to match: LiveMatch) {
+        guard old === model, let run else { return }
+        old.close(advancing: true)
+        let artwork = match.image.flatMap { appModel.service?.imageURL($0, maxWidth: 1280) }
+        let model = PlayerModel(request: PlaybackRequest(live: match, artwork: artwork), appModel: appModel, run: run)
+        model.follow(old)
+        wire(model)
+        withAnimation(PlayerStyle.ease(0.24)) { self.model = model }
+        model.start()
     }
 
     /// Plays the next episode in place: the screen, orientation and PiP host
@@ -537,6 +550,7 @@ private struct PlayerContent: View {
         let backStep = Int(PlayerTimelineMath.seekBackStep)
         return PlayerGlassGroup(spacing: 24) {
             HStack(spacing: layout.transportGap) {
+                if model.live == nil {
                 PlayerChromeButton(accessibilityLabel: "Back \(backStep) seconds", identifier: "player-back-10", size: layout.seekButtonSize, visible: visible, disabled: !canSeek) {
                     model.seek(by: -PlayerTimelineMath.seekBackStep)
                 } label: {
@@ -545,6 +559,7 @@ private struct PlayerContent: View {
                     } else {
                         Image(systemName: "gobackward.\(backStep)").font(.system(size: seekIcon, weight: .medium))
                     }
+                }
                 }
 
                 PlayerChromeButton(
@@ -567,6 +582,7 @@ private struct PlayerContent: View {
                     }
                 }
 
+                if model.live == nil {
                 PlayerChromeButton(accessibilityLabel: "Forward \(step) seconds", identifier: "player-forward-10", size: layout.seekButtonSize, visible: visible, disabled: !canSeek) {
                     model.seek(by: PlayerTimelineMath.seekStep)
                 } label: {
@@ -575,6 +591,7 @@ private struct PlayerContent: View {
                     } else {
                         Image(systemName: "goforward.\(step)").font(.system(size: seekIcon, weight: .medium))
                     }
+                }
                 }
             }
         }
@@ -592,7 +609,8 @@ private struct PlayerContent: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("player-error")
-                Text("Retry playback or go back to choose another stream.")
+                Text(model.live == nil ? "Retry playback or go back to choose another stream."
+                     : "The channel isn't sending anything right now. Retry, or go back and pick another.")
                     .playerFont(.errorDetail)
                     .foregroundStyle(.white.opacity(0.68))
                     .multilineTextAlignment(.center)
@@ -654,7 +672,7 @@ private struct PlayerContent: View {
                     HStack(spacing: 0) {
                         if live {
                             let partyOn = BunoSyncPlay.shared.inGroup
-                            if BunoPlayerPrefs.partyEnabled || partyOn {
+                            if model.live == nil, BunoPlayerPrefs.partyEnabled || partyOn {
                             PlayerChromeButton(
                                 accessibilityLabel: "Watch party",
                                 identifier: "player-party",
@@ -824,7 +842,9 @@ private struct PlayerContent: View {
                 .padding(.bottom, -4)
 
                 Group {
-                    if layout.inlineSideTimes {
+                    if model.live != nil {
+                        liveBar(layout: layout)
+                    } else if layout.inlineSideTimes {
                         HStack(spacing: PlayerTimelineMath.timeGap) {
                             PlayerElapsedTime(model: model, duration: model.duration, width: columns.elapsed)
                             PlayerTimelineView(model: model, engine: engine, visible: controls, windowHeight: size.height,
@@ -856,6 +876,25 @@ private struct PlayerContent: View {
         .allowsHitTesting(controls || secondary)
         .accessibilityHidden(model.drawer != nil)
         .zIndex(20)
+    }
+
+    /// A live channel has no timeline: the Live badge and the channel list.
+    private func liveBar(layout: PlayerLayoutMetrics) -> some View {
+        HStack {
+            #if os(iOS)
+            LiveTag()
+            Spacer(minLength: 8)
+            PlayerChromeButton(accessibilityLabel: "Other live matches", identifier: "player-channels", visible: model.controlsVisible, pill: true) {
+                model.toggleDrawer(.channels)
+            } label: {
+                HStack(spacing: 7) {
+                    PlayerIconView(icon: .listVideo, size: 17)
+                    Text("Matches").playerFont(.retry).foregroundStyle(.white)
+                }
+            }
+            #endif
+        }
+        .padding(.top, 6)
     }
 
     /// Distance from this view's top edge to the bottom of the player stage.

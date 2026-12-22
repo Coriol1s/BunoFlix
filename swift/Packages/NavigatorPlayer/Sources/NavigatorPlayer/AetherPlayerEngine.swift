@@ -2,6 +2,7 @@
 import AetherEngine
 import AVFoundation
 import AVKit
+import Combine
 import MediaPlayer
 import NavigatorKit
 import Observation
@@ -57,6 +58,7 @@ public final class AetherPlayerEngine: PlayerEngine {
     @ObservationIgnored private var failure: String?
     @ObservationIgnored private var pipSource: ObjectIdentifier?
     @ObservationIgnored private var bitmapIDs: [String] = []
+    @ObservationIgnored private var liveReset: AnyCancellable?
 
     /// The app keeps one engine for its lifetime, as AetherEngine asks.
     @ObservationIgnored private static var sharedEngine: AetherEngine?
@@ -81,6 +83,22 @@ public final class AetherPlayerEngine: PlayerEngine {
         engine.ownsSoftwareNowPlaying = true
         engine.remoteSkipInterval = PlayerTimelineMath.seekStep
         engine.videoGravity = .resizeAspect
+        // the engine gave up on a live channel's connection and asks for a new
+        // one. it can often reopen it in place; if not, the player starts over.
+        liveReset = engine.liveSourceReset.receive(on: DispatchQueue.main).sink { [weak self] in
+            MainActor.assumeIsolated { self?.reopenLiveSource() }
+        }
+    }
+
+    private func reopenLiveSource() {
+        guard let request, request.isLive else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, self.request?.url == request.url, !self.engine.retryLiveSourceRecovery() else { return }
+            self.failure = "live-source-reset"
+            self.engine.stop()
+            self.tick()
+        }
     }
 
     // MARK: Loading
@@ -114,6 +132,10 @@ public final class AetherPlayerEngine: PlayerEngine {
         }
         // AVFoundation's direct HLS route sends custom headers to every host
         // in the playlist. Keep signed HLS on Aether's origin-scoped path.
+        if request.isLive {
+            options.isLive = true
+            options.liveEdgeCushionSeconds = request.liveCushion
+        }
         options.nativeRemoteHLS = request.headers.isEmpty && !request.url.isFileURL && request.url.pathExtension.lowercased() == "m3u8"
 
         let engine = engine

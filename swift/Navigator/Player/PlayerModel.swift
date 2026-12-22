@@ -15,10 +15,12 @@ final class PlayerModel {
         case chapters
         case party
         case quality
+        case channels
 
         var title: String {
             switch self {
             case .quality: "Quality"
+            case .channels: "Live now"
             case .tracks: "Audio & subtitles"
             case .chapters: "Chapters"
             case .party: "Watch party"
@@ -32,6 +34,14 @@ final class PlayerModel {
     }
 
     let item: MediaItem
+    /// The match on screen, for a live channel.
+    let live: LiveMatch?
+    @ObservationIgnored private var liveAttempts = 0
+    @ObservationIgnored private var liveClock: (position: Double, at: Double)?
+    @ObservationIgnored private var liveSince: Double?
+    @ObservationIgnored private var livePausedAt: Double?
+    /// Called to change to another channel. The screen swaps the model.
+    @ObservationIgnored var onSwitchLive: ((PlayerModel, LiveMatch) -> Void)?
     // parity: player.offline
     private let downloadID: UUID?
     /// Optional start offset (e.g. from Ask Buno scene finding).
@@ -142,6 +152,7 @@ final class PlayerModel {
     init(request: PlaybackRequest, appModel: AppModel, run: PlayerRun, prepared: PreparedEpisode? = nil) {
         let item = request.item
         self.item = item
+        live = request.live
         downloadID = request.downloadID
         initialStartSeconds = request.startSeconds
         sceneMatches = request.sceneMatches
@@ -157,6 +168,11 @@ final class PlayerModel {
         // it reads better than a poster stretched behind the wordmark.
         let catalogBackdrop = request.artwork?.backdrop.flatMap { $0 == artwork ? nil : $0 }
         let fallback = catalogBackdrop ?? item.poster.flatMap { service?.imageURL($0, maxWidth: 1280) }
+        if let live = request.live {
+            let line = [live.line, live.channel == live.title ? "" : live.channel].filter { !$0.isEmpty }.joined(separator: " · ")
+            metadata = PlayerMetadata(title: live.title, subtitle: line, artwork: request.artwork?.backdrop)
+            return
+        }
         metadata = PlayerMetadata(
             title: item.kind == .episode ? (item.seriesName ?? item.name) : item.name,
             episodeTitle: item.kind == .episode ? item.name : nil,
@@ -171,7 +187,8 @@ final class PlayerModel {
     // MARK: Derived state
 
     var firstFrame: Bool { engine?.hasFirstFrame ?? false }
-    var failed: Bool { loadFailed || engine?.failed == true }
+    /// A live channel that breaks reconnects first; only giving up is a failure.
+    var failed: Bool { loadFailed || (live == nil && engine?.failed == true) }
     var ended: Bool { engine?.ended ?? false }
     var isPlaying: Bool { engine?.isPlaying ?? false }
     var duration: Double { engine?.duration ?? session?.durationSeconds ?? 0 }
@@ -239,7 +256,7 @@ final class PlayerModel {
 
     var hasTracks: Bool { !(engine?.audioTracks.isEmpty ?? true) || !(engine?.subtitleTracks.isEmpty ?? true) }
     var canChangeStreamingQuality: Bool { downloadID == nil }
-    var canChangeSpeed: Bool { (engine?.maxRate ?? 1) >= 2 }
+    var canChangeSpeed: Bool { live == nil && (engine?.maxRate ?? 1) >= 2 }
 
     private var canAutoHide: Bool {
         PlayerTimelineMath.shouldAutoHide(.init(
@@ -264,6 +281,7 @@ final class PlayerModel {
         run.stillWatching.preset = preferences.stillWatching
         beginOpen()
         startLoop()
+        guard live == nil else { return }
         BunoSyncPlay.shared.attach(self)
         // A downloaded episode must not request an online next episode.
         guard downloadID == nil else { return }
@@ -284,6 +302,9 @@ final class PlayerModel {
 
     // parity: player.error-retry
     func retry() {
+        liveAttempts = 0
+        liveClock = nil
+        liveSince = nil
         startTask?.cancel()
         startTask = nil
         if downloadID == nil { enqueueStop(position: qualityResume?.position) }
@@ -348,6 +369,11 @@ final class PlayerModel {
             return
         }
         #endif
+        if live != nil {
+            // after two tries the engine has had its chance; the server repackages the channel instead.
+            await openLive(preferAether: preferAether && liveAttempts < 3)
+            return
+        }
         guard let service = appModel.service else {
             loadFailed = true
             return
@@ -445,6 +471,114 @@ final class PlayerModel {
         }
     }
 
+    // MARK: Live
+
+    /// Opens the channel. Every open asks the server anew, which connects to
+    /// the source again.
+    private func openLive(preferAether: Bool) async {
+        guard let service = appModel.service else {
+            loadFailed = true
+            return
+        }
+        var engine: any PlayerEngine
+        if preferAether, let aether = try? AetherPlayerEngine() { engine = aether } else { engine = AVPlayerEngine() }
+        do {
+            let session = try await service.liveSession(channelID: item.id, client: engine.client, streamingQuality: streamingQuality)
+            guard !closed, !Task.isCancelled else {
+                if let id = session.liveStreamID { try? await service.closeLiveStream(id) }
+                return
+            }
+            if engine.client == .aether, session.method != .directPlay { engine = AVPlayerEngine() }
+            trackSelection.reset(account: service.session, seriesID: nil, fresh: nil)
+            self.session = session
+            schedule = PlaybackReportSchedule()
+            self.engine = engine
+            liveClock = nil
+            liveSince = nil
+            engine.videoFit = qualityResume?.fit ?? BunoPlayerPrefs.defaultFit
+            qualityResume = nil
+            var request = PlayerLoadRequest(session: session, nowPlaying: PlayerNowPlaying(
+                title: metadata.title, subtitle: metadata.metadataLine, artwork: metadata.artwork))
+            // it stalled before: stay further behind, with more in hand.
+            if liveAttempts > 0 { request.liveCushion = 12 }
+            try await engine.load(request)
+            guard !closed, !Task.isCancelled, self.engine === engine else { return }
+            trackSelection.ready = true
+            trackSelection.apply(engine: engine, session: session)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !closed, !Task.isCancelled else { return }
+            dropLiveEngine()
+            await reportChain?.value
+            guard !closed, !Task.isCancelled else { return }
+            if preferAether {
+                await openLive(preferAether: false)
+            } else {
+                loadFailed = true
+            }
+        }
+    }
+
+    private func dropLiveEngine() {
+        enqueueStop()
+        engine?.stop()
+        engine = nil
+        session = nil
+        progressed = false
+        progressStart = nil
+    }
+
+    /// Starts the channel over behind the loading screen.
+    private func reopenLive() {
+        startTask?.cancel()
+        startTask = nil
+        dropLiveEngine()
+        liveClock = nil
+        liveSince = nil
+        livePausedAt = nil
+        beginOpen()
+    }
+
+    /// Reconnects a channel that ended, failed or stood still.
+    private func watchLive(_ engine: any PlayerEngine, now: Double) {
+        guard startTask == nil, !loadFailed else { return }
+        if engine.status == .paused {
+            liveClock = nil
+            return
+        }
+        if liveClock == nil || abs(engine.position - (liveClock?.position ?? 0)) > 0.2 {
+            liveClock = (engine.position, now)
+            if engine.hasFirstFrame {
+                if liveSince == nil { liveSince = now }
+                // a minute of steady picture earns the tries back.
+                if let liveSince, now - liveSince > 60 { liveAttempts = 0 }
+            }
+        }
+        let still = now - (liveClock?.at ?? now)
+        guard engine.failed || engine.ended || still > (engine.hasFirstFrame ? 15 : 40) else { return }
+        guard liveAttempts < 5 else {
+            dropLiveEngine()
+            loadFailed = true
+            return
+        }
+        liveAttempts += 1
+        reopenLive()
+    }
+
+    /// Changes to another channel, from the list in the player.
+    func switchLive(to match: LiveMatch) {
+        guard match.channelID != live?.channelID else {
+            closeDrawer()
+            return
+        }
+        onSwitchLive?(self, match)
+    }
+
+    /// Opens only after `old` has let go of its channel: many sources allow
+    /// one connection at a time.
+    func follow(_ old: PlayerModel) { reportChain = old.reportChain }
+
     #if os(iOS)
     /// Resolve the media directly from durable storage. An engine failure
     /// can fall back to AVPlayer, but never to an online HLS stream.
@@ -498,11 +632,11 @@ final class PlayerModel {
     /// last episode closes.
     func close(advancing: Bool = false) {
         guard !closed else { return }
-        let markPlayed = advancing && engine.map {
+        let markPlayed = live == nil && advancing && engine.map {
             SkipSegmentPlan.completesItem(position: $0.ended ? $0.duration : $0.position, duration: $0.duration, creditsStart: creditsStart)
         } == true
         closed = true
-        BunoSyncPlay.shared.playerClosed(self, advancing: advancing)
+        if live == nil { BunoSyncPlay.shared.playerClosed(self, advancing: advancing) }
         secondarySubtitle.cancel()
         loop?.cancel()
         startTask?.cancel()
@@ -532,6 +666,8 @@ final class PlayerModel {
             return
         }
         #endif
+        // a match leaves nothing to continue watching.
+        if live != nil { return }
         let service = appModel.service
         let appModel = appModel
         let previous = reportChain
@@ -569,7 +705,9 @@ final class PlayerModel {
         let final = schedule.close()
         guard let session, let service = appModel.service else { return }
         let events: [PlaybackReportSchedule.Event] = final?.events ?? (session.method != .directPlay ? [.stop] : [])
-        guard !events.isEmpty else { return }
+        // the stop report closes a channel; one that never got to report is closed by hand.
+        let unreported = events.contains(.stop) ? nil : session.liveStreamID
+        guard !events.isEmpty || unreported != nil else { return }
         let time = position ?? final?.sample.position ?? session.startSeconds
         let previous = reportChain
         reportChain = Task {
@@ -577,6 +715,7 @@ final class PlayerModel {
             for event in events {
                 try? await service.reportPlayback(event, session: session, positionSeconds: time, isPaused: true)
             }
+            if let unreported { try? await service.closeLiveStream(unreported) }
         }
     }
 
@@ -606,6 +745,10 @@ final class PlayerModel {
                 progressStart = engine.position
             }
         }
+        if live != nil {
+            watchLive(engine, now: now)
+            guard self.engine != nil else { return }
+        }
         if let pendingSeek, abs(engine.position - pendingSeek.time) < 0.8 || now - pendingSeek.at >= 1.4 {
             self.pendingSeek = nil
         }
@@ -621,13 +764,13 @@ final class PlayerModel {
         // The origin preview readers open after the first frame, so their
         // index reads do not compete with the player's own start. Chapter
         // images then load in the background, as on mobile.
-        if engine.hasFirstFrame {
+        if engine.hasFirstFrame, live == nil {
             updateSkipPrompt(engine: engine, now: now)
             updateUpNext(engine: engine)
             guard !closed else { return }
         }
 
-        if engine.hasFirstFrame, let session {
+        if engine.hasFirstFrame, live == nil, let session {
             // parallel origin readers can restart the same server transcode.
             if session.streamingQuality == .original || session.method == .directPlay {
                 scrubPreviews.openOrigin(url: session.url, headers: session.httpHeaders, playhead: engine.position)
@@ -641,7 +784,7 @@ final class PlayerModel {
 
         setIdleTimer(disabled: engine.isPlaying)
         report(engine: engine, now: now)
-        if BunoSyncPlay.shared.inGroup { BunoSyncPlay.shared.tick(self) }
+        if live == nil, BunoSyncPlay.shared.inGroup { BunoSyncPlay.shared.tick(self) }
     }
 
     private func report(engine: any PlayerEngine, now: Double) {
@@ -649,7 +792,8 @@ final class PlayerModel {
         let tracks = trackSelection.report(engine: engine, session: session)
         let events = schedule.update(
             position: engine.position,
-            duration: engine.duration,
+            // a channel has no length, and the schedule wants one.
+            duration: live == nil ? engine.duration : engine.position + 1,
             ended: engine.ended,
             paused: engine.status == .paused,
             firstFrame: engine.hasFirstFrame,
@@ -705,6 +849,21 @@ final class PlayerModel {
     func togglePlay() {
         guard let engine else { return }
         let wantPlay = !engine.isPlaying
+        if live != nil {
+            let now = ProcessInfo.processInfo.systemUptime
+            if !wantPlay {
+                livePausedAt = now
+                engine.pause()
+            } else if let livePausedAt, now - livePausedAt > 30 {
+                // what came next is gone by now, so rejoin the match as it is.
+                reopenLive()
+            } else {
+                livePausedAt = nil
+                engine.play()
+            }
+            showChrome()
+            return
+        }
         if BunoSyncPlay.shared.inGroup {
             // the party plays and pauses everyone together, this device included.
             if wantPlay { BunoSyncPlay.shared.requestPlay() } else { BunoSyncPlay.shared.requestPause() }
@@ -809,6 +968,11 @@ final class PlayerModel {
         guard firstFrame, !failed else { return }
         if drawer != nil {
             closeDrawer()
+            return
+        }
+        if live != nil {
+            PlayerHaptics.play(.impact)
+            togglePlay()
             return
         }
         switch PlayerTimelineMath.doubleTapZone(x: x, width: width) {

@@ -123,6 +123,8 @@ struct PlaybackRequest: Identifiable, Hashable {
     var startSeconds: Double? = nil
     /// The moments Ask Buno found for a scene, best first.
     var sceneMatches: [BunoSceneMoment] = []
+    /// Set for a live channel; `item` then only carries its ID and name.
+    var live: LiveMatch?
 
     var id: String {
         if let downloadID { return "download/\(downloadID.uuidString)" }
