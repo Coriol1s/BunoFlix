@@ -108,7 +108,7 @@ struct LibraryCell: View, Equatable {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: layout.kind == .list ? 14 : 20, weight: .semibold))
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, Color.accentColor)
+                        .foregroundStyle(.white, Palette.primary)
                         .shadow(color: .black.opacity(0.35), radius: 3)
                         .padding(6)
                         .accessibilityHidden(true)

@@ -91,7 +91,7 @@ struct MainTabView: View {
             #endif
         }
         .tabViewStyle(.tabBarOnly)
-        .tint(Palette.foreground)
+        .tint(Palette.primary)
         #if os(iOS)
         .background { DownloadFinishHaptic() }
         .onChange(of: showDownloadsTab) { _, shown in

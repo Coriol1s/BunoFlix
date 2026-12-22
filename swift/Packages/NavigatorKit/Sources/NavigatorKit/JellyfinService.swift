@@ -33,26 +33,34 @@ public final class JellyfinService: Sendable {
 
     public let session: StoredSession
     let client: JellyfinClient
+    /// The client's own URLSession, for `ConnectionReset`.
+    let connection: SessionHolder
     let libraryIndexMemory = LibraryIndexMemory()
     let seriesProviderIDMemory = SeriesProviderIDMemory()
     let userConfigurationWriter = UserConfigurationWriter()
 
     public init(session: StoredSession, clientInfo: ClientInfo) {
         self.session = session
-        self.client = Self.makeClient(url: session.server, token: session.accessToken, deviceID: session.deviceID, info: clientInfo)
+        let connection = SessionHolder()
+        self.connection = connection
+        self.client = Self.makeClient(url: session.server, token: session.accessToken, deviceID: session.deviceID, info: clientInfo,
+                                      connection: connection)
     }
 
     init(session: StoredSession, client: JellyfinClient) {
         self.session = session
         self.client = client
+        self.connection = SessionHolder()
     }
 
-    static func makeClient(url: URL, token: String?, deviceID: String, info: ClientInfo) -> JellyfinClient {
+    static func makeClient(url: URL, token: String?, deviceID: String, info: ClientInfo,
+                           connection: SessionHolder? = nil) -> JellyfinClient {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 15
         return JellyfinClient(
             configuration: .init(url: url, accessToken: token, client: info.name, deviceName: info.deviceName, deviceID: deviceID, version: info.version),
-            sessionConfiguration: configuration
+            sessionConfiguration: configuration,
+            sessionDelegate: connection
         )
     }
 

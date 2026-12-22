@@ -183,7 +183,7 @@ struct SeerrPosterCard: View {
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 28, height: 28)
-                                .background(Color.accentColor, in: Circle())
+                                .background(Palette.primary, in: Circle())
                                 .padding(7)
                         }
                     }
@@ -425,7 +425,7 @@ private struct QueueRow: View {
 
     private var phaseColor: Color {
         switch item.phase {
-        case .downloading: .accentColor
+        case .downloading: Palette.primary
         case .importing: .green
         case .queued, .paused: .gray
         case .stalled: .orange

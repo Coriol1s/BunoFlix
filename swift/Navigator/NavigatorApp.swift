@@ -164,7 +164,10 @@ struct RootView: View {
         .overlay { SplashReveal(ready: model.phase != .launching) }
         #endif
         .font(TypeRole.body.font)
-        .tint(settings.accent.swiftUIColor)
+        .tint(Palette.primary)
+        .onChange(of: settings.accent, initial: true) { _, accent in
+            if AccentTheme.shared.accent != accent { AccentTheme.shared.accent = accent }
+        }
         .environment(\.usesLiquidGlass, LiquidGlassPolicy.usesNativeGlass(
             systemSupportsGlass: LiquidGlass.isSupported,
             reduceTransparency: reduceTransparency,
@@ -195,7 +198,8 @@ struct RootView: View {
                 playback.request = nil
             }
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase != .inactive { BunoNetwork.shared.sceneChanged(active: phase == .active) }
             if phase == .active {
                 DownloadProgressSync.shared.flush(service: model.service, manager: DownloadManager.shared)
             }

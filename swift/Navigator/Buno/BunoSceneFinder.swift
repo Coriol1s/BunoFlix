@@ -563,25 +563,28 @@ private struct FilmStrip: Sendable {
                 next += 1
                 group.addTask {
                     guard let (data, response) = try? await URLSession.shared.data(for: sheets[sheet]),
-                          (response as? HTTPURLResponse)?.statusCode == 200,
-                          let source = CGImageSourceCreateWithData(data as CFData, nil),
-                          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return [] }
-                    var out: [(time: Double, strength: Double)] = []
-                    for cell in 0..<perSheet {
-                        let index = sheet * perSheet + cell
-                        guard index < count, index % stride == 0, !Task.isCancelled,
-                              let frame = image.cropping(to: CGRect(x: cell % columns * width, y: cell / columns * height,
-                                                                    width: width, height: height)) else { continue }
-                        let request = VNClassifyImageRequest()
-                        guard (try? VNImageRequestHandler(cgImage: frame).perform([request])) != nil else { continue }
-                        var best = [Int: Double]()
-                        for result in request.results ?? [] {
-                            guard let idea = map[result.identifier] else { continue }
-                            best[idea] = max(best[idea] ?? 0, Double(result.confidence))
+                          (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+                    // on its own threads: Vision holds the one it runs on.
+                    return await HeavyWork.scan {
+                        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return [] }
+                        var out: [(time: Double, strength: Double)] = []
+                        for cell in 0..<perSheet {
+                            let index = sheet * perSheet + cell
+                            guard index < count, index % stride == 0,
+                                  let frame = image.cropping(to: CGRect(x: cell % columns * width, y: cell / columns * height,
+                                                                        width: width, height: height)) else { continue }
+                            let request = VNClassifyImageRequest()
+                            guard (try? VNImageRequestHandler(cgImage: frame).perform([request])) != nil else { continue }
+                            var best = [Int: Double]()
+                            for result in request.results ?? [] {
+                                guard let idea = map[result.identifier] else { continue }
+                                best[idea] = max(best[idea] ?? 0, Double(result.confidence))
+                            }
+                            out.append((time: Double(index) * interval, strength: best.values.reduce(0, +) / Double(found)))
                         }
-                        out.append((time: Double(index) * interval, strength: best.values.reduce(0, +) / Double(found)))
+                        return out
                     }
-                    return out
                 }
             }
             for _ in 0..<3 { add() }

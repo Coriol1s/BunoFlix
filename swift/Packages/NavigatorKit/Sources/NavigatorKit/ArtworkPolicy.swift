@@ -3,11 +3,11 @@ import Foundation
 /// When to try failed artwork again, from the mobile app's
 /// `lib/artwork-retry.ts`.
 public enum ArtworkRetry {
-    /// Delay before retry `attempt` (0 or 1) once every source has failed, or
+    /// Delay before retry `attempt` (0 to 2) once every source has failed, or
     /// nil when the budget is spent. A small spread keyed by `identity` keeps
     /// exhausted cards from all retrying at once.
     public static func delay(attempt: Int, identity: String) -> Duration? {
-        let base: [Int] = [2000, 6000]
+        let base: [Int] = [2000, 6000, 15000]
         guard base.indices.contains(attempt) else { return nil }
         var hash: UInt32 = 0
         for unit in identity.utf16 {

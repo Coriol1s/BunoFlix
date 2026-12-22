@@ -16,6 +16,9 @@ final class BunoNetwork {
     private var starting = false
     private var failoverRunning = false
     private var lastFailover = Date.distantPast
+    private var lastReset = Date.distantPast
+    private var pathSignature: String?
+    private var leftAt: Date?
 
     private init() {}
 
@@ -87,12 +90,15 @@ final class BunoNetwork {
 
     private func syncMetadataKey(model: AppModel) async {
         let key = BunoConfig.shared.tmdbKey.bunoTrim
-        guard !key.isEmpty,
-              model.metadataSettings.status == .ready,
-              model.metadataSettings.preferences.tmdbToken == nil else { return }
         let cur = model.metadataSettings.preferences
+        // a key typed in Metadata settings is the person's own choice; one put there from here follows this one.
+        let given = BunoKeychain.read("tmdbKeyGiven")
+        if !key.isEmpty, cur.tmdbToken == key, given != key { BunoKeychain.write("tmdbKeyGiven", key) }
+        guard !key.isEmpty, model.metadataSettings.status == .ready, cur.tmdbToken != key,
+              cur.tmdbToken == nil || cur.tmdbToken == given else { return }
         let updated = MetadataPreferences(provider: cur.provider, tmdbToken: key, mdbListKey: cur.mdbListKey)
-        try? await model.metadataSettings.save(updated)
+        guard (try? await model.metadataSettings.save(updated)) != nil else { return }
+        BunoKeychain.write("tmdbKeyGiven", key)
     }
 
     /// Sticky failover: keeps the current server while it answers, and only
@@ -118,8 +124,48 @@ final class BunoNetwork {
         }
     }
 
-    func autoConnectSeerr(seerr: SeerrAccount) async {
-        guard seerr.session == nil else { return }
+    // MARK: Recovery
+
+    /// Drops every connection the app holds, so the next requests open new
+    /// ones. See `ConnectionReset`.
+    func resetConnections() {
+        guard Date().timeIntervalSince(lastReset) > 3 else { return }
+        lastReset = Date()
+        ConnectionReset.run(service: appModel?.service, others: [BunoHTTP.session])
+    }
+
+    /// A page could not load: start over with new connections, and move to the
+    /// other server address when this one no longer answers.
+    func recover() async {
+        resetConnections()
+        if let appModel { await checkFailover(model: appModel, force: true) }
+    }
+
+    /// Call as the app comes and goes. Connections rarely live through a long
+    /// time in the background.
+    func sceneChanged(active: Bool) {
+        StallMonitor.shared.setActive(active)
+        guard active else {
+            if leftAt == nil { leftAt = Date() }
+            return
+        }
+        guard let leftAt else { return }
+        self.leftAt = nil
+        guard Date().timeIntervalSince(leftAt) > 30 else { return }
+        resetConnections()
+        if let appModel { Task { await checkFailover(model: appModel) } }
+    }
+
+    /// Hands keys and addresses changed in Settings to the parts already
+    /// running with the old ones.
+    func settingsChanged(model: AppModel, tmdb: Bool, seerr changedSeerr: Bool) async {
+        appModel = model
+        if tmdb { await syncMetadataKey(model: model) }
+        if changedSeerr, let seerrAccount { await autoConnectSeerr(seerr: seerrAccount, force: true) }
+    }
+
+    func autoConnectSeerr(seerr: SeerrAccount, force: Bool = false) async {
+        guard force || seerr.session == nil else { return }
         let key = BunoConfig.shared.seerrApiKey.bunoTrim
         let candidates = BunoConfig.shared.seerrCandidates
         guard !key.isEmpty, !candidates.isEmpty else { return }
@@ -133,9 +179,13 @@ final class BunoNetwork {
         let mon = NWPathMonitor()
         mon.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
+            let signature = path.availableInterfaces.map { "\($0.name):\($0.type)" }.joined(separator: ",") + path.gateways.map { "\($0)" }.joined()
             // the first callback fires at once on start; start() already checked.
             Task { @MainActor [weak self] in
                 guard let self, let model = self.appModel else { return }
+                // a VPN or Wi-Fi change can leave the open connections dead.
+                if let old = self.pathSignature, old != signature { self.resetConnections() }
+                self.pathSignature = signature
                 await self.checkFailover(model: model)
                 if let seerr = self.seerrAccount { await self.autoConnectSeerr(seerr: seerr) }
             }

@@ -64,16 +64,26 @@ struct CatalogTitleView: View {
         }
         failed = false
         availability = nil
-        do {
-            let found = try await service.libraryAvailability(for: entry)
-            try Task.checkCancellation()
-            availability = found
-            guard case let .available(id) = found else { return }
-            let item = try await service.loadItem(id: id)
-            try Task.checkCancellation()
-            libraryItem = item
-        } catch {
-            if !Task.isCancelled { failed = true }
+        for attempt in 0..<2 {
+            if let found = try? await service.libraryAvailability(for: entry), found != .unknown {
+                guard case let .available(id) = found else {
+                    if !Task.isCancelled { availability = found }
+                    return
+                }
+                if let item = try? await service.loadItem(id: id) {
+                    if !Task.isCancelled { libraryItem = item }
+                    return
+                }
+            }
+            guard !Task.isCancelled else { return }
+            guard attempt == 0 else { break }
+            #if os(iOS)
+            // moving to the other address replaces the service, which starts this over.
+            await BunoNetwork.shared.recover()
+            #endif
+            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: .seconds(1))
         }
+        if !Task.isCancelled { failed = true }
     }
 }

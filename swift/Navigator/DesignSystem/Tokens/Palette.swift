@@ -13,8 +13,9 @@ enum Palette {
     static let cardForeground = foreground
     static let popover = card
     static let popoverForeground = foreground
-    static let primary = Color(light: 0x1B9388, dark: 0x1DB6A5)
-    static let primaryForeground = Color(light: 0xF2FBF9, dark: 0x0B2F2E)
+    /// The accent chosen in Settings.
+    static var primary: Color { AccentTheme.shared.accent.swiftUIColor }
+    static var primaryForeground: Color { AccentTheme.shared.accent == .monochrome ? background : .white }
     static let secondary = Color(light: 0xF4F4F5, dark: 0x27272A)
     static let secondaryForeground = Color(light: 0x18181B, dark: 0xFAFAFA)
     static let muted = Color(light: 0xF5F5F5, dark: 0x262626)
@@ -28,7 +29,7 @@ enum Palette {
     static let destructiveForeground = Color(light: 0xFAFAFA, dark: 0xFB2C36)
     static let border = Color(light: 0xE5E5E5, dark: 0x232323)
     static let input = Color(light: 0xE5E5E5, dark: 0x2F2F2F)
-    static let ring = primary
+    static var ring: Color { primary }
     /// Behind a grouped list (Settings, licenses), as iOS draws its system
     /// grouped background: a pale gray in light mode, the page black in dark.
     /// The gray is deliberate. iOS uses it to mark settings and forms, apart

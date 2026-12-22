@@ -431,10 +431,11 @@ struct WordmarkTests {
 }
 
 struct ArtworkRetryTests {
-    @Test func twoRetriesSpreadByIdentity() {
+    @Test func threeRetriesSpreadByIdentity() {
         #expect(ArtworkRetry.delay(attempt: 0, identity: "abc") == .milliseconds(2354))
         #expect(ArtworkRetry.delay(attempt: 1, identity: "abc") == .milliseconds(6354))
-        #expect(ArtworkRetry.delay(attempt: 2, identity: "abc") == nil)
+        #expect(ArtworkRetry.delay(attempt: 2, identity: "abc") == .milliseconds(15354))
+        #expect(ArtworkRetry.delay(attempt: 3, identity: "abc") == nil)
     }
 }
 

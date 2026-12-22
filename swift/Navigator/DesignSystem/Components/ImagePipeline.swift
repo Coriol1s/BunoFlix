@@ -51,8 +51,12 @@ final class ImagePipeline {
         guard !url.isFileURL else { return }
         let request = URLRequest(url: url)
         guard URLCache.shared.cachedResponse(for: request) == nil else { return }
-        _ = try? await URLSession.shared.data(for: request)
+        _ = try? await URLSession.shared.data(for: Self.request(url))
     }
+
+    /// A picture that sends nothing for this long is given up on, so its
+    /// card can try again instead of waiting a full minute.
+    private nonisolated static func request(_ url: URL) -> URLRequest { URLRequest(url: url, timeoutInterval: 15) }
 
     /// Loads and decodes one image. Concurrent requests for the same URL
     /// share one download. Returns nil on any failure.
@@ -100,7 +104,7 @@ final class ImagePipeline {
             data = cachedResponse.data
             fromCache = true
         } else {
-            guard let (body, response) = try? await URLSession.shared.data(for: request),
+            guard let (body, response) = try? await URLSession.shared.data(for: Self.request(url)),
                   (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             data = body
             fromCache = false
@@ -142,15 +146,17 @@ final class ImagePipeline {
 
     @concurrent
     private nonisolated static func blur(_ source: LoadedImage, sigma: CGFloat, displayWidth: CGFloat) async -> UIImage? {
-        guard let cgImage = source.image.cgImage, cgImage.width > 0, displayWidth > 0 else { return nil }
-        let scale = min(1, 640 / CGFloat(cgImage.width))
-        let input = CIImage(cgImage: cgImage).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-        let extent = input.extent.integral
-        // Sigma in derivative pixels for the requested sigma in points.
-        let pixelSigma = sigma * extent.width / displayWidth
-        let output = input.clampedToExtent().applyingGaussianBlur(sigma: pixelSigma).cropped(to: extent)
-        guard let blurred = context.createCGImage(output, from: extent) else { return nil }
-        return UIImage(cgImage: blurred)
+        return await HeavyWork.draw {
+            guard let cgImage = source.image.cgImage, cgImage.width > 0, displayWidth > 0 else { return nil }
+            let scale = min(1, 640 / CGFloat(cgImage.width))
+            let input = CIImage(cgImage: cgImage).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            let extent = input.extent.integral
+            // Sigma in derivative pixels for the requested sigma in points.
+            let pixelSigma = sigma * extent.width / displayWidth
+            let output = input.clampedToExtent().applyingGaussianBlur(sigma: pixelSigma).cropped(to: extent)
+            guard let blurred = context.createCGImage(output, from: extent) else { return nil }
+            return UIImage(cgImage: blurred)
+        }
     }
 
     // MARK: Flattened cards
@@ -204,55 +210,60 @@ final class ImagePipeline {
     @concurrent
     private nonisolated static func flatten(_ source: LoadedImage, size: CGSize, scale: CGFloat, blurs: [FlatBlur],
                                             shade: [FlatStop], glow: CGFloat, displayWidth: CGFloat) async -> UIImage? {
-        guard let picture = source.image.cgImage, picture.width > 0, picture.height > 0,
-              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        var layers: [(CGImage, FlatBlur)] = []
+        var made: [(LoadedImage, FlatBlur)] = []
         for band in blurs {
-            if let blurred = await blur(source, sigma: band.sigma, displayWidth: displayWidth)?.cgImage { layers.append((blurred, band)) }
+            if let blurred = await blur(source, sigma: band.sigma, displayWidth: displayWidth) {
+                made.append((LoadedImage(image: blurred, fromCache: true), band))
+            }
         }
-        let pixels = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
-        guard let context = CGContext(data: nil, width: Int(pixels.width), height: Int(pixels.height), bitsPerComponent: 8,
-                                      bytesPerRow: 0, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        else { return nil }
-        let frame = CGRect(origin: .zero, size: pixels)
-        // aspect fill, centered, as the live image draws.
-        let aspect = CGFloat(picture.width) / CGFloat(picture.height)
-        let fill = aspect > pixels.width / pixels.height
-            ? CGSize(width: pixels.height * aspect, height: pixels.height)
-            : CGSize(width: pixels.width, height: pixels.width / aspect)
-        let rect = CGRect(x: (pixels.width - fill.width) / 2, y: (pixels.height - fill.height) / 2, width: fill.width, height: fill.height)
-        context.interpolationQuality = .high
-        context.draw(picture, in: rect)
+        let layers = made
+        return await HeavyWork.draw {
+            guard let picture = source.image.cgImage, picture.width > 0, picture.height > 0,
+                  let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+            let pixels = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+            guard let context = CGContext(data: nil, width: Int(pixels.width), height: Int(pixels.height), bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+            else { return nil }
+            let frame = CGRect(origin: .zero, size: pixels)
+            // aspect fill, centered, as the live image draws.
+            let aspect = CGFloat(picture.width) / CGFloat(picture.height)
+            let fill = aspect > pixels.width / pixels.height
+                ? CGSize(width: pixels.height * aspect, height: pixels.height)
+                : CGSize(width: pixels.width, height: pixels.width / aspect)
+            let rect = CGRect(x: (pixels.width - fill.width) / 2, y: (pixels.height - fill.height) / 2, width: fill.width, height: fill.height)
+            context.interpolationQuality = .high
+            context.draw(picture, in: rect)
 
-        // core graphics counts up from the bottom; the stops count down from the top.
-        let top = CGPoint(x: 0, y: pixels.height)
-        let bottom = CGPoint.zero
-        let through: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-        for (image, band) in layers {
-            guard let mask = CGGradient(colorSpace: space, colorComponents: [0, 0, 0, 0, 0, 0, 0, 1],
-                                        locations: [band.start, band.end], count: 2) else { continue }
-            context.saveGState()
-            context.beginTransparencyLayer(in: frame, auxiliaryInfo: nil)
-            context.draw(image, in: rect)
-            context.setBlendMode(.destinationIn)
-            context.drawLinearGradient(mask, start: top, end: bottom, options: through)
-            context.endTransparencyLayer()
-            context.restoreGState()
+            // core graphics counts up from the bottom; the stops count down from the top.
+            let top = CGPoint(x: 0, y: pixels.height)
+            let bottom = CGPoint.zero
+            let through: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            for (blurred, band) in layers {
+                guard let image = blurred.image.cgImage, let mask = CGGradient(colorSpace: space, colorComponents: [0, 0, 0, 0, 0, 0, 0, 1],
+                                            locations: [band.start, band.end], count: 2) else { continue }
+                context.saveGState()
+                context.beginTransparencyLayer(in: frame, auxiliaryInfo: nil)
+                context.draw(image, in: rect)
+                context.setBlendMode(.destinationIn)
+                context.drawLinearGradient(mask, start: top, end: bottom, options: through)
+                context.endTransparencyLayer()
+                context.restoreGState()
+            }
+            if glow > 0, let soft = CGGradient(colorSpace: space, colorComponents: [0, 0, 0, glow, 0, 0, 0, 0], locations: [0, 1], count: 2) {
+                // stands in for the logo's own shadow: a soft dark oval behind it.
+                context.saveGState()
+                context.translateBy(x: pixels.width / 2, y: pixels.height / 2)
+                context.scaleBy(x: 1, y: 0.5)
+                context.drawRadialGradient(soft, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: pixels.width * 0.5, options: [])
+                context.restoreGState()
+            }
+            let components = shade.flatMap { [$0.red, $0.green, $0.blue, $0.alpha] }
+            if let gradient = CGGradient(colorSpace: space, colorComponents: components, locations: shade.map(\.location), count: shade.count) {
+                context.drawLinearGradient(gradient, start: top, end: bottom, options: through)
+            }
+            return context.makeImage().map { UIImage(cgImage: $0, scale: scale, orientation: .up) }
         }
-        if glow > 0, let soft = CGGradient(colorSpace: space, colorComponents: [0, 0, 0, glow, 0, 0, 0, 0], locations: [0, 1], count: 2) {
-            // stands in for the logo's own shadow: a soft dark oval behind it.
-            context.saveGState()
-            context.translateBy(x: pixels.width / 2, y: pixels.height / 2)
-            context.scaleBy(x: 1, y: 0.5)
-            context.drawRadialGradient(soft, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: pixels.width * 0.5, options: [])
-            context.restoreGState()
-        }
-        let components = shade.flatMap { [$0.red, $0.green, $0.blue, $0.alpha] }
-        if let gradient = CGGradient(colorSpace: space, colorComponents: components, locations: shade.map(\.location), count: shade.count) {
-            context.drawLinearGradient(gradient, start: top, end: bottom, options: through)
-        }
-        return context.makeImage().map { UIImage(cgImage: $0, scale: scale, orientation: .up) }
     }
 
     // MARK: Wordmarks
@@ -279,30 +290,32 @@ final class ImagePipeline {
 
     @concurrent
     private nonisolated static func analyze(_ loaded: LoadedImage) async -> WordmarkAnalysis? {
-        guard let cgImage = loaded.image.cgImage, cgImage.width > 0, cgImage.height > 0 else { return nil }
-        let pixels = Double(cgImage.width * cgImage.height)
-        let scale = min(1, (Double(Wordmark.maxMeasuredPixels) / pixels).squareRoot())
-        let width = max(1, Int((Double(cgImage.width) * scale).rounded()))
-        let height = max(1, Int((Double(cgImage.height) * scale).rounded()))
-        var rgba = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn = rgba.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(
-                data: buffer.baseAddress,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            context.interpolationQuality = .medium
-            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
+        return await HeavyWork.draw {
+            guard let cgImage = loaded.image.cgImage, cgImage.width > 0, cgImage.height > 0 else { return nil }
+            let pixels = Double(cgImage.width * cgImage.height)
+            let scale = min(1, (Double(Wordmark.maxMeasuredPixels) / pixels).squareRoot())
+            let width = max(1, Int((Double(cgImage.width) * scale).rounded()))
+            let height = max(1, Int((Double(cgImage.height) * scale).rounded()))
+            var rgba = [UInt8](repeating: 0, count: width * height * 4)
+            let drawn = rgba.withUnsafeMutableBytes { buffer -> Bool in
+                guard let context = CGContext(
+                    data: buffer.baseAddress,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: width * 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { return false }
+                context.interpolationQuality = .medium
+                context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+                return true
+            }
+            guard drawn, var analysis = Wordmark.analyze(rgba: rgba, width: width, height: height) else { return nil }
+            // Keep the source aspect exactly; the measured copy is rounded.
+            analysis.aspect = Double(cgImage.width) / Double(cgImage.height)
+            return analysis
         }
-        guard drawn, var analysis = Wordmark.analyze(rgba: rgba, width: width, height: height) else { return nil }
-        // Keep the source aspect exactly; the measured copy is rounded.
-        analysis.aspect = Double(cgImage.width) / Double(cgImage.height)
-        return analysis
     }
 }
 

@@ -267,6 +267,15 @@ struct TitleScreen: View {
                 }
                 guard let service = app.service else { return }
                 await model.load(service: service, metadata: metadata)
+                #if os(iOS)
+                // nothing came: try again over new connections instead of leaving the page empty.
+                for wait in [1, 4] where model.loadedDetails == nil && !Task.isCancelled {
+                    await BunoNetwork.shared.recover()
+                    try? await Task.sleep(for: .seconds(wait))
+                    guard !Task.isCancelled, let service = app.service else { return }
+                    await model.load(service: service, metadata: metadata)
+                }
+                #endif
             }
             .onChange(of: app.phase) {
                 if app.phase == .signedIn { showsSignIn = false }

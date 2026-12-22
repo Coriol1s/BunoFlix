@@ -75,7 +75,7 @@ struct SettingsView: View {
                 NavigationLink {
                     BunoSettingsView()
                 } label: {
-                    Label("Recommendations & Keys", systemImage: "sparkles")
+                    Label("Recommendations, ML Server & Keys", systemImage: "sparkles")
                 }
                 .accessibilityIdentifier("settings-bunoflix")
                 NavigationLink {
@@ -87,7 +87,7 @@ struct SettingsView: View {
             } header: {
                 ListHeader("BunoFlix")
             } footer: {
-                ListFooter("TMDB, SubDL, Gemini, Trakt, Simkl, ranking levers, server failover, Radarr/Sonarr, Trakt calendar, and watch order.")
+                ListFooter("ML server, TMDB, SubDL, Gemini, Trakt, Simkl, ranking levers, server failover, Radarr/Sonarr, Trakt calendar, and watch order.")
             }
             .groupedRows()
 

@@ -152,6 +152,7 @@ struct BunoPersonalToolsView: View {
                         .foregroundStyle(Palette.mutedForeground)
                 }
             }
+            LabeledContent("Last freeze", value: StallMonitor.shared.lastStall?.formatted(date: .abbreviated, time: .shortened) ?? "None")
         } header: {
             ListHeader("Server Health")
         }
@@ -174,7 +175,7 @@ struct BunoPersonalToolsView: View {
         if !c.radarrFunnel.bunoTrim.isEmpty { targets.append(("Radarr (Funnel)", c.radarrFunnel, "/api/v3/system/status", c.radarrKey.isEmpty ? [:] : ["X-Api-Key": c.radarrKey])) }
         if !c.sonarrUrl.bunoTrim.isEmpty { targets.append(("Sonarr (VPN)", c.sonarrUrl, "/api/v3/system/status", c.sonarrKey.isEmpty ? [:] : ["X-Api-Key": c.sonarrKey])) }
         if !c.sonarrFunnel.bunoTrim.isEmpty { targets.append(("Sonarr (Funnel)", c.sonarrFunnel, "/api/v3/system/status", c.sonarrKey.isEmpty ? [:] : ["X-Api-Key": c.sonarrKey])) }
-        if !c.mlUrl.bunoTrim.isEmpty { targets.append(("ML Server", c.mlUrl, "/", [:])) }
+        if !c.mlUrl.bunoTrim.isEmpty { targets.append(("ML Server", c.mlUrl, "/health", c.mlToken.isEmpty ? [:] : ["Authorization": "Bearer \(c.mlToken)"])) }
 
         var results: [HealthItem] = []
         for t in targets {

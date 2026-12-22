@@ -59,56 +59,58 @@ final class EpisodeGlassCache {
 
     @concurrent
     private nonisolated static func render(_ source: LoadedImage, size: CGSize, imageHeight: CGFloat, contentStart: Double, scale: CGFloat) async -> EpisodeGlassMaterial? {
-        guard let cgImage = source.image.cgImage, cgImage.width > 1, cgImage.height > 1, size.width > 0, size.height > imageHeight else { return nil }
-        // At most 2x and 520 pixels wide: the still's sharp detail sits above
-        // the blur, and the lower card only needs soft color.
-        let pixelScale = min(scale, 2, 520 / size.width)
-        let width = (size.width * pixelScale).rounded()
-        let height = (size.height * pixelScale).rounded()
-        let stillHeight = (imageHeight * pixelScale).rounded()
-        let canvas = CGRect(x: 0, y: 0, width: width, height: height)
+        return await HeavyWork.draw {
+            guard let cgImage = source.image.cgImage, cgImage.width > 1, cgImage.height > 1, size.width > 0, size.height > imageHeight else { return nil }
+            // At most 2x and 520 pixels wide: the still's sharp detail sits above
+            // the blur, and the lower card only needs soft color.
+            let pixelScale = min(scale, 2, 520 / size.width)
+            let width = (size.width * pixelScale).rounded()
+            let height = (size.height * pixelScale).rounded()
+            let stillHeight = (imageHeight * pixelScale).rounded()
+            let canvas = CGRect(x: 0, y: 0, width: width, height: height)
 
-        // Fill the still's frame (aspect fill, centered), at the top.
-        let input = CIImage(cgImage: cgImage)
-        let fill = max(width / input.extent.width, stillHeight / input.extent.height)
-        let scaled = input.transformed(by: CGAffineTransform(scaleX: fill, y: fill))
-        let offsetX = (width - scaled.extent.width) / 2
-        let offsetY = height - stillHeight - (scaled.extent.height - stillHeight) / 2
-        let still = scaled.transformed(by: CGAffineTransform(translationX: offsetX, y: offsetY))
-            .cropped(to: CGRect(x: 0, y: height - stillHeight, width: width, height: stillHeight))
-        // Clamping repeats the still's last row down the card.
-        var composite = still.clampedToExtent().cropped(to: canvas)
+            // Fill the still's frame (aspect fill, centered), at the top.
+            let input = CIImage(cgImage: cgImage)
+            let fill = max(width / input.extent.width, stillHeight / input.extent.height)
+            let scaled = input.transformed(by: CGAffineTransform(scaleX: fill, y: fill))
+            let offsetX = (width - scaled.extent.width) / 2
+            let offsetY = height - stillHeight - (scaled.extent.height - stillHeight) / 2
+            let still = scaled.transformed(by: CGAffineTransform(translationX: offsetX, y: offsetY))
+                .cropped(to: CGRect(x: 0, y: height - stillHeight, width: width, height: stillHeight))
+            // Clamping repeats the still's last row down the card.
+            var composite = still.clampedToExtent().cropped(to: canvas)
 
-        let imageEnd = Double(stillHeight / height)
-        for layer in EpisodeGlass.layers {
-            let sigma = layer.sigma * Double(width) / EpisodeGlass.referenceWidth
-            let blurred = composite.clampedToExtent()
-                .applyingGaussianBlur(sigma: sigma)
-                .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: layer.saturation])
-                .cropped(to: canvas)
-            let start = EpisodeGlass.position(layer.start, imageEnd: imageEnd)
-            let end = EpisodeGlass.position(layer.end, imageEnd: imageEnd)
-            // Core Image's origin is the bottom left: clear above `start`,
-            // opaque below `end`.
-            let mask = CIFilter(name: "CILinearGradient", parameters: [
-                "inputPoint0": CIVector(x: 0, y: height * (1 - start)),
-                "inputPoint1": CIVector(x: 0, y: height * (1 - end)),
-                "inputColor0": CIColor(red: 0, green: 0, blue: 0),
-                "inputColor1": CIColor(red: 1, green: 1, blue: 1),
-            ])?.outputImage?.cropped(to: canvas)
-            guard let mask else { continue }
-            composite = blurred.applyingFilter("CIBlendWithMask", parameters: [
-                kCIInputBackgroundImageKey: composite,
-                kCIInputMaskImageKey: mask,
-            ]).cropped(to: canvas)
+            let imageEnd = Double(stillHeight / height)
+            for layer in EpisodeGlass.layers {
+                let sigma = layer.sigma * Double(width) / EpisodeGlass.referenceWidth
+                let blurred = composite.clampedToExtent()
+                    .applyingGaussianBlur(sigma: sigma)
+                    .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: layer.saturation])
+                    .cropped(to: canvas)
+                let start = EpisodeGlass.position(layer.start, imageEnd: imageEnd)
+                let end = EpisodeGlass.position(layer.end, imageEnd: imageEnd)
+                // Core Image's origin is the bottom left: clear above `start`,
+                // opaque below `end`.
+                let mask = CIFilter(name: "CILinearGradient", parameters: [
+                    "inputPoint0": CIVector(x: 0, y: height * (1 - start)),
+                    "inputPoint1": CIVector(x: 0, y: height * (1 - end)),
+                    "inputColor0": CIColor(red: 0, green: 0, blue: 0),
+                    "inputColor1": CIColor(red: 1, green: 1, blue: 1),
+                ])?.outputImage?.cropped(to: canvas)
+                guard let mask else { continue }
+                composite = blurred.applyingFilter("CIBlendWithMask", parameters: [
+                    kCIInputBackgroundImageKey: composite,
+                    kCIInputMaskImageKey: mask,
+                ]).cropped(to: canvas)
+            }
+
+            guard let output = context.createCGImage(composite, from: canvas) else { return nil }
+            let rows = brightnessRows(of: still, context: context)
+            let start = max(0.12, min(0.70, contentStart))
+            let stillStart = min(1, start / max(0.12, imageEnd))
+            let veil = EpisodeGlass.veil(lowerPeak: EpisodeGlass.lowerPeak(rows: rows, contentStart: stillStart))
+            return EpisodeGlassMaterial(image: UIImage(cgImage: output, scale: pixelScale, orientation: .up), veil: veil)
         }
-
-        guard let output = context.createCGImage(composite, from: canvas) else { return nil }
-        let rows = brightnessRows(of: still, context: context)
-        let start = max(0.12, min(0.70, contentStart))
-        let stillStart = min(1, start / max(0.12, imageEnd))
-        let veil = EpisodeGlass.veil(lowerPeak: EpisodeGlass.lowerPeak(rows: rows, contentStart: stillStart))
-        return EpisodeGlassMaterial(image: UIImage(cgImage: output, scale: pixelScale, orientation: .up), veil: veil)
     }
 
     /// Sixteen averaged RGB rows of the still, top to bottom, from 0 to 1.

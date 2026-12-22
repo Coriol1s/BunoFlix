@@ -32,6 +32,7 @@ struct BunoHomeSettingsSection: View {
                 .onChange(of: nextUp) { model.reloadHomeRows() }
             Toggle("Moonbase rows", isOn: $moonbaseRows)
             Toggle("Poster badges", isOn: $badges)
+                .onChange(of: badges) { _, on in if on { model.homeStore.refreshExtraSections() } }
             #if os(iOS)
             Toggle("Downloads tab", isOn: $downloadsTab)
             #endif

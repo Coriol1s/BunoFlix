@@ -1,3 +1,4 @@
+import NavigatorKit
 import UIKit
 import Vision
 
@@ -37,7 +38,9 @@ enum PosterCrop {
         let width = CGFloat(cgImage.width)
         let cropWidth = (CGFloat(cgImage.height) * 2 / 3).rounded(.down)
         guard cropWidth < width else { return loaded }
-        let center = (focus(cgImage) ?? 0.5) * width
+        // a slow answer is not worth holding the card for: it cuts from the middle.
+        let found = await TaskDeadline.value(of: Task { await HeavyWork.look { loaded.image.cgImage.flatMap { focus($0) } } }, within: .seconds(4))
+        let center = ((found ?? nil) ?? 0.5) * width
         let minX = min(max(center - cropWidth / 2, 0), width - cropWidth).rounded()
         guard let cropped = cgImage.cropping(to: CGRect(x: minX, y: 0, width: cropWidth, height: CGFloat(cgImage.height))) else { return nil }
         let image = UIImage(cgImage: cropped, scale: loaded.image.scale, orientation: loaded.image.imageOrientation)

@@ -114,8 +114,8 @@ enum BunoRows {
         }
 
         sections.append(contentsOf: await moonbase.value)
-        var seen = Set<String>()
-        let owned = sections.flatMap(\.items).compactMap(\.libraryItemID).filter { seen.insert($0).inserted }
+        var ownedIDs = Set<String>()
+        let owned = sections.flatMap(\.items).compactMap(\.libraryItemID).filter { ownedIDs.insert($0).inserted }
         Task { await BunoMoonbaseExtras.shared.refreshBadges(for: owned) }
 
         return sections

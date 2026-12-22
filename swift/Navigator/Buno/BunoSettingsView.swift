@@ -17,6 +17,10 @@ struct BunoSettingsView: View {
     @State private var subdlTesting = false
     @State private var geminiTestMessage = ""
     @State private var geminiTesting = false
+    @State private var mlTestMessage = ""
+    @State private var mlTesting = false
+    /// The settings as the page opened, to apply what changed on the way out.
+    @State private var opened: (rows: String, tmdb: String, seerr: String)?
 
     @State private var traktCode: String?
     @State private var traktURL: String?
@@ -37,6 +41,7 @@ struct BunoSettingsView: View {
         Form {
             syncSection
             autoSignInSection
+            mlSection
             apiKeysSection
             geminiSection
             traktSection
@@ -59,8 +64,10 @@ struct BunoSettingsView: View {
                 BunoRanker.shared.jellyfin = jf
             }
             syncMessage = config.lastSync
+            if opened == nil { opened = (config.rowsFingerprint, config.tmdbKey, config.seerrFingerprint) }
         }
         .onDisappear {
+            applyChanges()
             traktTask?.cancel()
             simklTask?.cancel()
         }
@@ -200,17 +207,59 @@ struct BunoSettingsView: View {
                     .font(TypeRole.rowDetail.font)
                     .foregroundStyle(Palette.mutedForeground)
             }
-            plainRow("ML server URL", placeholder: "https://...", text: saved($config.mlUrl))
-            keyRow("ML server token", text: saved($config.mlToken))
-            if !BunoRanker.shared.mlStatus.isEmpty {
-                Text(BunoRanker.shared.mlStatus)
+        } header: {
+            ListHeader("API Keys")
+        }
+        .groupedRows()
+    }
+
+    private var mlSection: some View {
+        Section {
+            plainRow("Server address", placeholder: "http://bhopalka-home:8099", text: saved($config.mlUrl))
+            keyRow("Token", text: saved($config.mlToken))
+            Button {
+                guard !mlTesting else { return }
+                mlTesting = true
+                mlTestMessage = ""
+                haptics.play(.selection)
+                Task {
+                    defer { mlTesting = false }
+                    mlTestMessage = await BunoRanker.shared.testML()
+                }
+            } label: {
+                HStack {
+                    Text("Test the ML server")
+                    Spacer()
+                    if mlTesting { ProgressView().controlSize(.small) }
+                }
+            }
+            let status = mlTestMessage.isEmpty ? BunoRanker.shared.mlStatus : mlTestMessage
+            if !status.isEmpty {
+                Text(status)
                     .font(TypeRole.rowDetail.font)
                     .foregroundStyle(Palette.mutedForeground)
             }
         } header: {
-            ListHeader("API Keys & ML")
+            ListHeader("ML Server")
+        } footer: {
+            ListFooter("Optional. Your own server scores titles for the Home rows. Without it, the model on this device does.")
         }
         .groupedRows()
+    }
+
+    /// Changes take effect as the page closes: the rows are made again, and
+    /// the parts using an old key get the new one.
+    private func applyChanges() {
+        guard let before = opened else { return }
+        // kept, not cleared: opening Genres closes this page too, and coming back must still notice its changes.
+        opened = (config.rowsFingerprint, config.tmdbKey, config.seerrFingerprint)
+        let tmdb = before.tmdb != config.tmdbKey
+        let seerr = before.seerr != config.seerrFingerprint
+        if before.rows != config.rowsFingerprint {
+            BunoRanker.shared.clearCache()
+            model.homeStore.refreshExtraSections()
+        }
+        if tmdb || seerr { Task { await BunoNetwork.shared.settingsChanged(model: model, tmdb: tmdb, seerr: seerr) } }
     }
 
     private var geminiSection: some View {
@@ -330,8 +379,38 @@ struct BunoSettingsView: View {
             plainRow("Origin country", placeholder: "IN", text: saved($config.originCountry))
             plainRow("Boost languages (CSV)", placeholder: "hi", text: saved($config.boostLangs))
             plainRow("Exclude languages (CSV)", placeholder: "e.g. zh,ru", text: saved($config.excludeLangs))
-            plainRow("Boost genres (CSV)", placeholder: "e.g. thriller,sci-fi", text: saved($config.boostGenres))
-            plainRow("Exclude genres (CSV)", placeholder: "e.g. horror", text: saved($config.excludeGenres))
+            plainRow("Trending languages (CSV)", placeholder: "Any", text: saved($config.trendingLangs))
+            NavigationLink {
+                BunoGenresView()
+            } label: {
+                LabeledContent("Genres", value: BunoGenres.summary(boost: config.boostGenres, exclude: config.excludeGenres))
+            }
+            Picker("Sort Trending by", selection: saved($config.trendingSort)) {
+                Text("Popular").tag(0)
+                Text("Top rated").tag(1)
+                Text("Newest").tag(2)
+            }
+            .pickerStyle(.menu)
+            Picker("Trending released within", selection: saved($config.trendingWithinYears)) {
+                Text("Any time").tag(0)
+                ForEach(Array(Set([1, 2, 3, 5, 10, 20, 30, config.trendingWithinYears])).filter { $0 > 0 }.sorted(), id: \.self) {
+                    Text($0 == 1 ? "1 year" : "\($0) years").tag($0)
+                }
+            }
+            .pickerStyle(.menu)
+            Picker("Similar titles from", selection: saved($config.recSource)) {
+                Text("TMDB recommendations").tag(0)
+                Text("TMDB similar").tag(1)
+                Text("Both").tag(2)
+            }
+            .pickerStyle(.menu)
+            Picker("Start from", selection: saved($config.seedOrder)) {
+                Text("Recently watched").tag(0)
+                Text("Random watched").tag(1)
+            }
+            .pickerStyle(.menu)
+
+            sliderRow("Niche to popular", value: saved($config.popularityWeight), range: -2...2, step: 0.1)
 
             sliderRow("Language boost", value: saved($config.hindiBoost), range: 0...2, step: 0.1)
             sliderRow("Language share", value: saved($config.hindiShare), range: 0...1, step: 0.05)
@@ -375,7 +454,7 @@ struct BunoSettingsView: View {
         } header: {
             ListHeader("Servers & Arr")
         } footer: {
-            ListFooter("When both VPN and Funnel addresses are set, BunoFlix probes both and uses whichever answers first.")
+            ListFooter("When both VPN and Funnel addresses are set, BunoFlix stays on the one in use and moves to the other when it stops answering.")
         }
         .groupedRows()
     }

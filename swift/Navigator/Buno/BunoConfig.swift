@@ -149,6 +149,17 @@ final class BunoConfig {
         return j
     }
 
+    /// Everything the Home rows are made from, to tell whether they need making again.
+    var rowsFingerprint: String {
+        let servers: Set<String> = ["stamp", "seerrUrl", "seerrUserId", "seerrFunnel", "jellyfinVpn", "jellyfinFunnel", "radarrUrl", "radarrFunnel",
+                                    "sonarrUrl", "sonarrFunnel", "seerrApiKey", "radarrKey", "sonarrKey", "subdlKey", "geminiKey",
+                                    "traktExpiresAt", "simklExpiresAt", "traktAccess", "traktRefresh", "simklAccess", "simklRefresh"]
+        let parts = toSyncJSON().filter { !servers.contains($0.key) }.map { "\($0.key)=\($0.value)" }.sorted()
+        return (parts + [tmdbKey, mlToken, "\(traktSignedIn)", "\(simklSignedIn)"]).joined(separator: "|")
+    }
+
+    var seerrFingerprint: String { [seerrUrl, seerrFunnel, seerrApiKey].joined(separator: "|") }
+
     func apply(_ j: JSONObject) {
         func s(_ k: String, _ d: String) -> String { j[k] as? String ?? d }
         func d(_ k: String, _ v: Double) -> Double { BunoJSON.double(j[k]) ?? v }

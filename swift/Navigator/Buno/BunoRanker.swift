@@ -742,8 +742,8 @@ final class BunoRanker {
         if taste.dismissed[x.key] != nil { return false }
         if hist?.1.avoid.contains(x.key) == true { return false }
         if BunoConfig.csv(c.excludeLangs).contains(x.lang) { return false }
-        let ex = BunoConfig.csv(c.excludeGenres)
-        if x.genreIds.contains(where: { ex.contains("\($0)") }) { return false }
+        let ex = BunoGenres.ids(c.excludeGenres)
+        if x.genreIds.contains(where: ex.contains) { return false }
         if c.minRating > 0 && x.votes >= 10 && x.vote < c.minRating { return false }
         if c.oldestYear > 1950, let y = x.year, y < c.oldestYear { return false }
         return true
@@ -767,8 +767,8 @@ final class BunoRanker {
     private func tasteScore(_ x: BunoCand) -> Double {
         var t = 0.0
         if BunoConfig.csv(c.boostLangs).contains(x.lang) { t += c.hindiBoost }
-        let bg = BunoConfig.csv(c.boostGenres)
-        if !bg.isEmpty { t += c.genreBoost * Double(x.genreIds.filter { bg.contains("\($0)") }.count) }
+        let bg = BunoGenres.ids(c.boostGenres)
+        if !bg.isEmpty { t += c.genreBoost * Double(x.genreIds.filter(bg.contains).count) }
         t += (x.vote / 10) * c.ratingWeight
         let pop = min(1.5, max(0, x.popularity <= 0 ? 0 : log(x.popularity + 1) / 6))
         t += c.popularityWeight * (pop - 0.5)
@@ -787,6 +787,20 @@ final class BunoRanker {
         if c.shuffle { items.shuffle() }
         for x in items { taste.observe(x.key, tokens(x)) }
         return items
+    }
+
+    /// Asks the ML server how it is, for the Test button.
+    func testML() async -> String {
+        let base = BunoConfig.trimURL(c.mlUrl)
+        guard !base.isEmpty, let url = URL(string: base + "/health") else { return "Enter the server's address first." }
+        var headers: [String: String] = [:]
+        let token = c.mlToken.bunoTrim
+        if !token.isEmpty { headers["Authorization"] = "Bearer \(token)" }
+        guard let r = await BunoHTTP.send(BunoHTTP.request(url, headers: headers, timeout: 8)) else { return "Couldn't reach the server." }
+        if r.status == 401 || r.status == 403 { return "The server answers, but the token is wrong." }
+        guard r.status == 200, let obj = BunoJSON.object(r.data) else { return "The server answered with an error (\(r.status))." }
+        let users = obj[obj: "users"]?.count ?? 0
+        return "Working. Last training: \(obj.str("last_train") ?? "not yet"). Trained for \(users) user\(users == 1 ? "" : "s")."
     }
 
     private func ml(_ xs: [BunoCand]) async {

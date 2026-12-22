@@ -14,14 +14,11 @@ public enum BunoPlayerPrefs {
         public static let defaultFit = "bunoflix.player.defaultFit"
         public static let chapterMarkers = "bunoflix.player.chapterMarkers"
         public static let timeDisplay = "bunoflix.player.timeDisplay"
-        public static let pauseOverview = "bunoflix.player.pauseOverview"
-        public static let doubleTapSeek = "bunoflix.player.doubleTapSeek"
         public static let rememberSpeed = "bunoflix.player.rememberSpeed"
         public static let lastSpeed = "bunoflix.player.lastSpeed"
         public static let preferSDH = "bunoflix.subs.preferSDH"
         public static let preferText = "bunoflix.subs.preferText"
         public static let preferExternal = "bunoflix.subs.preferExternal"
-        public static let preferDefaultAudio = "bunoflix.audio.preferDefault"
         public static let fallbackAudio = "bunoflix.audio.fallbackLanguage"
         public static let fallbackSubtitle = "bunoflix.subs.fallbackLanguage"
         public static let syncCorrection = "bunoflix.party.syncCorrection"
@@ -51,14 +48,11 @@ public enum BunoPlayerPrefs {
     public static var resumeRewind: Double { seconds(Key.resumeRewind, 0) }
     public static var unpauseRewind: Double { seconds(Key.unpauseRewind, 0) }
     public static var chapterMarkers: Bool { flag(Key.chapterMarkers, true) }
-    public static var pauseOverview: Bool { flag(Key.pauseOverview, false) }
-    public static var doubleTapSeek: Bool { flag(Key.doubleTapSeek, true) }
     public static var rememberSpeed: Bool { flag(Key.rememberSpeed, false) }
     public static var lastSpeed: Double { seconds(Key.lastSpeed, 1) }
     public static var preferSDH: Bool { flag(Key.preferSDH, false) }
     public static var preferText: Bool { flag(Key.preferText, true) }
     public static var preferExternal: Bool { flag(Key.preferExternal, false) }
-    public static var preferDefaultAudio: Bool { flag(Key.preferDefaultAudio, false) }
     public static var fallbackAudio: String { text(Key.fallbackAudio) }
     public static var fallbackSubtitle: String { text(Key.fallbackSubtitle) }
     public static var syncCorrection: Bool { flag(Key.syncCorrection, true) }

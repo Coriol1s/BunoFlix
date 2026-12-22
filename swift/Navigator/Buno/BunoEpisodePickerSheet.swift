@@ -128,7 +128,7 @@ struct BunoEpisodePickerSheet: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: ep.hasFile ? "checkmark.circle.fill" : (isOn ? "checkmark.circle.fill" : "circle"))
-                    .foregroundStyle(ep.hasFile ? Color.green : (isOn ? Color.accentColor : Color.secondary))
+                    .foregroundStyle(ep.hasFile ? Color.green : (isOn ? Palette.primary : Color.secondary))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(ep.number). \(ep.title)")
                         .foregroundStyle(ep.hasFile ? .secondary : .primary)
