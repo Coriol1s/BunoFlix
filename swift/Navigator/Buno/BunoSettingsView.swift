@@ -17,6 +17,8 @@ struct BunoSettingsView: View {
     @State private var subdlTesting = false
     @State private var geminiTestMessage = ""
     @State private var geminiTesting = false
+    @State private var qbitTestMessage = ""
+    @State private var qbitTesting = false
     @State private var mlTestMessage = ""
     @State private var mlTesting = false
     /// The settings as the page opened, to apply what changed on the way out.
@@ -49,6 +51,7 @@ struct BunoSettingsView: View {
             rowsSection
             tuningSection
             serversSection
+            qbitSection
             diagnosticsSection
         }
         .groupedList()
@@ -455,6 +458,41 @@ struct BunoSettingsView: View {
             ListHeader("Servers & Arr")
         } footer: {
             ListFooter("When both VPN and Funnel addresses are set, BunoFlix stays on the one in use and moves to the other when it stops answering.")
+        }
+        .groupedRows()
+    }
+
+    private var qbitSection: some View {
+        Section {
+            plainRow("VPN URL", placeholder: "http://bhopalka-home:8085", text: saved($config.qbitUrl))
+            plainRow("Funnel URL", placeholder: "Optional", text: saved($config.qbitFunnel))
+            plainRow("User name", placeholder: "admin", text: saved($config.qbitUser))
+            keyRow("Password or API key", text: saved($config.qbitPassword))
+            Button {
+                guard !qbitTesting else { return }
+                qbitTesting = true
+                qbitTestMessage = ""
+                haptics.play(.selection)
+                Task {
+                    defer { qbitTesting = false }
+                    qbitTestMessage = await BunoQbit.shared.test()
+                }
+            } label: {
+                HStack {
+                    Text("Test qBittorrent")
+                    Spacer()
+                    if qbitTesting { ProgressView().controlSize(.small) }
+                }
+            }
+            if !qbitTestMessage.isEmpty {
+                Text(qbitTestMessage)
+                    .font(TypeRole.rowDetail.font)
+                    .foregroundStyle(Palette.mutedForeground)
+            }
+        } header: {
+            ListHeader("qBittorrent")
+        } footer: {
+            ListFooter("Shows live download progress and speed in Requests. Use the Web UI's user name and password. For an API key (qBittorrent 5.2 or later), leave the user name empty.")
         }
         .groupedRows()
     }

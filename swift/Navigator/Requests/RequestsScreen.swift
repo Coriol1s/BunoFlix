@@ -316,17 +316,17 @@ struct QueueList: View {
             if !compact {
                 HStack {
                     LiveDot(updatedAt: queue.updatedAt)
-                    Text("· from Radarr and Sonarr every 2 s").font(.caption).foregroundStyle(Palette.mutedForeground)
+                    Text(queue.source).font(.caption).foregroundStyle(Palette.mutedForeground)
                     Spacer()
                     let total = queue.items.compactMap(\.speed).reduce(0, +)
                     if total > 0 { Text("\(Self.rate(total)) total").font(.caption).foregroundStyle(Palette.mutedForeground) }
                 }
             }
             if !queue.configured {
-                Text("Add Radarr and Sonarr (address and API key) in Settings › BunoFlix to watch downloads live.")
+                Text("Add Radarr, Sonarr or qBittorrent in Settings › BunoFlix to watch downloads live.")
                     .font(.footnote).foregroundStyle(Palette.mutedForeground)
             } else if queue.items.isEmpty {
-                Text(queue.updatedAt == nil ? "Checking Radarr and Sonarr…" : "Nothing downloading right now.")
+                Text(queue.updatedAt == nil ? "Checking your downloads…" : "Nothing downloading right now.")
                     .font(.footnote).foregroundStyle(Palette.mutedForeground)
             }
             ForEach(queue.items) { item in
@@ -367,7 +367,7 @@ private struct QueueRow: View {
                 if item.phase != .failed {
                     ProgressView(value: item.progress)
                         .tint(phaseColor)
-                        .animation(.linear(duration: 1.8), value: item.progress)
+                        .animation(.linear(duration: 0.9), value: item.progress)
                 }
                 HStack {
                     Text(progressText)
@@ -377,10 +377,10 @@ private struct QueueRow: View {
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(Palette.mutedForeground)
-                if let message = item.message, item.phase == .stalled || item.phase == .failed {
+                if let message = item.message, item.phase != .downloading, item.phase != .importing {
                     Text(message).font(.caption).foregroundStyle(.orange).lineLimit(3)
                 }
-                if item.phase == .stalled || item.phase == .failed {
+                if item.queueID != 0, item.phase == .stalled || item.phase == .failed {
                     HStack(spacing: 14) {
                         Button("Search again") { act { try await BunoArrQueue.shared.searchAgain(item) } }
                         Button("Remove", role: .destructive) { act { try await BunoArrQueue.shared.remove(item) } }

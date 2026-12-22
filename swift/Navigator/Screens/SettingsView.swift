@@ -87,7 +87,7 @@ struct SettingsView: View {
             } header: {
                 ListHeader("BunoFlix")
             } footer: {
-                ListFooter("ML server, TMDB, SubDL, Gemini, Trakt, Simkl, ranking levers, server failover, Radarr/Sonarr, Trakt calendar, and watch order.")
+                ListFooter("ML server, TMDB, SubDL, Gemini, Trakt, Simkl, ranking levers, server failover, Radarr/Sonarr, qBittorrent, Trakt calendar, and watch order.")
             }
             .groupedRows()
 

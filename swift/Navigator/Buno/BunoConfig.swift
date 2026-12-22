@@ -39,6 +39,11 @@ final class BunoConfig {
     var sonarrUrl = ""
     var sonarrFunnel = ""
     var sonarrKey = ""
+    var qbitUrl = ""
+    var qbitFunnel = ""
+    var qbitUser = ""
+    /// The Web UI password, or an API key when there is no user name.
+    var qbitPassword = ""
     // Local-only auto sign-in credentials (never included in toSyncJSON()).
     var autoUser = ""
     var autoPass = ""
@@ -90,6 +95,7 @@ final class BunoConfig {
     private static let secretKeys = [
         "tmdbKey", "subdlKey", "geminiKey", "traktClientId", "traktClientSecret", "traktAccess", "traktRefresh",
         "simklClientId", "simklAccess", "simklRefresh", "mlToken", "seerrApiKey", "radarrKey", "sonarrKey",
+        "qbitPassword",
     ]
 
     private init() { load() }
@@ -113,6 +119,8 @@ final class BunoConfig {
     var jellyfinCandidates: [String] { Self.urls([jellyfinVpn, jellyfinFunnel]) }
     var radarrCandidates: [String] { Self.urls([radarrUrl, radarrFunnel]) }
     var sonarrCandidates: [String] { Self.urls([sonarrUrl, sonarrFunnel]) }
+    var qbitCandidates: [String] { Self.urls([qbitUrl, qbitFunnel]) }
+    var qbitFingerprint: String { [qbitUrl, qbitFunnel, qbitUser, qbitPassword].joined(separator: "|") }
     var radarrDirect: Bool { !radarrKey.bunoTrim.isEmpty && !radarrCandidates.isEmpty }
     var sonarrDirect: Bool { !sonarrKey.bunoTrim.isEmpty && !sonarrCandidates.isEmpty }
 
@@ -124,6 +132,7 @@ final class BunoConfig {
             "seerrUrl": seerrUrl, "seerrUserId": seerrUserId, "jellyfinVpn": jellyfinVpn,
             "jellyfinFunnel": jellyfinFunnel, "seerrFunnel": seerrFunnel, "radarrUrl": radarrUrl,
             "radarrFunnel": radarrFunnel, "sonarrUrl": sonarrUrl, "sonarrFunnel": sonarrFunnel,
+            "qbitUrl": qbitUrl, "qbitFunnel": qbitFunnel, "qbitUser": qbitUser,
             "mlUrl": mlUrl, "traktUser": traktUser,
             "hindiBoost": hindiBoost, "hindiShare": hindiShare, "ratingWeight": ratingWeight,
             "recencyDecay": recencyDecay, "seeds": seeds, "minVotes": minVotes, "originCountry": originCountry,
@@ -145,6 +154,7 @@ final class BunoConfig {
             j["simklClientId"] = simklClientId; j["simklAccess"] = simklAccess
             j["simklRefresh"] = simklRefresh; j["simklExpiresAt"] = simklExpiresAt
             j["mlToken"] = mlToken; j["seerrApiKey"] = seerrApiKey; j["radarrKey"] = radarrKey; j["sonarrKey"] = sonarrKey
+            j["qbitPassword"] = qbitPassword
         }
         return j
     }
@@ -153,7 +163,7 @@ final class BunoConfig {
     var rowsFingerprint: String {
         let servers: Set<String> = ["stamp", "seerrUrl", "seerrUserId", "seerrFunnel", "jellyfinVpn", "jellyfinFunnel", "radarrUrl", "radarrFunnel",
                                     "sonarrUrl", "sonarrFunnel", "seerrApiKey", "radarrKey", "sonarrKey", "subdlKey", "geminiKey",
-                                    "traktExpiresAt", "simklExpiresAt", "traktAccess", "traktRefresh", "simklAccess", "simklRefresh"]
+                                    "qbitUrl", "qbitFunnel", "qbitUser", "qbitPassword", "traktExpiresAt", "simklExpiresAt", "traktAccess", "traktRefresh", "simklAccess", "simklRefresh"]
         let parts = toSyncJSON().filter { !servers.contains($0.key) }.map { "\($0.key)=\($0.value)" }.sorted()
         return (parts + [tmdbKey, mlToken, "\(traktSignedIn)", "\(simklSignedIn)"]).joined(separator: "|")
     }
@@ -170,6 +180,7 @@ final class BunoConfig {
         seerrFunnel = s("seerrFunnel", seerrFunnel); radarrUrl = s("radarrUrl", radarrUrl)
         radarrFunnel = s("radarrFunnel", radarrFunnel); sonarrUrl = s("sonarrUrl", sonarrUrl)
         sonarrFunnel = s("sonarrFunnel", sonarrFunnel); mlUrl = s("mlUrl", mlUrl); traktUser = s("traktUser", traktUser)
+        qbitUrl = s("qbitUrl", qbitUrl); qbitFunnel = s("qbitFunnel", qbitFunnel); qbitUser = s("qbitUser", qbitUser)
         hindiBoost = d("hindiBoost", hindiBoost); hindiShare = d("hindiShare", hindiShare)
         ratingWeight = d("ratingWeight", ratingWeight); recencyDecay = d("recencyDecay", recencyDecay)
         seeds = i("seeds", seeds); minVotes = i("minVotes", minVotes); originCountry = s("originCountry", originCountry)
@@ -199,6 +210,7 @@ final class BunoConfig {
             simklRefresh = s("simklRefresh", simklRefresh); simklExpiresAt = i("simklExpiresAt", simklExpiresAt)
             mlToken = s("mlToken", mlToken); seerrApiKey = s("seerrApiKey", seerrApiKey)
             radarrKey = s("radarrKey", radarrKey); sonarrKey = s("sonarrKey", sonarrKey)
+            qbitPassword = s("qbitPassword", qbitPassword)
         }
     }
 
@@ -221,6 +233,7 @@ final class BunoConfig {
         simklClientId = sec["simklClientId"] ?? ""; simklAccess = sec["simklAccess"] ?? ""
         simklRefresh = sec["simklRefresh"] ?? ""; mlToken = sec["mlToken"] ?? ""
         seerrApiKey = sec["seerrApiKey"] ?? ""; radarrKey = sec["radarrKey"] ?? ""; sonarrKey = sec["sonarrKey"] ?? ""
+        qbitPassword = sec["qbitPassword"] ?? ""
         autoUser = BunoKeychain.read("autoUser")
         autoPass = BunoKeychain.read("autoPass")
         traktExpiresAt = d.integer(forKey: "buno.traktExpiresAt")
@@ -239,7 +252,7 @@ final class BunoConfig {
             "traktClientSecret": traktClientSecret, "traktAccess": traktAccess, "traktRefresh": traktRefresh,
             "simklClientId": simklClientId, "simklAccess": simklAccess, "simklRefresh": simklRefresh,
             "mlToken": mlToken, "seerrApiKey": seerrApiKey, "radarrKey": radarrKey, "sonarrKey": sonarrKey,
-            "autoUser": autoUser, "autoPass": autoPass,
+            "qbitPassword": qbitPassword, "autoUser": autoUser, "autoPass": autoPass,
         ]
         for (k, v) in values { BunoKeychain.write(k, v.bunoTrim) }
         d.set(traktExpiresAt, forKey: "buno.traktExpiresAt")
