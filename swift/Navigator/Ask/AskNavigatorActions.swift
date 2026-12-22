@@ -241,7 +241,7 @@ final class AskNavigatorActions: AskToolActions {
         let cfg = BunoConfig.shared
         let key = cfg.seerrApiKey.bunoTrim
         let directBase: String? = key.isEmpty ? nil : await BunoNetwork.firstReachable(cfg.seerrCandidates, path: "/api/v1/status")
-        let canProxy = BunoMoonbase.shared.installed && BunoMoonbase.shared.jellyseerrEnabled
+        let canProxy = BunoMoonbase.shared.installed && BunoMoonbase.shared.seerrEnabled
         guard directBase != nil || canProxy else {
             return "notConfigured: Add your Seerr address and API key in Settings › BunoFlix (or enable Seerr in Moonbase) to request titles."
         }

@@ -9,11 +9,33 @@ import Observation
 final class BunoMoonbaseExtras {
     static let shared = BunoMoonbaseExtras()
 
+    /// A "Remind me" kept until the episode or movie lands in the library. The
+    /// plugin tells titles apart by ID, so a reminder is always made from one.
     struct Reminder: Identifiable, Equatable, Sendable {
-        let id: String
+        /// The plugin's own key, which it works out the same way.
+        var id: String {
+            if kind == "episode" { return "episode:\(tvdbID ?? 0):\(season ?? 0):\(episode ?? 0)" }
+            if let tmdbID, tmdbID > 0 { return "movie:\(tmdbID)" }
+            return "movie:imdb:\(imdbID ?? "")"
+        }
+        let kind: String
         let title: String
-        let date: String
-        let itemId: String?
+        var subtitle: String?
+        var tvdbID: Int?
+        var tmdbID: Int?
+        var imdbID: String?
+        var season: Int?
+        var episode: Int?
+
+        /// Enough IDs for the plugin to take it.
+        var isValid: Bool {
+            kind == "episode" ? (tvdbID ?? 0) > 0 && season != nil && episode != nil : (tmdbID ?? 0) > 0 || imdbID?.isEmpty == false
+        }
+
+        var detail: String {
+            guard kind == "episode", let season, let episode else { return "Movie" }
+            return "S\(season)E\(episode)" + (subtitle.map { " \u{00B7} \($0)" } ?? "")
+        }
     }
 
     struct Message: Identifiable, Equatable, Sendable {
@@ -25,214 +47,179 @@ final class BunoMoonbaseExtras {
 
     /// Cached Moonbase poster badges and anime markers keyed by Jellyfin item ID or IMDb ID.
     var badges: [String: [String]] = [:]
+    /// Moonbase's notifications for this account, newest first.
+    var history: [Message] = []
     var accessWindowSummary = ""
     var messages: [Message] = []
     var notificationsSummary = ""
     var reminders: [Reminder] = []
-    var watchingNowCount: Int?
-    var resolvedSettingsSummary = ""
 
     private init() {}
 
     private var jf: BunoJellyfin? { BunoMoonbase.shared.jellyfin }
     private var active: Bool { BunoMoonbase.shared.installed && jf != nil }
 
-    // MARK: Home Rows (Custom Rows, Seasonal Row, Collections)
+    // MARK: Home row
 
+    private static let holidays = [
+        "christmas": "Christmas", "halloween": "Halloween", "thanksgiving": "Thanksgiving",
+        "valentines": "Valentine's Day", "diwali": "Diwali",
+    ]
+
+    /// Moonbase's seasonal row: films in the library for the holiday near
+    /// today, then ones it suggests. Empty outside the holidays.
     func loadExtraHomeSections(index: JellyfinLibraryIndex?) async -> [CatalogSection] {
         guard active, let jf else { return [] }
-        var sections: [CatalogSection] = []
+        var query: [String: String] = [:]
+        if let country = Locale.current.region?.identifier, country.count == 2 { query["country"] = country }
+        guard let obj = BunoJSON.object(await jf.get("/Moonfin/Seasonal/Row", query)), let holiday = obj.str("holiday") else { return [] }
 
-        // 1. Custom external rows
-        if let data = await jf.get("/Moonfin/CustomRows/Items"),
-           let rows = parseRowsResponse(data, prefix: "moonbase:custom", index: index) {
-            sections.append(contentsOf: rows)
-        }
-
-        // 2. Seasonal row
-        if let data = await jf.get("/Moonfin/Seasonal/Row"),
-           let row = parseSingleRow(data, id: "buno:moonbase:seasonal", fallbackTitle: "Seasonal", index: index) {
-            sections.append(row)
-        }
-
-        // 3. Moonbase collections
-        if let data = await jf.get("/Moonfin/Collections"),
-           let rows = parseRowsResponse(data, prefix: "moonbase:collection", index: index) {
-            sections.append(contentsOf: rows)
-        }
-
-        // Warm poster badges & anime markers in the background.
-        let ids = Array(Set(sections.flatMap(\.items).compactMap(\.libraryItemID)).prefix(120))
-        if !ids.isEmpty {
-            Task { await refreshBadges(for: ids) }
-        }
-
-        return sections
-    }
-
-    private func parseRowsResponse(_ data: Data, prefix: String, index: JellyfinLibraryIndex?) -> [CatalogSection]? {
-        let rawList: [Any]
-        if let arr = BunoJSON.array(data) {
-            rawList = arr
-        } else if let obj = BunoJSON.object(data) {
-            rawList = (obj["rows"] as? [Any]) ?? (obj["Rows"] as? [Any])
-                ?? (obj["collections"] as? [Any]) ?? (obj["Collections"] as? [Any])
-                ?? (obj["items"] as? [Any]) ?? (obj["Items"] as? [Any]) ?? []
-        } else {
-            return nil
-        }
-
-        var out: [CatalogSection] = []
-        for (idx, elem) in rawList.enumerated() {
-            guard let row = elem as? JSONObject else { continue }
-            let rowId = row.str("id") ?? row.str("Id") ?? "\(idx)"
-            let name = row.str("title") ?? row.str("Title") ?? row.str("name") ?? row.str("Name") ?? "Moonbase"
-            let entries = parseEntries(from: row, index: index)
-            if !entries.isEmpty {
-                out.append(CatalogSection(id: "buno:\(prefix):\(rowId)", name: name, items: entries))
-            }
-        }
-        return out
-    }
-
-    private func parseSingleRow(_ data: Data, id: String, fallbackTitle: String, index: JellyfinLibraryIndex?) -> CatalogSection? {
-        guard let obj = BunoJSON.object(data) else { return nil }
-        let name = obj.str("title") ?? obj.str("Title") ?? obj.str("name") ?? obj.str("Name") ?? fallbackTitle
-        let entries = parseEntries(from: obj, index: index)
-        guard !entries.isEmpty else { return nil }
-        return CatalogSection(id: id, name: name, items: entries)
-    }
-
-    private func parseEntries(from container: JSONObject, index: JellyfinLibraryIndex?) -> [CatalogEntry] {
-        let items = (container["items"] as? [Any]) ?? (container["Items"] as? [Any]) ?? []
-        var out: [CatalogEntry] = []
+        var entries: [CatalogEntry] = []
         var seen = Set<String>()
-        for case let item as JSONObject in items {
-            let provider = item[obj: "ProviderIds"] ?? item[obj: "providerIds"] ?? [:]
-            let imdb = item.str("imdbId") ?? item.str("ImdbId") ?? provider.str("Imdb") ?? provider.str("imdb")
-            let tmdbStr = item.str("tmdbId") ?? item.str("TmdbId") ?? provider.str("Tmdb") ?? provider.str("tmdb")
-            let rawType = (item.str("Type") ?? item.str("type") ?? item.str("mediaType") ?? "Movie").lowercased()
-            let kind: CatalogKind = (rawType == "series" || rawType == "tv" || rawType == "show") ? .series : .movie
-            let titleName = item.str("Name") ?? item.str("name") ?? item.str("Title") ?? item.str("title") ?? ""
-            guard !titleName.isEmpty, let id = imdb ?? tmdbStr.map({ "tmdb:\($0)" }), seen.insert(id).inserted else { continue }
-            var title = CatalogTitle(id: id, kind: kind, name: titleName)
-            title.tmdbID = tmdbStr.flatMap(Int.init)
-            title.year = item.int("ProductionYear") ?? item.int("year")
-            let libId = item.str("Id") ?? item.str("jellyfinId")
-            let entry = index?.entry(title) ?? CatalogEntry(title: title, libraryItemID: libId)
-            out.append(entry)
+        // the cards carry no IMDb IDs, which this app keys titles by, so ask Jellyfin for them.
+        let owned = obj[arr: "items"].compactMap { ($0 as? JSONObject).flatMap { $0.str("Id") ?? $0.str("id") } }
+        if !owned.isEmpty {
+            let data = await jf.get("/Users/\(jf.session.userID)/Items", ["ids": owned.prefix(40).joined(separator: ","), "fields": "ProviderIds"])
+            for case let item as JSONObject in BunoJSON.object(data)?[arr: "Items"] ?? [] {
+                guard let id = item.str("Id"), let name = item.str("Name") else { continue }
+                let ids = item[obj: "ProviderIds"] ?? [:]
+                var title = CatalogTitle(id: ids.str("Imdb") ?? id, kind: item.str("Type") == "Series" ? .series : .movie, name: name)
+                title.tmdbID = ids.int("Tmdb")
+                title.year = item.int("ProductionYear")
+                if let tmdb = title.tmdbID, let full = await BunoRows.resolveCatalogTitle(kind: title.kind, tmdbID: tmdb) { title = full }
+                guard seen.insert(title.id).inserted else { continue }
+                entries.append(CatalogEntry(title: title, libraryItemID: id))
+            }
         }
-        return out
+        for case let item as JSONObject in obj[arr: "suggestions"].prefix(10) {
+            guard let tmdb = item[obj: "providerIds"]?.int("Tmdb") ?? item.int("id"),
+                  let title = await BunoRows.resolveCatalogTitle(kind: item.str("type")?.lowercased() == "series" ? .series : .movie, tmdbID: tmdb),
+                  seen.insert(title.id).inserted else { continue }
+            entries.append(index?.entry(title) ?? CatalogEntry(title: title, libraryItemID: nil))
+        }
+        guard !entries.isEmpty else { return [] }
+        return [CatalogSection(id: "buno:moonbase:seasonal", name: Self.holidays[holiday] ?? holiday.capitalized, items: entries)]
     }
 
-    // MARK: Poster Badges & Anime Markers
+    // MARK: Poster badges and anime markers
 
+    /// The labels the server's admin set up for posters, and Subbed or Dubbed
+    /// for anime. Asked in one go and published once, so cards draw again one time.
     func refreshBadges(for itemIDs: [String]) async {
-        guard active, let jf, !itemIDs.isEmpty else { return }
-        let csv = itemIDs.prefix(100).joined(separator: ",")
-        // built aside and published once, so cards re-render one time, not once per key.
+        guard active, BunoUIPrefs.posterBadges, let jf, !itemIDs.isEmpty else { return }
         var badges = self.badges
-        defer { if badges != self.badges { self.badges = badges } }
-        if let data = await jf.get("/Moonfin/PosterBadges/Items", ["ids": csv]),
-           let obj = BunoJSON.object(data) {
-            for (k, v) in obj {
-                var labels: [String] = []
-                if let list = v as? [Any] {
-                    for elem in list {
-                        if let s = elem as? String, !s.isEmpty { labels.append(s) }
-                        else if let d = elem as? JSONObject, let l = d.str("label") ?? d.str("text") ?? d.str("name") { labels.append(l) }
-                    }
-                } else if let d = v as? JSONObject, let l = d.str("label") ?? d.str("badge") {
-                    labels.append(l)
-                }
-                if !labels.isEmpty { badges[k] = labels }
+        // the plugin may answer with the ID written without dashes.
+        func plain(_ id: String) -> String { id.replacingOccurrences(of: "-", with: "").lowercased() }
+        let sent = Dictionary(itemIDs.map { (plain($0), $0) }, uniquingKeysWith: { first, _ in first })
+        for start in stride(from: 0, to: min(itemIDs.count, 600), by: 100) {
+            let ids = itemIDs[start..<min(start + 100, itemIDs.count)].joined(separator: ",")
+            let posters = BunoJSON.object(await jf.get("/Moonfin/PosterBadges/Items", ["ids": ids, "profile": "mobile"]))
+            let anime = BunoJSON.object(await jf.get("/Moonfin/AnimeMarkers/Items", ["ids": ids]))
+            for id in itemIDs[start..<min(start + 100, itemIDs.count)] { badges[id] = nil }
+            for (key, value) in posters?[obj: "items"] ?? [:] {
+                let labels = (value as? [Any] ?? []).compactMap { ($0 as? JSONObject)?.str("label") }
+                if !labels.isEmpty { badges[sent[plain(key)] ?? key] = labels }
             }
-        }
-        if let data = await jf.get("/Moonfin/AnimeMarkers/Series", ["ids": csv]),
-           let obj = BunoJSON.object(data) {
-            for (k, v) in obj {
-                if BunoJSON.bool(v) == true || (v as? JSONObject) != nil {
-                    var list = badges[k] ?? []
-                    if !list.contains("ANIME") { list.append("ANIME") }
-                    badges[k] = list
+            for (key, value) in anime?[obj: "items"] ?? [:] {
+                let label: String? = switch (value as? JSONObject)?.str("audio") {
+                case "Subbed": "SUB"
+                case "Dubbed": "DUB"
+                case "SubbedAndDubbed": "SUB/DUB"
+                default: nil
                 }
+                if let label { badges[sent[plain(key)] ?? key, default: []].append(label) }
             }
+            // neither feature is on for this account, so the other pages would say the same.
+            if BunoJSON.bool(posters?["enabled"]) != true, BunoJSON.bool(anime?["enabled"]) != true { break }
         }
+        if badges != self.badges { self.badges = badges }
     }
 
-    // MARK: Settings, PIN & Access Window
+    // MARK: Status, notifications and PIN
 
     func refreshStatus() async {
-        guard active, let jf else { return }
-        if let data = await jf.get("/Moonfin/AccessWindow"),
-           let obj = BunoJSON.object(data) {
-            let allowed = BunoJSON.bool(obj["allowed"]) ?? BunoJSON.bool(obj["Allowed"]) ?? true
-            let msg = obj.str("message") ?? obj.str("reason") ?? (allowed ? "Access open" : "Restricted window")
-            accessWindowSummary = msg
-        }
-        if let data = await jf.get("/Moonfin/Settings/Resolved"),
-           let obj = BunoJSON.object(data) {
-            resolvedSettingsSummary = "\(obj.count) resolved keys synced from Moonbase."
-        }
-        if let data = await jf.get("/Moonfin/Messages") {
-            let list: [Any] = BunoJSON.array(data) ?? BunoJSON.object(data)?[arr: "messages"] ?? []
-            messages = list.compactMap { item in
-                guard let m = item as? JSONObject else { return nil }
-                return Message(
-                    id: m.str("id") ?? UUID().uuidString,
-                    title: m.str("title") ?? "Message",
-                    body: m.str("body") ?? m.str("text") ?? "",
-                    createdAt: String((m.str("createdAt") ?? "").prefix(10))
-                )
+        guard let jf else { return }
+        // check again first: the plugin may have been installed, or missed, since launch.
+        await BunoMoonbase.shared.ping(jellyfin: jf)
+        guard active else { return }
+        if let obj = BunoJSON.object(await jf.get("/Moonfin/AccessWindow")) {
+            let open = BunoJSON.bool(obj["allowed"]) ?? true
+            func span(_ seconds: Int) -> String {
+                seconds >= 172_800 ? "\(seconds / 86_400) days" : seconds >= 3_600 ? "\(seconds / 3_600) h" : "\(max(1, seconds / 60)) min"
+            }
+            if open {
+                accessWindowSummary = obj.int("secondsUntilClose").map { "Open, closes in \(span($0))" } ?? "Always open"
+            } else {
+                accessWindowSummary = obj.int("secondsUntilOpen").map { "Closed, opens in \(span($0))" } ?? "Closed"
             }
         }
-        if let data = await jf.get("/Moonfin/Notifications/Prefs"),
-           let obj = BunoJSON.object(data) {
-            let enabled = BunoJSON.bool(obj["enabled"]) ?? BunoJSON.bool(obj["Enabled"]) ?? true
-            notificationsSummary = enabled ? "Notifications enabled" : "Notifications muted"
+        if let obj = BunoJSON.object(await jf.get("/Moonfin/Notifications/Prefs")) {
+            let kinds = [("notifyOnNewMedia", "new media"), ("notifyOnLibraryAdded", "requests added"), ("notifyOnNewRequests", "new requests"),
+                         ("notifyOnIssues", "issues"), ("notifyOnRecordings", "recordings")]
+            let on = kinds.filter { BunoJSON.bool(obj[$0.0]) == true }.map { $0.1 }
+            notificationsSummary = on.isEmpty ? "Notifications are off" : "On for " + on.joined(separator: ", ")
         }
-        if let data = await jf.get("/Moonfin/MdbList/WatchingNow"),
-           let obj = BunoJSON.object(data) {
-            watchingNowCount = obj.int("count") ?? obj.int("watchers")
+        func list(_ data: Data?, date: String) -> [Message] {
+            (BunoJSON.object(data)?[arr: "items"] ?? []).compactMap { any in
+                guard let m = any as? JSONObject else { return nil }
+                // names come as written in the plugin for messages, and lower case for notifications.
+                func text(_ key: String) -> String? { m.str(key) ?? m.str(key.prefix(1).lowercased() + key.dropFirst()) }
+                return Message(id: text("Id") ?? UUID().uuidString, title: text("Title") ?? "Message", body: text("Body") ?? "",
+                               createdAt: String((text(date) ?? "").prefix(10)))
+            }
         }
+        messages = list(await jf.get("/Moonfin/Messages"), date: "CreatedUtc")
+        history = list(await jf.get("/Moonfin/Notifications/History", ["limit": "15"]), date: "CreatedUtc")
         await refreshReminders()
     }
 
-    func verifyPin(_ pin: String) async -> Bool {
-        guard active, let jf else { return false }
-        let res = await jf.post("/Moonfin/Pin/Verify", json: ["pin": pin])
-        guard let res, (200..<300).contains(res.status) else { return false }
-        if let obj = BunoJSON.object(res.data), let ok = BunoJSON.bool(obj["valid"]) ?? BunoJSON.bool(obj["ok"]) {
-            return ok
+    func verifyPin(_ pin: String) async -> (ok: Bool, message: String) {
+        guard active, let jf, let res = await jf.post("/Moonfin/Pin/Verify", json: ["pin": pin]) else {
+            return (false, "Couldn't reach the server.")
         }
-        return true
+        switch res.status {
+        case 200..<300:
+            let ok = BunoJSON.bool(BunoJSON.object(res.data)?["valid"]) ?? false
+            return (ok, ok ? "PIN is right." : "PIN is wrong.")
+        case 404: return (false, "No PIN is set for this account.")
+        case 429: return (false, "Too many tries. Wait a little and try again.")
+        default: return (false, "The server answered with an error (\(res.status)).")
+        }
     }
 
-    func sendTestNotification() async -> Bool {
-        guard active, let jf else { return false }
-        let res = await jf.post("/Moonfin/Notifications/Test")
-        return (res?.status ?? 500) < 300
+    func sendTestNotification() async -> (ok: Bool, message: String) {
+        guard active, let jf, let res = await jf.post("/Moonfin/Notifications/Test"), (200..<300).contains(res.status) else {
+            return (false, "Could not send a notification.")
+        }
+        let phones = BunoJSON.object(res.data)?.int("devicesCount") ?? 0
+        await refreshStatus()
+        return (true, phones == 0 ? "Sent. It's in the list below; no phone is registered for push." : "Sent, also to \(phones) registered phone\(phones == 1 ? "" : "s").")
     }
 
-    // MARK: Calendar Reminders
+    // MARK: Reminders
 
     func refreshReminders() async {
-        guard active, let jf, let data = await jf.get("/Moonfin/Calendar/Reminders") else { return }
-        let list: [Any] = BunoJSON.array(data) ?? BunoJSON.object(data)?[arr: "reminders"] ?? []
-        reminders = list.compactMap { item in
-            guard let r = item as? JSONObject else { return nil }
-            let id = r.str("id") ?? r.str("Id") ?? UUID().uuidString
-            let title = r.str("title") ?? r.str("Title") ?? "Reminder"
-            let date = String((r.str("date") ?? r.str("airDate") ?? r.str("remindAt") ?? "").prefix(10))
-            return Reminder(id: id, title: title, date: date, itemId: r.str("itemId"))
+        guard active, let jf, let obj = BunoJSON.object(await jf.get("/Moonfin/Calendar/Reminders")) else { return }
+        reminders = obj[arr: "reminders"].compactMap { any in
+            guard let r = any as? JSONObject, let kind = r.str("kind") else { return nil }
+            return Reminder(kind: kind, title: r.str("title") ?? "Reminder", subtitle: r.str("subtitle"), tvdbID: r.int("tvdbId"),
+                            tmdbID: r.int("tmdbId"), imdbID: r.str("imdbId"), season: r.int("seasonNumber"), episode: r.int("episodeNumber"))
         }
     }
 
+    func hasReminder(_ reminder: Reminder) -> Bool { reminders.contains { $0.id == reminder.id } }
+
     @discardableResult
-    func addReminder(title: String, date: String) async -> Bool {
-        guard active, let jf else { return false }
-        let res = await jf.post("/Moonfin/Calendar/Reminders", json: ["title": title, "date": date])
-        let ok = (res?.status ?? 500) < 300
+    func addReminder(_ reminder: Reminder) async -> Bool {
+        guard active, reminder.isValid, let jf else { return false }
+        var body: JSONObject = ["kind": reminder.kind, "title": reminder.title]
+        if let v = reminder.subtitle, !v.isEmpty { body["subtitle"] = v }
+        if let v = reminder.tvdbID { body["tvdbId"] = v }
+        if let v = reminder.tmdbID { body["tmdbId"] = v }
+        if let v = reminder.imdbID, v.hasPrefix("tt") { body["imdbId"] = v }
+        if let v = reminder.season { body["seasonNumber"] = v }
+        if let v = reminder.episode { body["episodeNumber"] = v }
+        let ok = (200..<300).contains(await jf.post("/Moonfin/Calendar/Reminders", json: body)?.status ?? 0)
         if ok { await refreshReminders() }
         return ok
     }
@@ -246,24 +233,14 @@ final class BunoMoonbaseExtras {
         return ok
     }
 
-    // MARK: MDBList & Seerr Proxy Fallbacks
-
-    func mdbListRatings(imdbID: String) async -> [String: String] {
-        guard active, let jf, let data = await jf.get("/Moonfin/MdbList/Ratings", ["imdbId": imdbID]),
-              let obj = BunoJSON.object(data) else { return [:] }
-        var out: [String: String] = [:]
-        for (k, v) in obj {
-            if let s = BunoJSON.string(v) { out[k] = s }
-        }
-        return out
-    }
+    // MARK: Seerr fallback
 
     /// Proxies a Seerr request through Moonbase when direct Seerr API key isn't configured.
     func proxySeerrRequest(mediaType: String, tmdbID: Int) async -> (ok: Bool, status: Int) {
-        guard active, BunoMoonbase.shared.jellyseerrEnabled, let jf else { return (false, 0) }
+        guard active, BunoMoonbase.shared.seerrEnabled, let jf else { return (false, 0) }
         var body: JSONObject = ["mediaType": mediaType, "mediaId": tmdbID]
         if mediaType == "tv" { body["seasons"] = "all" }
-        guard let res = await jf.post("/Moonfin/Seerr/Api/v1/request", json: body) else { return (false, 0) }
+        guard let res = await jf.post("/Moonfin/Seerr/Api/request", json: body) else { return (false, 0) }
         return ((200..<300).contains(res.status), res.status)
     }
 }

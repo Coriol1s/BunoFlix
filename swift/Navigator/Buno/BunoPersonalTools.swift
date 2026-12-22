@@ -32,8 +32,7 @@ struct BunoPersonalToolsView: View {
     @State private var calendarFilter = "All"
     @State private var traktBusy = false
     @State private var traktMessage = ""
-    @State private var newReminderTitle = ""
-    @State private var newReminderDate = ""
+    @State private var moonbaseBusy = false
     @State private var pinInput = ""
     @State private var pinMessage = ""
     @State private var notifyMessage = ""
@@ -64,7 +63,8 @@ struct BunoPersonalToolsView: View {
         let title: String
         let subtitle: String
         let date: String
-        let reminderId: String?
+        /// Set when Moonbase can remind about it, or already does.
+        let reminder: BunoMoonbaseExtras.Reminder?
     }
 
     private struct OrderRow: Identifiable {
@@ -166,7 +166,7 @@ struct BunoPersonalToolsView: View {
         if !c.jellyfinVpn.bunoTrim.isEmpty { targets.append(("Jellyfin (VPN)", c.jellyfinVpn, "/System/Info/Public", [:])) }
         if !c.jellyfinFunnel.bunoTrim.isEmpty { targets.append(("Jellyfin (Funnel)", c.jellyfinFunnel, "/System/Info/Public", [:])) }
         if let active = model.service?.session.server.absoluteString {
-            targets.append(("Moonbase", active, "/Moonfin/Ping", [:]))
+            targets.append(("Moonbase", active, "/Moonfin/Ping", model.buno?.headers ?? [:]))
         }
         if !c.seerrUrl.bunoTrim.isEmpty { targets.append(("Seerr (VPN)", c.seerrUrl, "/api/v1/status", [:])) }
         if !c.seerrFunnel.bunoTrim.isEmpty { targets.append(("Seerr (Funnel)", c.seerrFunnel, "/api/v1/status", [:])) }
@@ -441,48 +441,40 @@ struct BunoPersonalToolsView: View {
                     }
                     Spacer()
                     Text(row.date).font(.caption.monospacedDigit()).foregroundStyle(Palette.mutedForeground)
-                    if let rid = row.reminderId {
-                        Button(role: .destructive) {
+                    if BunoMoonbase.shared.installed, let reminder = row.reminder {
+                        let on = BunoMoonbaseExtras.shared.hasReminder(reminder)
+                        Button {
                             Task {
-                                _ = await BunoMoonbaseExtras.shared.deleteReminder(id: rid)
-                                await loadTraktCalendar()
+                                let ok = await (on ? BunoMoonbaseExtras.shared.deleteReminder(id: reminder.id)
+                                    : BunoMoonbaseExtras.shared.addReminder(reminder))
+                                haptics.play(ok ? (on ? .toggleOff : .toggleOn) : .failure)
+                                if ok, on, row.source == "Reminder" { traktItems.removeAll { $0.id == row.id } }
                             }
                         } label: {
-                            Image(systemName: "trash").font(.caption)
+                            Image(systemName: on ? "bell.fill" : "bell")
+                                .font(.body)
+                                .frame(width: 36, height: 36)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(on ? "Remove reminder" : "Remind me when it arrives")
                     }
                 }
             }
         } header: {
             ListHeader("Unified Calendar")
+        } footer: {
+            if BunoMoonbase.shared.installed {
+                ListFooter("Tap a bell and Moonbase notifies your account when that episode or movie lands in your library. Its notifications are listed under Moonbase.")
+            }
         }
         .groupedRows()
+    }
 
-        if BunoMoonbase.shared.installed {
-            Section {
-                TextField("Reminder title", text: $newReminderTitle)
-                TextField("Date (YYYY-MM-DD)", text: $newReminderDate)
-                Button("Add Moonbase Reminder") {
-                    let t = newReminderTitle.bunoTrim
-                    let d = newReminderDate.bunoTrim.isEmpty ? Self.ymd(Date()) : newReminderDate.bunoTrim
-                    guard !t.isEmpty else { return }
-                    Task {
-                        let ok = await BunoMoonbaseExtras.shared.addReminder(title: t, date: d)
-                        haptics.play(ok ? .impact : .failure)
-                        if ok {
-                            newReminderTitle = ""
-                            newReminderDate = ""
-                            await loadTraktCalendar()
-                        }
-                    }
-                }
-                .disabled(newReminderTitle.bunoTrim.isEmpty)
-            } header: {
-                ListHeader("Add Reminder")
-            }
-            .groupedRows()
-        }
+    private static func episodeReminder(title: String, subtitle: String, tvdb: Int?, season: Int, episode: Int) -> BunoMoonbaseExtras.Reminder? {
+        let reminder = BunoMoonbaseExtras.Reminder(kind: "episode", title: title, subtitle: subtitle.isEmpty ? nil : subtitle,
+                                                   tvdbID: tvdb, season: season, episode: episode)
+        return reminder.isValid ? reminder : nil
     }
 
     private func sourceColor(_ source: String) -> Color {
@@ -516,7 +508,8 @@ struct BunoPersonalToolsView: View {
                     let e = ep?.int("number") ?? 0
                     let epTitle = ep?.str("title") ?? ""
                     let date = String((entry.str("first_aired") ?? "").prefix(10))
-                    out.append(CalendarRow(id: "trakt-\(show)-\(s)-\(e)-\(date)", source: "Trakt", title: show, subtitle: "S\(s)E\(e) · \(epTitle)", date: date, reminderId: nil))
+                    out.append(CalendarRow(id: "trakt-\(show)-\(s)-\(e)-\(date)", source: "Trakt", title: show, subtitle: "S\(s)E\(e) · \(epTitle)", date: date, reminder: Self.episodeReminder(
+                        title: show, subtitle: epTitle, tvdb: entry[obj: "show"]?[obj: "ids"]?.int("tvdb"), season: s, episode: e)))
                 }
             }
         }
@@ -529,15 +522,26 @@ struct BunoPersonalToolsView: View {
         ] {
             guard !candidates.isEmpty, !key.isEmpty,
                   let base = await BunoNetwork.firstReachable(candidates, path: "/api/v3/system/status"),
-                  let cURL = BunoHTTP.url(base, "/api/v3/calendar", ["start": start, "end": end]),
+                  let cURL = BunoHTTP.url(base, "/api/v3/calendar", ["start": start, "end": end, "includeSeries": "true"]),
                   let res = await BunoHTTP.send(BunoHTTP.request(cURL, headers: ["X-Api-Key": key, "Accept": "application/json"])),
                   res.status == 200,
                   let arr = BunoJSON.array(res.data) else { continue }
             for case let item as JSONObject in arr.prefix(25) {
-                let title = item.str("title") ?? "Untitled"
-                let date = String((item.str("airDateUtc") ?? item.str("inCinemas") ?? item.str("digitalRelease") ?? "").prefix(10))
-                let ep = item.int("seasonNumber").flatMap { s in item.int("episodeNumber").map { "S\(s)E\($0)" } } ?? ""
-                out.append(CalendarRow(id: "\(label)-\(item.int("id") ?? title.hashValue)", source: label, title: title, subtitle: ep, date: date, reminderId: nil))
+                let season = item.int("seasonNumber")
+                let episode = item.int("episodeNumber")
+                let date = String((item.str("airDateUtc") ?? item.str("digitalRelease") ?? item.str("inCinemas") ?? "").prefix(10))
+                let name = item.str("title") ?? "Untitled"
+                if let season, let episode {
+                    let series = item[obj: "series"]
+                    let show = series?.str("title") ?? name
+                    out.append(CalendarRow(id: "\(label)-\(item.int("id") ?? name.hashValue)", source: label, title: show,
+                                           subtitle: "S\(season)E\(episode) · \(name)", date: date,
+                                           reminder: Self.episodeReminder(title: show, subtitle: name, tvdb: series?.int("tvdbId"), season: season, episode: episode)))
+                } else {
+                    let reminder = BunoMoonbaseExtras.Reminder(kind: "movie", title: name, tmdbID: item.int("tmdbId"), imdbID: item.str("imdbId"))
+                    out.append(CalendarRow(id: "\(label)-\(item.int("id") ?? name.hashValue)", source: label, title: name, subtitle: "", date: date,
+                                           reminder: reminder.isValid ? reminder : nil))
+                }
             }
         }
 
@@ -545,7 +549,7 @@ struct BunoPersonalToolsView: View {
         if BunoMoonbase.shared.installed {
             await BunoMoonbaseExtras.shared.refreshReminders()
             for r in BunoMoonbaseExtras.shared.reminders {
-                out.append(CalendarRow(id: "rem-\(r.id)", source: "Reminder", title: r.title, subtitle: "Moonbase reminder", date: r.date, reminderId: r.id))
+                out.append(CalendarRow(id: "rem-\(r.id)", source: "Reminder", title: r.title, subtitle: "\(r.detail) · when it arrives", date: "", reminder: r))
             }
         }
 
@@ -562,23 +566,27 @@ struct BunoPersonalToolsView: View {
         let moon = BunoMoonbase.shared
         let extras = BunoMoonbaseExtras.shared
         Section {
-            LabeledContent("Status", value: moon.installed ? "Connected" : "Not detected")
+            LabeledContent("Status", value: moon.status)
             if !moon.version.isEmpty {
                 LabeledContent("Version", value: moon.version)
             }
             if !extras.accessWindowSummary.isEmpty {
                 LabeledContent("Access window", value: extras.accessWindowSummary)
             }
-            if let count = extras.watchingNowCount {
-                LabeledContent("Watching now", value: "\(count)")
-            }
-            if !extras.resolvedSettingsSummary.isEmpty {
-                Text(extras.resolvedSettingsSummary)
-                    .font(TypeRole.rowDetail.font)
-                    .foregroundStyle(Palette.mutedForeground)
-            }
-            Button("Refresh Moonbase status") {
-                Task { await extras.refreshStatus() }
+            Button {
+                guard !moonbaseBusy else { return }
+                moonbaseBusy = true
+                haptics.play(.selection)
+                Task {
+                    await extras.refreshStatus()
+                    moonbaseBusy = false
+                }
+            } label: {
+                HStack {
+                    Text("Refresh Moonbase status")
+                    Spacer()
+                    if moonbaseBusy { ProgressView().controlSize(.small) }
+                }
             }
         } header: {
             ListHeader("Moonbase Plugin")
@@ -592,9 +600,9 @@ struct BunoPersonalToolsView: View {
                 }
                 Button("Send test notification") {
                     Task {
-                        let ok = await extras.sendTestNotification()
-                        notifyMessage = ok ? "Test notification sent." : "Could not send notification."
-                        haptics.play(ok ? .impact : .failure)
+                        let sent = await extras.sendTestNotification()
+                        notifyMessage = sent.message
+                        haptics.play(sent.ok ? .impact : .failure)
                     }
                 }
                 if !notifyMessage.isEmpty {
@@ -604,9 +612,9 @@ struct BunoPersonalToolsView: View {
                     SecureField("Profile PIN", text: $pinInput)
                     Button("Verify") {
                         Task {
-                            let ok = await extras.verifyPin(pinInput)
-                            pinMessage = ok ? "PIN valid." : "PIN rejected."
-                            haptics.play(ok ? .impact : .failure)
+                            let checked = await extras.verifyPin(pinInput)
+                            pinMessage = checked.message
+                            haptics.play(checked.ok ? .impact : .failure)
                         }
                     }
                     .disabled(pinInput.isEmpty)
@@ -619,19 +627,31 @@ struct BunoPersonalToolsView: View {
             }
             .groupedRows()
 
-            if !extras.messages.isEmpty {
-                Section {
-                    ForEach(extras.messages) { msg in
+            messageList("Messages from the admin", extras.messages)
+            messageList("Recent notifications", extras.history)
+        }
+    }
+
+    @ViewBuilder
+    private func messageList(_ title: String, _ items: [BunoMoonbaseExtras.Message]) -> some View {
+        if !items.isEmpty {
+            Section {
+                ForEach(items) { msg in
+                    HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(msg.title)
-                            Text(msg.body).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                            if !msg.body.isEmpty {
+                                Text(msg.body).font(TypeRole.rowDetail.font).foregroundStyle(Palette.mutedForeground)
+                            }
                         }
+                        Spacer()
+                        Text(msg.createdAt).font(.caption.monospacedDigit()).foregroundStyle(Palette.mutedForeground)
                     }
-                } header: {
-                    ListHeader("Messages")
                 }
-                .groupedRows()
+            } header: {
+                ListHeader(title)
             }
+            .groupedRows()
         }
     }
 

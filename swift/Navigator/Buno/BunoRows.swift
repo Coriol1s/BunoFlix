@@ -38,11 +38,14 @@ enum BunoRows {
         await BunoConfig.shared.pull()
         await BunoTaste.shared.pull()
 
-        // Detect Moonbase in the background so Watch Party knows immediately.
-        Task { await BunoMoonbase.shared.ping(jellyfin: jf) }
-
         guard BunoConfig.shared.hasTmdb else { return [] }
         loadCache()
+
+        // Moonbase's row loads beside the others, so it does not hold Home up.
+        let moonbase = Task {
+            await BunoMoonbase.shared.ping(jellyfin: jf)
+            return await BunoMoonbaseExtras.shared.loadExtraHomeSections(index: index)
+        }
 
         let rows = await BunoRanker.shared.buildRows()
         if rows.isEmpty {
@@ -110,9 +113,10 @@ enum BunoRows {
             sections.insert(CatalogSection(id: "buno:mood", name: "In the mood: \(moodLabel)", items: []), at: min(1, sections.count))
         }
 
-        // Append Moonbase custom rows, seasonal row & collections when installed.
-        let moonRows = await BunoMoonbaseExtras.shared.loadExtraHomeSections(index: index)
-        sections.append(contentsOf: moonRows)
+        sections.append(contentsOf: await moonbase.value)
+        var seen = Set<String>()
+        let owned = sections.flatMap(\.items).compactMap(\.libraryItemID).filter { seen.insert($0).inserted }
+        Task { await BunoMoonbaseExtras.shared.refreshBadges(for: owned) }
 
         return sections
     }

@@ -13,8 +13,10 @@ final class BunoMoonbase {
     var installed = false
     var version = ""
     var settingsSyncEnabled = false
-    var jellyseerrEnabled = false
+    var seerrEnabled = false
     var pingChecked = false
+    /// What the last check found, in words.
+    var status = "Not checked yet"
 
     // MARK: Models
 
@@ -125,21 +127,32 @@ final class BunoMoonbase {
 
     // MARK: Ping
 
+    /// The plugin answers signed-in accounts only, so the check carries the session.
     func ping(jellyfin: BunoJellyfin) async {
         self.jellyfin = jellyfin
-        guard let url = BunoHTTP.url(jellyfin.base, "/Moonfin/Ping") else { return }
-        guard let res = await BunoHTTP.send(BunoHTTP.request(url, timeout: 6)),
-              res.status == 200,
-              let j = BunoJSON.object(res.data) else {
-            pingChecked = true
-            installed = false
+        guard let request = jellyfin.request("/Moonfin/Ping", timeout: 8) else { return }
+        let res = await BunoHTTP.send(request)
+        pingChecked = true
+        guard let res else {
+            // the server is out of reach, which says nothing about the plugin: keep what is known.
+            status = "Can't reach the server"
             return
         }
-        pingChecked = true
+        guard res.status == 200, let j = BunoJSON.object(res.data) else {
+            installed = false
+            version = ""
+            switch res.status {
+            case 401, 403: status = "The server refused this account"
+            case 404: status = "Not installed on this server"
+            default: status = "Error \(res.status) from the server"
+            }
+            return
+        }
         installed = BunoJSON.bool(j["installed"]) ?? true
+        status = installed ? "Connected" : "Turned off"
         version = j.str("version") ?? ""
         settingsSyncEnabled = BunoJSON.bool(j["settingsSyncEnabled"]) ?? false
-        jellyseerrEnabled = BunoJSON.bool(j["jellyseerrEnabled"]) ?? false
+        seerrEnabled = BunoJSON.bool(j["seerrEnabled"]) ?? BunoJSON.bool(j["jellyseerrEnabled"]) ?? false
     }
 
     // MARK: Helpers
