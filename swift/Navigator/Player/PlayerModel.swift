@@ -37,6 +37,8 @@ final class PlayerModel {
     /// The match on screen, for a live channel.
     let live: LiveMatch?
     @ObservationIgnored private var liveAttempts = 0
+    /// What went wrong last, for the error screen.
+    private(set) var liveProblem: String?
     @ObservationIgnored private var liveClock: (position: Double, at: Double)?
     @ObservationIgnored private var liveSince: Double?
     @ObservationIgnored private var livePausedAt: Double?
@@ -509,6 +511,7 @@ final class PlayerModel {
             return
         } catch {
             guard !closed, !Task.isCancelled else { return }
+            liveProblem = Self.describe(error, client: engine.client)
             dropLiveEngine()
             await reportChain?.value
             guard !closed, !Task.isCancelled else { return }
@@ -518,6 +521,15 @@ final class PlayerModel {
                 loadFailed = true
             }
         }
+    }
+
+    /// Short enough for the screen, and without addresses: they carry the
+    /// sign-in token.
+    private static func describe(_ error: any Error, client: PlaybackClient) -> String {
+        let system = error as NSError
+        let words = system.localizedDescription.replacingOccurrences(of: #"https?://\S+"#, with: "…", options: .regularExpression)
+        let cause = (system.userInfo[NSUnderlyingErrorKey] as? NSError).map { ", \($0.domain) \($0.code)" } ?? ""
+        return "\(words) (\(client == .aether ? "Aether" : "AVPlayer"), \(system.domain) \(system.code)\(cause))"
     }
 
     private func dropLiveEngine() {
@@ -557,6 +569,9 @@ final class PlayerModel {
         }
         let still = now - (liveClock?.at ?? now)
         guard engine.failed || engine.ended || still > (engine.hasFirstFrame ? 15 : 40) else { return }
+        if case let .failed(kind) = engine.status { liveProblem = "The stream broke off (\(kind))." }
+        else if engine.ended { liveProblem = "The stream ended." }
+        else { liveProblem = engine.hasFirstFrame ? "The picture stood still." : "No picture arrived in 40 seconds." }
         guard liveAttempts < 5 else {
             dropLiveEngine()
             loadFailed = true

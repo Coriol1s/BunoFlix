@@ -610,12 +610,20 @@ private struct PlayerContent: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("player-error")
                 Text(model.live == nil ? "Retry playback or go back to choose another stream."
-                     : "The channel isn't sending anything right now. Retry, or go back and pick another.")
+                     : "BunoFlix couldn't open this channel. Retry, or go back and pick another.")
                     .playerFont(.errorDetail)
                     .foregroundStyle(.white.opacity(0.68))
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 320)
                     .padding(.bottom, 8)
+                if model.live != nil, let problem = model.liveProblem {
+                    Text(problem)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.5))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 420)
+                        .padding(.bottom, 8)
+                }
                 PlayerChromeButton(accessibilityLabel: "Retry playback", identifier: "player-retry", prominent: true, pill: true, haptic: .impact) {
                     model.retry()
                 } label: {

@@ -73,6 +73,27 @@ enum DeviceProfiles {
         transcodingProfiles: [hlsFallback]
     )
 
+    /// For live channels. Jellyfin only offers MPEG-TS segments for M3U and
+    /// HDHomeRun tuners unless told otherwise, and drops every other format
+    /// from the request. With MP4 alone nothing is left, and the address it
+    /// then answers with cannot play. This is what its own website sends.
+    static func live(for client: PlaybackClient, streamingQuality: StreamingQuality) -> DeviceProfile {
+        var profile = profile(for: client, streamingQuality: streamingQuality)
+        profile.transcodingProfiles = [liveHLS] + (profile.transcodingProfiles ?? [])
+        return profile
+    }
+
+    private static var liveHLS: TranscodingProfile {
+        var live = hlsFallback
+        live.container = "ts"
+        live.audioCodec = "aac,mp3,ac3,eac3"
+        live.isBreakOnNonKeyFrames = true
+        // Apple plays HEVC only from MP4 segments.
+        live.videoCodec = "h264"
+        if let channels = BunoPlaybackCaps.maxChannels { live.maxAudioChannels = "\(channels)" }
+        return live
+    }
+
     static let hlsFallback = TranscodingProfile(
         protocol: .hls,
         audioCodec: "aac,ac3,eac3",

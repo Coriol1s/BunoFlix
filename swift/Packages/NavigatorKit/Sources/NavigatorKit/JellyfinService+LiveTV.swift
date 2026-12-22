@@ -1,6 +1,19 @@
 import Foundation
 import JellyfinAPI
 
+/// Why a channel did not open, in words for the player's error screen.
+public enum LiveError: LocalizedError, Sendable {
+    case refused(String)
+    case noFormat(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .refused(code): "Jellyfin gave no stream (\(code))."
+        case let .noFormat(container): "Jellyfin offered no format this app can play (source: \(container))."
+        }
+    }
+}
+
 /// When the server last read its channel list and guide.
 public struct LiveGuideState: Sendable, Equatable {
     public var taskID: String
@@ -77,14 +90,21 @@ extension JellyfinService {
     /// the stream on as it comes or repackages it, as the player needs.
     public func liveSession(channelID: String, client playerClient: PlaybackClient, streamingQuality: StreamingQuality = .original) async throws -> PlaybackSession {
         var body = Self.playbackInfoRequest(client: playerClient, userID: session.userID, streamingQuality: streamingQuality)
+        body.deviceProfile = DeviceProfiles.live(for: playerClient, streamingQuality: streamingQuality)
         body.isAutoOpenLiveStream = true
         let capped = streamingQuality != .original || BunoPlaybackCaps.active
         if capped { body.enableDirectPlay = false }
-        let info = try await client.send(Paths.getPostedPlaybackInfo(itemID: channelID, body)) {
-            $0.timeoutInterval = Self.playbackInfoTimeout
-        }.value
+        var info = try await openChannel(channelID, body)
+        // a stream that can't be handed over as it is, though the server says
+        // so: ask again for it repackaged.
+        if let first = info.mediaSources?.first, first.transcodingURL == nil, !Self.passesThrough(first) || playerClient != .aether {
+            if let id = first.liveStreamID { try? await closeLiveStream(id) }
+            body.enableDirectPlay = false
+            body.enableDirectStream = false
+            info = try await openChannel(channelID, body)
+        }
         guard let source = info.mediaSources?.first(where: { $0.id != nil }), let sourceID = source.id else {
-            throw ServiceError.noPlayableSource
+            throw LiveError.refused(info.errorCode?.rawValue ?? "no stream")
         }
 
         let url: URL
@@ -95,13 +115,13 @@ extension JellyfinService {
                                          liveStreamID: source.liveStreamID, playSessionID: info.playSessionID)
             headers = ["Authorization": authorizationHeader]
             method = .directPlay
-        } else if let path = source.transcodingURL, let repackaged = URL(string: session.server.absoluteString + path) {
+        } else if let path = source.transcodingURL, path.contains(".m3u8"), let repackaged = URL(string: session.server.absoluteString + path) {
             url = repackaged
             headers = [:]
             method = source.isSupportsDirectStream == true && !capped ? .directStream : .transcode
         } else {
             if let id = source.liveStreamID { try? await closeLiveStream(id) }
-            throw ServiceError.noPlayableSource
+            throw LiveError.noFormat(source.container ?? "unknown")
         }
 
         let streams = Self.streams(source)
@@ -113,6 +133,12 @@ extension JellyfinService {
         session.isLive = true
         session.liveStreamID = source.liveStreamID
         return session
+    }
+
+    private func openChannel(_ id: String, _ body: PlaybackInfoDto) async throws -> PlaybackInfoResponse {
+        try await client.send(Paths.getPostedPlaybackInfo(itemID: id, body)) {
+            $0.timeoutInterval = Self.playbackInfoTimeout
+        }.value
     }
 
     /// Whether the server can hand the stream over untouched. It can for one
