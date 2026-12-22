@@ -88,13 +88,27 @@ extension JellyfinService {
 
     /// Opens a channel. The server connects to its source and either passes
     /// the stream on as it comes or repackages it, as the player needs.
-    public func liveSession(channelID: String, client playerClient: PlaybackClient, streamingQuality: StreamingQuality = .original) async throws -> PlaybackSession {
+    public func liveSession(channelID: String, client playerClient: PlaybackClient, streamingQuality: StreamingQuality = .original,
+                            fromSource: Bool = false) async throws -> PlaybackSession {
         var body = Self.playbackInfoRequest(client: playerClient, userID: session.userID, streamingQuality: streamingQuality)
         body.deviceProfile = DeviceProfiles.live(for: playerClient, streamingQuality: streamingQuality)
         body.isAutoOpenLiveStream = true
         let capped = streamingQuality != .original || BunoPlaybackCaps.active
         if capped { body.enableDirectPlay = false }
         var info = try await openChannel(channelID, body)
+        if fromSource, playerClient == .aether, !capped, let source = info.mediaSources?.first(where: { $0.id != nil }), let sourceID = source.id,
+           let address = Self.sourceAddress(source) {
+            let streams = Self.streams(source)
+            var session = PlaybackSession(
+                itemID: channelID, mediaSourceID: sourceID, playSessionID: info.playSessionID, url: address.url, httpHeaders: address.headers,
+                method: .directPlay, container: source.container, streams: streams, technicalLine: Self.technicalLine(streams),
+                hasSegments: false, streamingQuality: streamingQuality
+            )
+            session.isLive = true
+            session.isFromSource = true
+            session.liveStreamID = source.liveStreamID
+            return session
+        }
         // a stream that can't be handed over as it is, though the server says
         // so: ask again for it repackaged.
         if let first = info.mediaSources?.first, first.transcodingURL == nil, !Self.passesThrough(first) || playerClient != .aether {
@@ -139,6 +153,52 @@ extension JellyfinService {
         try await client.send(Paths.getPostedPlaybackInfo(itemID: id, body)) {
             $0.timeoutInterval = Self.playbackInfoTimeout
         }.value
+    }
+
+    /// The channel's own address, for an HLS channel this device can reach by
+    /// itself. The player reads those better than the server's converter,
+    /// which gives up on many of them.
+    static func sourceAddress(_ source: MediaSourceInfo) -> (url: URL, headers: [String: String])? {
+        guard source.isRemote == true, let path = source.path else { return nil }
+        var headers = source.requiredHTTPHeaders ?? [:]
+        // playlists for other players put headers after the address: "…m3u8|Referer=…&User-Agent=…".
+        let parts = path.split(separator: "|", maxSplits: 1).map(String.init)
+        guard let first = parts.first, let url = URL(string: first), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        let container = source.container?.lowercased() ?? ""
+        guard url.pathExtension.lowercased() == "m3u8" || container.contains("hls") || first.lowercased().contains(".m3u8") else { return nil }
+        if parts.count > 1 {
+            for pair in parts[1].split(separator: "&") {
+                let field = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                guard field.count == 2 else { continue }
+                headers[field[0]] = field[1].removingPercentEncoding ?? field[1]
+            }
+        }
+        return (url, headers)
+    }
+
+    /// The last thing the server's converter complained about, for an
+    /// administrator. Without addresses, which can carry keys.
+    public func converterProblem(now: Date = Date()) async -> String? {
+        guard let logs = try? await client.send(Paths.getServerLogs).value else { return nil }
+        let newest = logs.filter { $0.name.hasPrefix("FFmpeg.") }
+            .max { ($0.dateModified ?? .distantPast) < ($1.dateModified ?? .distantPast) }
+        guard let newest, let date = newest.dateModified, now.timeIntervalSince(date) < 180,
+              let text = try? await client.send(Paths.getLogFile(name: newest.name)).value else { return nil }
+        return Self.converterProblem(in: text)
+    }
+
+    static func converterProblem(in log: String) -> String? {
+        let lines = log.split(whereSeparator: \.isNewline).suffix(60).map { line in
+            String(line)
+                .replacingOccurrences(of: #"(https?|file|crypto|hls)[:+]\S+"#, with: "…", options: .regularExpression)
+                .replacingOccurrences(of: #"\[[^\]]*@ 0x[0-9a-f]+\]\s*"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespaces)
+        }
+        let signs = #"error|failed|invalid|denied|forbidden|not found|unauthorized|refused|timed out|not in allowed|unsupported|no such|unable"#
+        let found = lines.filter { $0.range(of: signs, options: [.regularExpression, .caseInsensitive]) != nil }
+        var unique: [String] = []
+        for line in found where !unique.contains(line) { unique.append(line) }
+        return unique.isEmpty ? nil : unique.prefix(2).map { String($0.prefix(160)) }.joined(separator: " / ")
     }
 
     /// Whether the server can hand the stream over untouched. It can for one

@@ -50,4 +50,16 @@ struct LiveSportsTests {
         #expect(!LiveSportsBoard.isTagged("Liverpool vs Arsenal"))
         #expect(LiveSportsBoard.isTagged("903 [LIVE] India"))
     }
+
+    @Test func theConverterLogIsShortAndHasNoAddresses() {
+        let log = """
+        Input options
+        [hls @ 0x55d0c8] Opening 'https://a.example/live/seg1.php?token=abc' for reading
+        [hls @ 0x55d0c8] URL https://a.example/live/seg1.php?token=abc is not in allowed_segment_extensions
+        [in#0 @ 0x55d1] Error opening input: Invalid data found when processing input
+        """
+        let text = JellyfinService.converterProblem(in: log)
+        #expect(text?.contains("not in allowed_segment_extensions") == true)
+        #expect(text?.contains("token") == false)
+    }
 }

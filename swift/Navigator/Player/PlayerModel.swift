@@ -37,6 +37,11 @@ final class PlayerModel {
     /// The match on screen, for a live channel.
     let live: LiveMatch?
     @ObservationIgnored private var liveAttempts = 0
+    /// Whether to play the channel's own address first, or go through the server.
+    @ObservationIgnored private var liveFromSource = true
+    /// The second way to read that address: by the engine instead of AVPlayer.
+    @ObservationIgnored private var liveIngest = false
+    @ObservationIgnored private var liveTimedOut = false
     /// What went wrong last, for the error screen.
     private(set) var liveProblem: String?
     @ObservationIgnored private var liveClock: (position: Double, at: Double)?
@@ -305,6 +310,9 @@ final class PlayerModel {
     // parity: player.error-retry
     func retry() {
         liveAttempts = 0
+        liveFromSource = true
+        liveIngest = false
+        liveProblem = nil
         liveClock = nil
         liveSince = nil
         startTask?.cancel()
@@ -485,7 +493,8 @@ final class PlayerModel {
         var engine: any PlayerEngine
         if preferAether, let aether = try? AetherPlayerEngine() { engine = aether } else { engine = AVPlayerEngine() }
         do {
-            let session = try await service.liveSession(channelID: item.id, client: engine.client, streamingQuality: streamingQuality)
+            let session = try await service.liveSession(channelID: item.id, client: engine.client, streamingQuality: streamingQuality,
+                                                        fromSource: liveFromSource)
             guard !closed, !Task.isCancelled else {
                 if let id = session.liveStreamID { try? await service.closeLiveStream(id) }
                 return
@@ -503,22 +512,41 @@ final class PlayerModel {
                 title: metadata.title, subtitle: metadata.metadataLine, artwork: metadata.artwork))
             // it stalled before: stay further behind, with more in hand.
             if liveAttempts > 0 { request.liveCushion = 12 }
+            request.liveNativeHLS = session.isFromSource && !liveIngest
+            // a dead address can hang; the server is waiting as the second way in.
+            liveTimedOut = false
+            let opening = engine
+            let limit = session.isFromSource ? Task { [weak self] in
+                try? await Task.sleep(for: .seconds(20))
+                guard !Task.isCancelled, let self, self.engine === opening, !opening.hasFirstFrame else { return }
+                self.liveTimedOut = true
+                opening.stop()
+            } : nil
+            defer { limit?.cancel() }
             try await engine.load(request)
             guard !closed, !Task.isCancelled, self.engine === engine else { return }
             trackSelection.ready = true
             trackSelection.apply(engine: engine, session: session)
-        } catch is CancellationError {
-            return
         } catch {
-            guard !closed, !Task.isCancelled else { return }
-            liveProblem = Self.describe(error, client: engine.client)
+            guard !closed, !Task.isCancelled, !(error is CancellationError) || liveTimedOut else { return }
+            let wasSource = session?.isFromSource == true
+            let problem = liveTimedOut ? "No answer in 20 seconds." : Self.describe(error, client: engine.client)
+            liveProblem = wasSource ? "Direct: \(problem)" : [liveProblem.flatMap { $0.hasPrefix("Direct:") ? $0 : nil }, "Server: \(problem)"]
+                .compactMap { $0 }.joined(separator: "\n")
             dropLiveEngine()
             await reportChain?.value
             guard !closed, !Task.isCancelled else { return }
-            if preferAether {
+            if wasSource {
+                if liveIngest { liveFromSource = false }
+                liveIngest.toggle()
+                await openLive(preferAether: preferAether)
+            } else if preferAether, engine.client == .aether {
                 await openLive(preferAether: false)
             } else {
                 loadFailed = true
+                if let reason = await service.converterProblem(), loadFailed, !closed {
+                    liveProblem = [liveProblem, "Converter: \(reason)"].compactMap { $0 }.joined(separator: "\n")
+                }
             }
         }
     }
@@ -578,6 +606,13 @@ final class PlayerModel {
             return
         }
         liveAttempts += 1
+        // no picture at all, or a second break: try the other way in.
+        if session?.isFromSource == true, !engine.hasFirstFrame || liveAttempts >= 2 {
+            if liveIngest { liveFromSource = false }
+            liveIngest.toggle()
+        } else if session?.isFromSource == false, liveAttempts >= 3 {
+            liveFromSource = true
+        }
         reopenLive()
     }
 

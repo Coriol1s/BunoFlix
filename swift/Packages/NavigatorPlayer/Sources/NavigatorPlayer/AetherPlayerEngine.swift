@@ -137,6 +137,8 @@ public final class AetherPlayerEngine: PlayerEngine {
             options.liveEdgeCushionSeconds = request.liveCushion
         }
         options.nativeRemoteHLS = request.headers.isEmpty && !request.url.isFileURL && request.url.pathExtension.lowercased() == "m3u8"
+        // a channel's own address: every host in it wants the same browser headers.
+        if request.isLive { options.nativeRemoteHLS = request.liveNativeHLS }
 
         let engine = engine
         let start = request.startSeconds > 1 ? request.startSeconds : nil

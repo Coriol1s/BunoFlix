@@ -177,6 +177,8 @@ public struct PlaybackSession: Sendable {
     public var isLive = false
     /// The server's open connection to the channel, closed by the stop report.
     public var liveStreamID: String?
+    /// Played from the channel's own address, not through the server.
+    public var isFromSource = false
 
     public init(
         itemID: String,

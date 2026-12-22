@@ -98,6 +98,9 @@ public struct PlayerLoadRequest: Sendable {
     public var isLive = false
     /// Seconds to stay behind a live stream, for one that keeps stalling.
     public var liveCushion: Double?
+    /// Hand a live HLS address to AVPlayer, as Safari does. Off: the engine
+    /// reads the playlist itself, which forgives more.
+    public var liveNativeHLS = false
 
     public init(url: URL, headers: [String: String] = [:], startSeconds: Double = 0, externalSubtitles: [ExternalSubtitle] = [], nowPlaying: PlayerNowPlaying, autoplay: Bool = true) {
         self.url = url
