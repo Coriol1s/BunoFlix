@@ -67,7 +67,8 @@ struct BunoRequestSheet: View {
                         Text(shown.title).font(.title3.weight(.bold))
                         Text([shown.year.map(String.init), shown.type == .movie ? "Movie" : "Series"].compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(.secondary)
-                        SeerrStateBadge(state: status?.state ?? shown.state)
+                        SeerrStateBadge(state: status?.displayState(for: item.type) ?? shown.state,
+                                        progress: status.map { BunoAvailability.shared.progress($0, type: item.type) } ?? BunoAvailability.shared.progress(shown))
                         if let overview = shown.overview {
                             Text(overview).font(.footnote).foregroundStyle(.secondary).lineLimit(5)
                         }
@@ -209,7 +210,7 @@ struct BunoRequestSheet: View {
         let episodes = season.episodeCount > 0 ? "\(season.episodeCount) episodes" : nil
         let state: String? = switch season.state {
         case .available: "In library"
-        case .processing: "Downloading"
+        case .processing: status.flatMap { BunoAvailability.shared.progress(season, of: $0)?.label } ?? "Approved"
         case .pending: "Waiting for approval"
         case .declined: "Declined before"
         case .failed: "Failed before"
@@ -269,7 +270,7 @@ struct BunoRequestSheet: View {
                                                is4K: want4K, userID: userID, options: options)
                 haptics.play(.selection)
                 done = true
-                message = "Requested. It shows under Requests › Downloading once it starts."
+                message = "Requested. Its label changes to Downloading once a download starts."
                 status = try? await seerr.client.titleStatus(session, type: item.type, tmdbID: item.tmdbID)
             } catch {
                 message = error.localizedDescription
@@ -293,8 +294,16 @@ struct BunoRequestSheet: View {
 /// A small coloured label for a title's Seerr state.
 struct SeerrStateBadge: View {
     let state: SeerrState
+    /// Splits an approved request into downloading, unreleased and unavailable.
+    var progress: SeerrProgress?
 
     var body: some View {
+        badge.task(id: state) {
+            if state == .processing { await BunoAvailability.shared.load() }
+        }
+    }
+
+    @ViewBuilder private var badge: some View {
         if let style {
             Text(style.0)
                 .font(.caption.weight(.bold))
@@ -306,10 +315,17 @@ struct SeerrStateBadge: View {
     }
 
     private var style: (String, Color)? {
-        switch state {
+        switch progress {
+        case .downloading: return ("Downloading", Color(red: 0.35, green: 0.65, blue: 1))
+        case .unreleased: return ("Unreleased", Color(red: 0.75, green: 0.65, blue: 1))
+        case .unavailable: return ("Unavailable", Color(red: 1, green: 0.82, blue: 0.3))
+        case .ready: return ("In library", Color(red: 0.2, green: 0.78, blue: 0.35))
+        case nil: break
+        }
+        return switch state {
         case .available: ("In library", Color(red: 0.2, green: 0.78, blue: 0.35))
         case .partial: ("Partly in library", Color(red: 0.55, green: 0.85, blue: 0.55))
-        case .processing: ("Downloading", Color(red: 0.35, green: 0.65, blue: 1))
+        case .processing: ("Approved", Color(red: 0.35, green: 0.65, blue: 1))
         case .pending: ("Requested", Color(red: 1, green: 0.62, blue: 0.04))
         case .declined: ("Declined", Color(red: 1, green: 0.45, blue: 0.45))
         case .failed: ("Failed", Color(red: 1, green: 0.45, blue: 0.45))

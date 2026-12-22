@@ -44,7 +44,7 @@ public enum SeerrState: String, Sendable, Equatable {
     case available
     /// Some seasons are on the server, more can be requested.
     case partial
-    /// Approved and downloading.
+    /// Approved. `SeerrProgress` says whether it is downloading, not out yet or not found.
     case processing
     /// Waiting for an admin to approve.
     case pending
@@ -80,10 +80,13 @@ public struct SeerrSeason: Sendable, Equatable, Identifiable {
     public var episodeCount: Int
     /// Never `partial` or `blocked`: a season is either on the server or not.
     public var state: SeerrState
+    /// The first episode's date, "2026-12-22".
+    public var airDate: String?
 
     public var id: Int { seasonNumber }
 
-    public init(seasonNumber: Int, name: String, episodeCount: Int, state: SeerrState) {
+    public init(seasonNumber: Int, name: String, episodeCount: Int, state: SeerrState, airDate: String? = nil) {
+        self.airDate = airDate
         self.seasonNumber = seasonNumber
         self.name = name
         self.episodeCount = episodeCount
@@ -103,6 +106,13 @@ public struct SeerrTitleStatus: Sendable, Equatable {
     public var seasons: [SeerrSeason]?
     /// Opens the title in Seerr's own web app.
     public var url: String
+    public var tmdbID = 0
+    public var tvdbID: Int?
+    /// The movie's or show's first date, "2026-12-22".
+    public var releaseDate: String?
+    /// Seerr's own, slightly late, view of the download queue.
+    public var isDownloading = false
+    public var downloadingSeasons: Set<Int> = []
 
     public init(state: SeerrState, canRequest: Bool, seasons: [SeerrSeason]? = nil, url: String) {
         self.state = state

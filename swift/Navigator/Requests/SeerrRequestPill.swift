@@ -30,7 +30,8 @@ struct SeerrRequestPill: View {
         if let status = model.status, model.isVisible {
             let state = status.displayState(for: type)
             let requestable = status.isRequestable(for: type)
-            let label = state.pillLabel
+            let progress = BunoAvailability.shared.progress(status, type: type)
+            let label = progress?.label ?? state.pillLabel
             let sending = model.isSending && !picking
             // a stack, not a group, so the sheet stays attached when the header action goes away
             ZStack {
@@ -65,7 +66,7 @@ struct SeerrRequestPill: View {
                             if sending {
                                 ProgressView()
                             } else {
-                                LucideIcon(state.pillIcon, size: ControlMetrics.iconSize, strokeWidth: ControlMetrics.actionIconStroke)
+                                LucideIcon(progress?.icon ?? state.pillIcon, size: ControlMetrics.iconSize, strokeWidth: ControlMetrics.actionIconStroke)
                             }
                             Text(sending ? "Requesting…" : label)
                         }
@@ -78,6 +79,9 @@ struct SeerrRequestPill: View {
             }
             .disabled(!requestable || model.isSending)
             .accessibilityIdentifier("title-request")
+            .task(id: state) {
+                if state == .processing { await BunoAvailability.shared.load() }
+            }
             #if os(iOS)
             .sheet(item: $requestItem, onDismiss: {
                 Task { await model.refresh(account: account, metadata: metadata, title: title, type: type) }
@@ -150,7 +154,7 @@ extension SeerrState {
     var pillLabel: String {
         switch self {
         case .available: "Available"
-        case .processing: "Downloading"
+        case .processing: "Approved"
         case .pending: "Requested"
         case .blocked: "Blocked"
         // a declined or failed request is just another chance to ask, so it reads like a fresh one
@@ -161,10 +165,30 @@ extension SeerrState {
     var pillIcon: Lucide {
         switch self {
         case .pending: .clock
-        case .processing: .download
+        case .processing: .clock
         case .available: .check
         case .blocked: .circleSlash
         case .partial, .declined, .failed, .requestable: .plus
+        }
+    }
+}
+
+extension SeerrProgress {
+    var label: String {
+        switch self {
+        case .downloading: "Downloading"
+        case .unreleased: "Unreleased"
+        case .unavailable: "Unavailable"
+        case .ready: "Available"
+        }
+    }
+
+    var icon: Lucide {
+        switch self {
+        case .downloading: .download
+        case .unreleased: .clock
+        case .unavailable: .searchX
+        case .ready: .check
         }
     }
 }
@@ -218,7 +242,7 @@ struct SeerrSeasonSheet: View {
                                 Text(season.name)
                                     .foregroundStyle(Palette.foreground)
                                 Spacer(minLength: 0)
-                                Text(season.detail)
+                                Text(model.status.flatMap { BunoAvailability.shared.progress(season, of: $0)?.label } ?? season.detail)
                                     .font(TypeRole.rowDetail.font)
                                     .foregroundStyle(Palette.mutedForeground)
                             }
@@ -311,7 +335,7 @@ private extension SeerrSeason {
     var detail: String {
         switch state {
         case .available: "Available"
-        case .processing: "Downloading"
+        case .processing: "Approved"
         case .pending: "Requested"
         case .declined: "Declined"
         case .failed: "Failed"

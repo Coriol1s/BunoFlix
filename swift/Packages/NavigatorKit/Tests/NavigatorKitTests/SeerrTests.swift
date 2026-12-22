@@ -2,6 +2,22 @@
 import Testing
 
 struct SeerrTests {
+    @Test func anApprovedRequestSaysWhatIsHappening() {
+        let today = "2026-12-22"
+        #expect(SeerrProgress.byDate("2027-01-10", today: today) == .unreleased)
+        #expect(SeerrProgress.byDate("2026-12-22", today: today) == .unavailable)
+        #expect(SeerrProgress.byDate(nil, today: today) == .unreleased)
+        #expect(ArrMovieState(hasFile: false, status: "inCinemas").progress == .unreleased)
+        #expect(ArrMovieState(hasFile: false, status: "released").progress == .unavailable)
+        // aired episodes are missing
+        #expect(ArrSeasonState(monitored: true, files: 2, aired: 4, total: 8).progress(airDate: nil, today: today) == .unavailable)
+        // up to date, the rest has not aired
+        #expect(ArrSeasonState(monitored: true, files: 4, aired: 4, total: 8).progress(airDate: nil, today: today) == .unreleased)
+        #expect(ArrSeasonState(monitored: true, files: 0, aired: 0, total: 8).progress(airDate: "2027-02-01", today: today) == .unreleased)
+        #expect(ArrSeasonState(monitored: true, files: 8, aired: 8, total: 8).progress(airDate: nil, today: today) == .ready)
+        #expect(SeerrProgress.combined([.unreleased, .downloading, .unavailable]) == .downloading)
+    }
+
     private func request(_ id: Int, _ status: Int, is4K: Bool = false, seasons: [Int]? = nil) -> SeerrRequestInfo {
         SeerrRequestInfo(id: id, status: status, is4K: is4K, seasons: seasons)
     }

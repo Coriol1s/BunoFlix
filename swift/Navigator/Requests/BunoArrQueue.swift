@@ -29,6 +29,9 @@ final class BunoArrQueue {
         let movieID: Int?
         let episodeIDs: [Int]
         let poster: URL?
+        let tmdbID: Int?
+        let tvdbID: Int?
+        let seasons: Set<Int>
 
         var progress: Double { size > 0 ? min(1, max(0, (size - sizeLeft) / size)) : 0 }
         var isActive: Bool { phase != .failed }
@@ -116,7 +119,9 @@ final class BunoArrQueue {
         lastLeft = lastLeft.filter { key, _ in next.contains { $0.id == key } }
         // keep the order steady: downloading first, then the rest, newest list order.
         next.sort { rank($0.phase) < rank($1.phase) }
+        let finished = items.contains { old in !next.contains { $0.id == old.id } }
         if next != items { items = next }
+        if finished, errors.isEmpty { BunoAvailability.shared.queueChanged() }
         lastError = errors.isEmpty ? nil : errors.joined(separator: " ")
         updatedAt = now
     }
@@ -140,13 +145,13 @@ final class BunoArrQueue {
         return found
     }
 
-    private func get(_ service: String, _ path: String, _ query: [String: String]) async throws -> Data {
+    func get(_ service: String, _ path: String, _ query: [String: String], timeout: TimeInterval = 8) async throws -> Data {
         let cfg = BunoConfig.shared
         let key = (service == "radarr" ? cfg.radarrKey : cfg.sonarrKey).bunoTrim
         guard let base = await base(service), let url = BunoHTTP.url(base, "/api/v3\(path)", query) else {
             throw BunoError("Couldn't reach \(service.capitalized).")
         }
-        let request = BunoHTTP.request(url, headers: ["X-Api-Key": key, "Accept": "application/json"], timeout: 8)
+        let request = BunoHTTP.request(url, headers: ["X-Api-Key": key, "Accept": "application/json"], timeout: timeout)
         guard let response = await BunoHTTP.send(request), (200..<300).contains(response.status) else {
             // the address may have changed (VPN off): look again next time.
             bases[service] = nil
@@ -171,7 +176,8 @@ final class BunoArrQueue {
             let year = movie?.int("year").map(String.init)
             return item(row, queueID: queueID, service: "radarr", title: title,
                         detail: [year, "Radarr"].compactMap { $0 }.joined(separator: " · "),
-                        movieID: row.int("movieId"), episodeIDs: [], images: movie?[arr: "images"])
+                        movieID: row.int("movieId"), episodeIDs: [], images: movie?[arr: "images"],
+                        tmdbID: movie?.int("tmdbId"), tvdbID: nil, seasons: [])
         }
     }
 
@@ -201,12 +207,14 @@ final class BunoArrQueue {
             }
             return item(row, queueID: queueID, service: "sonarr", title: title,
                         detail: [code.isEmpty ? nil : code, "Sonarr"].compactMap { $0 }.joined(separator: " · "),
-                        movieID: nil, episodeIDs: rows.compactMap { $0.int("episodeId") }, images: series?[arr: "images"])
+                        movieID: nil, episodeIDs: rows.compactMap { $0.int("episodeId") }, images: series?[arr: "images"],
+                        tmdbID: series?.int("tmdbId").flatMap { $0 > 0 ? $0 : nil }, tvdbID: series?.int("tvdbId"),
+                        seasons: Set(rows.compactMap { $0[obj: "episode"]?.int("seasonNumber") ?? $0.int("seasonNumber") }))
         }
     }
 
     private func item(_ row: JSONObject, queueID: Int, service: String, title: String, detail: String,
-                      movieID: Int?, episodeIDs: [Int], images: [Any]?) -> Item {
+                      movieID: Int?, episodeIDs: [Int], images: [Any]?, tmdbID: Int?, tvdbID: Int?, seasons: Set<Int>) -> Item {
         let status = (row.str("status") ?? "").lowercased()
         let tracked = (row.str("trackedDownloadStatus") ?? "").lowercased()
         let state = (row.str("trackedDownloadState") ?? "").lowercased()
@@ -238,7 +246,8 @@ final class BunoArrQueue {
         return Item(id: "\(service)-\(row.str("downloadId") ?? String(queueID))", queueID: queueID, service: service,
                     title: title, detail: detail, quality: quality, size: size, sizeLeft: left, phase: phase,
                     message: message, timeLeft: Self.timeLeft(row.str("timeleft")), speed: nil,
-                    movieID: movieID, episodeIDs: episodeIDs, poster: poster)
+                    movieID: movieID, episodeIDs: episodeIDs, poster: poster,
+                    tmdbID: tmdbID, tvdbID: tvdbID, seasons: seasons)
     }
 
     /// "00:04:12" or "1.02:00:00" → "4 min" / "1 d 2 h".

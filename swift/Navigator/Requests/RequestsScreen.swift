@@ -175,7 +175,7 @@ struct SeerrPosterCard: View {
                     .frame(width: width, height: width * 1.5)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(alignment: .topLeading) {
-                        SeerrStateBadge(state: item.state).padding(7)
+                        SeerrStateBadge(state: item.state, progress: BunoAvailability.shared.progress(item)).padding(7)
                     }
                     .overlay(alignment: .topTrailing) {
                         if seerrStateRequestable(item.state) {
@@ -238,6 +238,7 @@ private struct RequestsList: View {
             }
         }
         .task(id: everyone) { await hub.loadRequests(seerr, everyone: everyone) }
+        .task { await BunoAvailability.shared.load() }
     }
 }
 
@@ -257,7 +258,7 @@ private struct RequestRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(entry.media?.title ?? "Loading…").font(.subheadline.weight(.semibold)).lineLimit(2)
                     Spacer(minLength: 6)
-                    SeerrStateBadge(state: entry.row.state)
+                    SeerrStateBadge(state: entry.row.state, progress: BunoAvailability.shared.progress(entry.row, media: entry.media))
                 }
                 Text(detail).font(.caption).foregroundStyle(Palette.mutedForeground)
                 HStack(spacing: 10) {

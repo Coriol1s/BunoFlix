@@ -180,10 +180,18 @@ public struct SeerrClient: Sendable {
             let seasonState = state == .available ? .available : seerrState(info?["status"]?.integer, requests: requests, season: number)
             return SeerrSeason(seasonNumber: number, name: row["name"]?.text.map { String($0.prefix(120)) } ?? "Season \(number)",
                                episodeCount: row["episodeCount"]?.integer ?? 0,
-                               state: seasonState == .partial || seasonState == .blocked ? .requestable : seasonState)
+                               state: seasonState == .partial || seasonState == .blocked ? .requestable : seasonState,
+                               airDate: row["airDate"]?.text)
         } : nil
-        return SeerrTitleStatus(state: state, canRequest: seerrCanRequest(permissions: saved.permissions, type: type),
+        var status = SeerrTitleStatus(state: state, canRequest: seerrCanRequest(permissions: saved.permissions, type: type),
                                 seasons: seasons, url: "\(saved.server)/\(type.rawValue)/\(tmdbID)")
+        status.tmdbID = tmdbID
+        status.tvdbID = media?["tvdbId"]?.positiveInteger ?? details?["externalIds"]?["tvdbId"]?.positiveInteger
+        status.releaseDate = (type == .movie ? details?["releaseDate"] : details?["firstAirDate"])?.text
+        let downloads = media?["downloadStatus"]?.rows ?? []
+        status.isDownloading = !downloads.isEmpty
+        status.downloadingSeasons = Set(downloads.compactMap { $0["episode"]?["seasonNumber"]?.integer })
+        return status
     }
 
     /// Sends a request. Shows need the season numbers to ask for.
@@ -321,6 +329,11 @@ public struct SeerrMediaItem: Identifiable, Sendable, Hashable {
     public var overview: String?
     public var imdbID: String?
     public var tvdbID: Int?
+    /// "2026-12-22", when announced.
+    public var releaseDate: String?
+    public var seasonDates: [Int: String] = [:]
+    /// Seerr's own, slightly late, view of the download queue.
+    public var isDownloading = false
     public var id: String { "\(type.rawValue)-\(tmdbID)" }
 
     public init(tmdbID: Int, type: SeerrMediaType, title: String, year: Int?, poster: URL?, backdrop: URL?, state: SeerrState) {
@@ -344,6 +357,8 @@ public struct SeerrRequestRow: Identifiable, Sendable, Hashable {
     public let is4K: Bool
     public let seasons: [Int]
     public let requestedBy: String
+    public let tvdbID: Int?
+    public let isDownloading: Bool
     public let createdAt: Date?
 }
 
@@ -391,6 +406,11 @@ extension SeerrClient {
         item.overview = row["overview"]?.text.map { String($0.prefix(1200)) }
         item.imdbID = row["imdbId"]?.text ?? row["externalIds"]?["imdbId"]?.text
         item.tvdbID = row["externalIds"]?["tvdbId"]?.integer ?? media?["tvdbId"]?.integer
+        item.releaseDate = date
+        item.isDownloading = !(media?["downloadStatus"]?.rows ?? []).isEmpty
+        for season in row["seasons"]?.rows ?? [] {
+            if let number = season["seasonNumber"]?.integer, let day = season["airDate"]?.text { item.seasonDates[number] = day }
+        }
         return item
     }
 
@@ -441,7 +461,9 @@ extension SeerrClient {
                 return SeerrRequestRow(id: id, type: type, tmdbID: tmdbID,
                                        state: seerrState(mediaStatus, requests: [info]),
                                        requestStatus: row["status"]?.integer, is4K: is4K, seasons: seasons.sorted(),
-                                       requestedBy: user, createdAt: row["createdAt"]?.text.flatMap(iso.date(from:)))
+                                       requestedBy: user, tvdbID: media["tvdbId"]?.positiveInteger,
+                                       isDownloading: !(media[is4K ? "downloadStatus4k" : "downloadStatus"]?.rows ?? []).isEmpty,
+                                       createdAt: row["createdAt"]?.text.flatMap(iso.date(from:)))
             }
         } catch let error as SeerrError {
             throw Self.sessionError(error)
