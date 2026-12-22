@@ -13,6 +13,8 @@ final class BunoConfig {
     // Secrets
     var tmdbKey = ""
     var subdlKey = ""
+    /// Google Gemini, for finding scenes with Ask Buno.
+    var geminiKey = ""
     var traktClientId = ""
     var traktClientSecret = ""
     var traktAccess = ""
@@ -86,7 +88,7 @@ final class BunoConfig {
     var lastSync = ""
 
     private static let secretKeys = [
-        "tmdbKey", "subdlKey", "traktClientId", "traktClientSecret", "traktAccess", "traktRefresh",
+        "tmdbKey", "subdlKey", "geminiKey", "traktClientId", "traktClientSecret", "traktAccess", "traktRefresh",
         "simklClientId", "simklAccess", "simklRefresh", "mlToken", "seerrApiKey", "radarrKey", "sonarrKey",
     ]
 
@@ -137,7 +139,7 @@ final class BunoConfig {
             "shuffle": shuffle,
         ]
         if syncSecrets {
-            j["tmdbKey"] = tmdbKey; j["subdlKey"] = subdlKey
+            j["tmdbKey"] = tmdbKey; j["subdlKey"] = subdlKey; j["geminiKey"] = geminiKey
             j["traktClientId"] = traktClientId; j["traktClientSecret"] = traktClientSecret
             j["traktAccess"] = traktAccess; j["traktRefresh"] = traktRefresh; j["traktExpiresAt"] = traktExpiresAt
             j["simklClientId"] = simklClientId; j["simklAccess"] = simklAccess
@@ -178,6 +180,7 @@ final class BunoConfig {
         shuffle = b("shuffle", shuffle)
         if syncSecrets {
             tmdbKey = s("tmdbKey", tmdbKey); subdlKey = s("subdlKey", subdlKey)
+            geminiKey = s("geminiKey", geminiKey)
             traktClientId = s("traktClientId", traktClientId); traktClientSecret = s("traktClientSecret", traktClientSecret)
             traktAccess = s("traktAccess", traktAccess); traktRefresh = s("traktRefresh", traktRefresh)
             traktExpiresAt = i("traktExpiresAt", traktExpiresAt)
@@ -201,7 +204,7 @@ final class BunoConfig {
         cfgStamp = d.integer(forKey: "buno.cfgStamp")
         syncSecrets = d.object(forKey: "buno.syncSecrets") as? Bool ?? true
         let sec = Dictionary(uniqueKeysWithValues: Self.secretKeys.map { ($0, BunoKeychain.read($0)) })
-        tmdbKey = sec["tmdbKey"] ?? ""; subdlKey = sec["subdlKey"] ?? ""
+        tmdbKey = sec["tmdbKey"] ?? ""; subdlKey = sec["subdlKey"] ?? ""; geminiKey = sec["geminiKey"] ?? ""
         traktClientId = sec["traktClientId"] ?? ""; traktClientSecret = sec["traktClientSecret"] ?? ""
         traktAccess = sec["traktAccess"] ?? ""; traktRefresh = sec["traktRefresh"] ?? ""
         simklClientId = sec["simklClientId"] ?? ""; simklAccess = sec["simklAccess"] ?? ""
@@ -221,7 +224,7 @@ final class BunoConfig {
         d.set(BunoJSON.encode(toSyncJSON()), forKey: "buno.config")
         syncSecrets = keep
         let values: [String: String] = [
-            "tmdbKey": tmdbKey, "subdlKey": subdlKey, "traktClientId": traktClientId,
+            "tmdbKey": tmdbKey, "subdlKey": subdlKey, "geminiKey": geminiKey, "traktClientId": traktClientId,
             "traktClientSecret": traktClientSecret, "traktAccess": traktAccess, "traktRefresh": traktRefresh,
             "simklClientId": simklClientId, "simklAccess": simklAccess, "simklRefresh": simklRefresh,
             "mlToken": mlToken, "seerrApiKey": seerrApiKey, "radarrKey": radarrKey, "sonarrKey": sonarrKey,

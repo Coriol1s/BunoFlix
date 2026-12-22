@@ -95,6 +95,7 @@ final class AskNavigatorConversation {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, !isResponding else { return }
         messages.append(AskMessage(role: .person, text: prompt))
+        actions.personWords = prompt
         respond(to: prompt, retryOnOverflow: true)
     }
 

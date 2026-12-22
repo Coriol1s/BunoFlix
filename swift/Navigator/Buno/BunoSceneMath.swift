@@ -303,6 +303,79 @@ enum BunoSceneMath {
         return out
     }
 
+    // MARK: Script
+
+    static func clock(_ seconds: Double) -> String {
+        let t = max(0, Int(seconds))
+        func two(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
+        return "\(t / 3600):\(two(t % 3600 / 60)):\(two(t % 60))"
+    }
+
+    /// Reads "1:02:03", "62:03" or "3723".
+    static func seconds(_ clock: String) -> Double? {
+        let raw = clock.split(separator: ":", omittingEmptySubsequences: false)
+        let parts = raw.compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard !parts.isEmpty, parts.count == raw.count, parts.count <= 3 else { return nil }
+        return parts.reduce(0) { $0 * 60 + $1 }
+    }
+
+    /// The subtitles as timed text for a language model: lines close together
+    /// share one time, and long silences are marked, since that is where
+    /// things happen without words.
+    static func script(_ cues: [Cue], total: Double) -> String {
+        var out: [String] = []
+        var line = ""
+        var lineStart = 0.0
+        var spokenUntil = 0.0
+        func close() {
+            if !line.isEmpty { out.append("\(clock(lineStart)) \(line)") }
+            line = ""
+        }
+        func gap(to time: Double) {
+            let quiet = Int(time - spokenUntil)
+            if quiet >= 20 { out.append("\(clock(spokenUntil)) (no dialogue for \(quiet) seconds)") }
+        }
+        for cue in cues.sorted(by: { $0.start < $1.start }) {
+            if cue.start - spokenUntil >= 20 {
+                close()
+                gap(to: cue.start)
+            } else if cue.start - lineStart > 12 || line.count > 220 {
+                close()
+            }
+            if line.isEmpty { lineStart = cue.start } else { line += " " }
+            line += cue.text
+            spokenUntil = max(spokenUntil, min(cue.end, cue.start + 15))
+        }
+        close()
+        if !out.isEmpty { gap(to: total) }
+        return out.joined(separator: "\n")
+    }
+
+    /// Checks a time a model gave against the line it quoted. A model copies
+    /// words better than numbers, so when the line is really spoken well away
+    /// from the time, the line wins.
+    static func settle(_ time: Double, quote: String, cues: [Cue]) -> Double {
+        let wanted = words(quote)
+        guard wanted.count >= 4 else { return time }
+        let sorted = cues.sorted { $0.start < $1.start }
+        var best: (time: Double, match: Double)?
+        for i in sorted.indices {
+            var spoken = words(sorted[i].text)
+            var match = lineMatch(wanted, in: spoken)
+            for next in (i + 1)..<(i + 5) where next < sorted.count && sorted[next].start - sorted[i].start < 20 {
+                spoken += words(sorted[next].text)
+                match = max(match, lineMatch(wanted, in: spoken))
+            }
+            guard match >= 0.8 else { continue }
+            // among equal matches, the one nearest the time given.
+            if let found = best, match < found.match + 0.05,
+               match < found.match - 0.05 || abs(sorted[i].start - time) >= abs(found.time - time) { continue }
+            best = (sorted[i].start, match)
+        }
+        guard let best, abs(best.time - time) > 90 else { return time }
+        return max(0, best.time - 4)
+    }
+
     // MARK: Search
 
     /// The best moments, best first, at least a minute apart.

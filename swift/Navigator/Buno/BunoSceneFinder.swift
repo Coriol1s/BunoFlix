@@ -8,36 +8,36 @@ import Vision
 import FoundationModels
 #endif
 
-/// On-device scene finder for Ask Buno. Nothing leaves the phone except the
-/// lookups for subtitles and the plot summary.
+/// Finds a scene for Ask Buno.
 ///
 /// 1. Read what is said: the file's own text subtitles, else SubDL's, with
 ///    sound captions ("[thunder]") merged in when SubDL has them.
-/// 2. Look at the picture: when the request names something Apple's image
-///    classifier knows (a storm, a wedding, a car), it runs over the
-///    server's trickplay thumbnails.
-/// 3. Read the plot summary, and use it only when it mentions the scene.
-/// 4. `BunoSceneMath` scores every moment of the film on all of that. The
-///    language model only breaks ties between moments that score alike; it
-///    never chooses where to look.
+/// 2. With a Gemini key saved, Gemini reads the whole script and picks the
+///    moments (`BunoGemini`). An exact quote skips it: the film settles that.
+/// 3. Without a key, or when Gemini can't answer, search on this device:
+///    Apple's image classifier over the server's trickplay thumbnails, the
+///    plot summary where it mentions the scene, and `BunoSceneMath` scoring
+///    every moment of the film on all of that. Apple's language model only
+///    breaks ties; it never chooses where to look.
 @MainActor
 enum BunoSceneFinder {
     typealias Cue = BunoSceneMath.Cue
 
     struct Match: Sendable {
-        let startSeconds: Double
-        /// The next best moments, for "Not this scene?" in the player.
-        let others: [Double]
-        /// The film's own words or pictures back this moment up.
+        /// Best first; never empty. The player offers the rest in turn.
+        let moments: [BunoSceneMoment]
+        /// The film's own words or pictures back the first one up.
         let sure: Bool
-        let line: String
         let note: String?
     }
 
+    /// `words` is what the person typed, which can say more than the scene
+    /// the assistant took from it.
     static func findScene(
         item: MediaItem,
         catalog: CatalogTitle?,
         scene: String,
+        words: String,
         jellyfin: BunoJellyfin,
         onStatus: ((String) -> Void)? = nil
     ) async -> Match? {
@@ -58,15 +58,76 @@ enum BunoSceneFinder {
         guard total > 60 else { return nil }
         // subtitles from another cut can run past this file.
         cues = cues.filter { $0.start < total }
+        let lineCount = cues.count
         // chapters somebody named say where things are; "Chapter 7" does not.
         for case let chapter as JSONObject in info[arr: "Chapters"] {
             guard let name = chapter.str("Name"), let ticks = chapter.num("StartPositionTicks"),
                   name.range(of: #"^(chapter|scene)?\s*[\d:.]*$"#, options: [.regularExpression, .caseInsensitive]) == nil else { continue }
-            cues.append(Cue(start: ticks / 10_000_000, end: ticks / 10_000_000 + 5, text: name))
+            cues.append(Cue(start: ticks / 10_000_000, end: ticks / 10_000_000 + 5, text: "[Chapter: \(name)]"))
         }
 
         onStatus?("Reading the plot…")
         let plot = await plotLoad
+        guard !Task.isCancelled else { return nil }
+
+        // what the search had to go on, for the player's note.
+        var used = ["Looked for: \(scene)"]
+        used.append(lineCount == 0 ? "Subtitles: none it could read" : "Subtitles: \(lineCount) lines from \(sourceNote == nil ? "the file" : "SubDL")")
+        used.append(item.kind == .episode ? "Plot summary: not used for episodes" : plot.isEmpty ? "Plot summary: not found" : "Plot summary: found")
+
+        // a line quoted word for word is settled by the subtitles alone.
+        if quoted {
+            let exact = await search(cues, total, BunoSceneMath.query(scene, keywords: [], lines: []), [], [], [])
+            if let top = exact.first, top.evidence >= 0.85 {
+                return Match(moments: exact.map { moment($0, by: "Matched the quote in the subtitles", used: used) }, sure: true, note: sourceNote)
+            }
+        }
+
+        let key = BunoConfig.shared.geminiKey.bunoTrim
+        var note = sourceNote
+        if !key.isEmpty {
+            onStatus?("Asking Gemini…")
+            var name = item.name
+            if item.kind == .episode {
+                let code = [item.seasonNumber.map { "season \($0)" }, item.episodeNumber.map { "episode \($0)" }].compactMap { $0 }
+                name = ([item.seriesName, code.joined(separator: " "), item.name] as [String?]).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+            } else if let year = item.year {
+                name += " (\(year))"
+            }
+            do {
+                let answer = try await BunoGemini.findScene(title: name, total: total, scene: scene, words: words, plot: plot, cues: cues, key: key)
+                var moments: [BunoSceneMoment] = []
+                for pick in answer.picks where moments.allSatisfy({ abs($0.seconds - pick.seconds) >= 45 }) {
+                    let reason = pick.why.isEmpty ? "No reason given" : pick.why
+                    let near = pick.quote.isEmpty ? [] : ["Near: \u{201C}\(pick.quote.prefix(140))\u{201D}"]
+                    moments.append(BunoSceneMoment(seconds: pick.seconds, why: ([reason] + near + used + ["Found by \(answer.model)"]).joined(separator: "\n")))
+                }
+                if !moments.isEmpty {
+                    // with no subtitles the times are from the model's memory of the film.
+                    return Match(moments: moments, sure: answer.sure && lineCount > 0, note: sourceNote)
+                }
+                used.append("Gemini found nothing that fits")
+            } catch {
+                guard !Task.isCancelled else { return nil }
+                used.append("\(error.message), so this was searched on the device")
+                note = [sourceNote, error.message + "."].compactMap { $0 }.joined(separator: " ")
+            }
+        }
+        return await findOnDevice(item: item, scene: scene, quoted: quoted, info: info, cues: cues, total: total, plot: plot,
+                                  jellyfin: jellyfin, used: used, note: note, onStatus: onStatus)
+    }
+
+    private static func moment(_ hit: BunoSceneMath.Hit, by reason: String, used: [String]) -> BunoSceneMoment {
+        let near = hit.text.isEmpty ? ["No dialogue here"] : ["Near: \u{201C}\(hit.text.prefix(140))\u{201D}"]
+        return BunoSceneMoment(seconds: hit.start, why: ([reason] + near + used).joined(separator: "\n"))
+    }
+
+    private static func findOnDevice(
+        item: MediaItem, scene: String, quoted: Bool, info: JSONObject, cues: [Cue], total: Double, plot: [String],
+        jellyfin: BunoJellyfin, used: [String], note: String?, onStatus: ((String) -> Void)?
+    ) async -> Match? {
+        var used = used
+        onStatus?("Thinking about the scene…")
         let plan = await planScene(question: scene, title: item.name, plot: plot)
         let query = BunoSceneMath.query(scene, keywords: plan.keywords, lines: plan.lines, related: nearWords)
 
@@ -87,18 +148,22 @@ enum BunoSceneFinder {
         }
 
         var picture: [(time: Double, strength: Double)] = []
-        if !quoted, let strip = FilmStrip(info: info, itemID: item.id, jellyfin: jellyfin) {
-            onStatus?("Looking through the film…")
-            picture = await strip.look(for: query.concepts.map { Array($0.terms.filter { $0.value >= 0.6 }.keys) })
+        if !quoted {
+            if let strip = FilmStrip(info: info, itemID: item.id, jellyfin: jellyfin) {
+                onStatus?("Looking through the film…")
+                picture = await strip.look(for: query.concepts.map { Array($0.terms.filter { $0.value >= 0.6 }.keys) })
+                used.append(picture.isEmpty ? "Preview images: nothing in them to look for" : "Preview images: \(picture.count) checked")
+            } else {
+                used.append("Preview images: the server has none")
+            }
         }
 
         onStatus?("Picking the moment…")
         let windows = BunoSceneMath.windows(cues, total: total)
         let similarity = quoted ? [] : BunoSceneMath.standOut(await likeness(of: scene, to: windows.map(\.text)))
-        let ready = cues
         let known = priors
         let seen = picture
-        let hits = await Self.search(ready, total, query, known, similarity, seen)
+        let hits = await search(cues, total, query, known, similarity, seen)
         guard let top = hits.first else { return nil }
         // nothing in the film, the plot or the wording points anywhere: say so instead of guessing.
         guard top.evidence >= 0.12 || !plotLine.isEmpty || query.placement != nil else { return nil }
@@ -110,8 +175,11 @@ enum BunoSceneFinder {
             order.removeAll { $0 == close[pick] }
             order.insert(close[pick], at: 0)
         }
-        return Match(startSeconds: order[0].start, others: order.dropFirst().map(\.start),
-                     sure: order[0].evidence >= 0.4, line: order[0].text, note: sourceNote)
+        if !plotLine.isEmpty { used.append("Plot line: \(plotLine.prefix(140))") }
+        used.append("Searched on this device")
+        let facts = used
+        return Match(moments: order.map { moment($0, by: "\(Int($0.evidence * 100))% of what was asked shows up here", used: facts) },
+                     sure: order[0].evidence >= 0.4, note: note)
     }
 
     @concurrent

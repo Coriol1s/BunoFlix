@@ -129,14 +129,14 @@ final class PlayerModel {
 
     /// BunoFlix: the moments Ask Buno found for a scene, best first, and the
     /// one on screen. The player offers the next while there is one.
-    let sceneMatches: [Double]
+    let sceneMatches: [BunoSceneMoment]
     private(set) var sceneIndex = 0
 
     /// Jumps to the next moment that could be the scene, round to the first.
     func nextSceneMatch() {
         guard sceneMatches.count > 1 else { return }
         sceneIndex = (sceneIndex + 1) % sceneMatches.count
-        seek(to: sceneMatches[sceneIndex])
+        seek(to: sceneMatches[sceneIndex].seconds)
     }
 
     init(request: PlaybackRequest, appModel: AppModel, run: PlayerRun, prepared: PreparedEpisode? = nil) {

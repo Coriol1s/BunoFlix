@@ -30,8 +30,8 @@ struct AskContext: Equatable {
 /// and it cannot open while the overlay is still on screen.
 enum AskDestination: Equatable {
     case route(Route, artwork: TitleArtwork?)
-    /// `others` are the next best moments, which the player offers in turn.
-    case playAt(MediaItem, seconds: Double, others: [Double], artwork: PlayerArtwork?)
+    /// `moments` holds every moment found, the first included; the player offers them in turn.
+    case playAt(MediaItem, seconds: Double, moments: [BunoSceneMoment], artwork: PlayerArtwork?)
 }
 
 /// Which part of a title to play. All nil plays a movie, or continues a
@@ -149,6 +149,10 @@ final class AskNavigatorActions: AskToolActions {
         return "changed: The app now uses the \(appearance.title.lowercased()) appearance."
     }
 
+    /// The message being answered, as typed: the scene search reads it too,
+    /// since the assistant can shorten the scene when it calls the tool.
+    var personWords = ""
+
     func playScene(title: String?, year: Int?, scene: String) async -> String {
         guard let service = app.service, let jf = app.buno else {
             return "notSignedIn: Playback needs a Jellyfin server."
@@ -181,17 +185,18 @@ final class AskNavigatorActions: AskToolActions {
             item: targetItem,
             catalog: catalog,
             scene: scene,
+            words: personWords,
             jellyfin: jf,
             onStatus: { [weak self] msg in self?.onActivity(msg) }
-        ) else {
+        ), let first = match.moments.first else {
             return "sceneNotFound: Could not find that scene in \(targetItem.name). Suggest quoting a line from it."
         }
 
         let logoURL = await logo(for: catalog)
         let artwork = catalog.map { PlayerArtwork(backdrop: ArtworkURL.hero($0).first, logo: logoURL) }
-        onDestination(.playAt(targetItem, seconds: match.startSeconds, others: match.others, artwork: artwork))
-        let mins = Int(match.startSeconds) / 60
-        let secs = Int(match.startSeconds) % 60
+        onDestination(.playAt(targetItem, seconds: first.seconds, moments: match.moments, artwork: artwork))
+        let mins = Int(first.seconds) / 60
+        let secs = Int(first.seconds) % 60
         let note = (match.sure ? "" : " This is a best guess.") + (match.note.map { " (\($0))" } ?? "")
         return "playing: Playing \(targetItem.name) from \(mins):\(String(format: "%02d", secs))\(note)."
     }

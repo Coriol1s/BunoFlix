@@ -15,6 +15,8 @@ struct BunoSettingsView: View {
 
     @State private var subdlTestMessage = ""
     @State private var subdlTesting = false
+    @State private var geminiTestMessage = ""
+    @State private var geminiTesting = false
 
     @State private var traktCode: String?
     @State private var traktURL: String?
@@ -36,6 +38,7 @@ struct BunoSettingsView: View {
             syncSection
             autoSignInSection
             apiKeysSection
+            geminiSection
             traktSection
             simklSection
             rowsSection
@@ -206,6 +209,38 @@ struct BunoSettingsView: View {
             }
         } header: {
             ListHeader("API Keys & ML")
+        }
+        .groupedRows()
+    }
+
+    private var geminiSection: some View {
+        Section {
+            keyRow("Gemini API key", text: saved($config.geminiKey))
+            Button {
+                guard !geminiTesting else { return }
+                geminiTesting = true
+                geminiTestMessage = ""
+                haptics.play(.selection)
+                Task {
+                    defer { geminiTesting = false }
+                    geminiTestMessage = await BunoGemini.test(key: config.geminiKey.bunoTrim)
+                }
+            } label: {
+                HStack {
+                    Text("Test Gemini")
+                    Spacer()
+                    if geminiTesting { ProgressView().controlSize(.small) }
+                }
+            }
+            if !geminiTestMessage.isEmpty {
+                Text(geminiTestMessage)
+                    .font(TypeRole.rowDetail.font)
+                    .foregroundStyle(Palette.mutedForeground)
+            }
+        } header: {
+            ListHeader("Ask Buno Scenes")
+        } footer: {
+            ListFooter("Optional. Lets Gemini find scenes. Each scene search sends the title, its plot summary, its subtitles and your request to Google, which may use them to improve its products on a free key. Get a key at aistudio.google.com. Without one, scenes are searched on this device.")
         }
         .groupedRows()
     }

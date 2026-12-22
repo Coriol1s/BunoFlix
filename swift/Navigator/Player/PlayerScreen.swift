@@ -472,7 +472,7 @@ private struct PlayerContent: View {
                 .onGeometryChange(for: Double.self, of: { $0.size.width }) { pillWidth = $0 }
                 .anchored(trailing: anchor.trailing, centerFromBottom: anchor.centerFromBottom)
             }
-            if model.sceneMatches.count > 1, !cardVisible {
+            if !model.sceneMatches.isEmpty, !cardVisible {
                 BunoSceneMatchPill(model: model, anchor: anchor)
                     // one row above the skip pill, so both can show.
                     .anchored(trailing: anchor.trailing, centerFromBottom: anchor.centerFromBottom + anchor.pillHeight + 14)
@@ -1192,34 +1192,72 @@ struct BunoSubtitleBox: ViewModifier {
     }
 }
 
-/// BunoFlix: "Not this scene?" after Ask Buno jumps to one. It shows for a
+/// BunoFlix: after Ask Buno jumps to a scene, an info button that says why it
+/// picked this moment and "Not this scene?" for the next one. They show for a
 /// while after each jump, and with the controls after that.
 private struct BunoSceneMatchPill: View {
     let model: PlayerModel
     let anchor: PlayerSkipAnchor
     @State private var fresh = true
+    @State private var showsWhy = false
+
+    private var why: String {
+        model.sceneMatches.indices.contains(model.sceneIndex) ? model.sceneMatches[model.sceneIndex].why : ""
+    }
 
     var body: some View {
-        let visible = model.firstFrame && (fresh || model.chromeVisible) && !model.failed
-        PlayerChromeButton(
-            accessibilityLabel: "Not this scene? Try the next match",
-            identifier: visible ? "player-next-scene" : nil,
-            visible: visible,
-            prominent: true,
-            pill: true,
-            haptic: .impact,
-            fadeIn: 0.24,
-            pillHeight: anchor.pillHeight
-        ) {
-            model.nextSceneMatch()
-        } label: {
-            Text("Not this scene? \(model.sceneIndex + 1) of \(model.sceneMatches.count)")
-                .playerFont(.skipPill(anchor.fontSize))
-                .foregroundStyle(.white)
-                .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 2)
+        let visible = model.firstFrame && (fresh || showsWhy || model.chromeVisible) && !model.failed
+        HStack(spacing: 10) {
+            PlayerChromeButton(
+                accessibilityLabel: showsWhy ? "Hide why this moment" : "Why this moment",
+                identifier: visible ? "player-scene-why" : nil,
+                size: anchor.pillHeight,
+                visible: visible,
+                on: showsWhy
+            ) {
+                showsWhy.toggle()
+            } label: {
+                Image(systemName: "info")
+                    .font(.system(size: anchor.fontSize, weight: .semibold))
+                    .foregroundStyle(showsWhy ? Color.black : Color.white)
+            }
+            if model.sceneMatches.count > 1 {
+                PlayerChromeButton(
+                    accessibilityLabel: "Not this scene? Try the next match",
+                    identifier: visible ? "player-next-scene" : nil,
+                    visible: visible,
+                    prominent: true,
+                    pill: true,
+                    haptic: .impact,
+                    fadeIn: 0.24,
+                    pillHeight: anchor.pillHeight
+                ) {
+                    model.nextSceneMatch()
+                } label: {
+                    Text("Not this scene? \(model.sceneIndex + 1) of \(model.sceneMatches.count)")
+                        .playerFont(.skipPill(anchor.fontSize))
+                        .foregroundStyle(.white)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 2)
+                }
+            }
+        }
+        // drawn over the picture above the buttons, so opening it moves nothing.
+        .overlay(alignment: .bottomTrailing) {
+            if showsWhy, visible {
+                Text(why)
+                    .font(.footnote)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 300, alignment: .leading)
+                    .padding(14)
+                    .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.bottom, anchor.pillHeight + 16)
+                    .allowsHitTesting(false)
+            }
         }
         .task(id: "\(model.sceneIndex)-\(model.firstFrame)") {
             guard model.firstFrame else { return }

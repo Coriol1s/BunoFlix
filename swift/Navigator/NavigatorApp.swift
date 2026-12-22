@@ -122,7 +122,7 @@ struct PlaybackRequest: Identifiable, Hashable {
     var downloadID: UUID? = nil
     var startSeconds: Double? = nil
     /// The moments Ask Buno found for a scene, best first.
-    var sceneMatches: [Double] = []
+    var sceneMatches: [BunoSceneMoment] = []
 
     var id: String {
         if let downloadID { return "download/\(downloadID.uuidString)" }
