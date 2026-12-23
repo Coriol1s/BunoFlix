@@ -159,7 +159,7 @@ struct CollectionScreen: View {
 /// A collection's name and Back. A phone keeps the system bar. iPad hides
 /// it, as every page there does, and draws Back and the name on the tab
 /// bar's row, as Settings does, so the bar never toggles on a push.
-private struct CollectionHeader: ViewModifier {
+struct CollectionHeader: ViewModifier {
     let name: String
     let regular: Bool
 

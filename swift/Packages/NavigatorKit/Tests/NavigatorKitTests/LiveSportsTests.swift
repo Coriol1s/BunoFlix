@@ -62,4 +62,28 @@ struct LiveSportsTests {
         #expect(text?.contains("not in allowed_segment_extensions") == true)
         #expect(text?.contains("token") == false)
     }
+
+    @Test func channelsAreSortedIntoTheirGroups() {
+        func listing(_ id: String, _ number: String, _ name: String) -> LiveListing { LiveListing(channelID: id, channelName: name, channelNumber: number) }
+        let listings = [listing("a", "900", "[LIVE] India Vs Sri Lanka"), listing("b", "901", "Star Sports 1"), listing("c", "12", "City News"),
+                        listing("d", "950", "Renamed Channel")]
+        let matches = listings.map { LiveMatch(id: $0.channelID, channelID: $0.channelID, channel: $0.channelName, title: $0.channelName, isLive: false) }
+        let sources = [
+            LiveGroupSource(name: "Football", channels: [.init(number: "901.0", name: "Star Sports 1"), .init(number: "950.0", name: "Old Name")]),
+            // the number now belongs to another channel, so the name decides.
+            LiveGroupSource(name: "Cricket", channels: [.init(number: "905.0", name: "India vs Sri Lanka")]),
+            LiveGroupSource(name: "Empty", channels: [.init(number: "7", name: "Gone")]),
+        ]
+        let groups = LiveGroup.build(channels: matches, listings: listings, sources: sources)
+        #expect(groups.map(\.name) == ["Football", "Cricket", "Other channels"])
+        #expect(groups[0].channels.map(\.id) == ["b", "d"])
+        #expect(groups[1].channels.map(\.id) == ["a"])
+        #expect(groups[2].channels.map(\.id) == ["c"])
+        #expect(LiveGroup.build(channels: matches, listings: listings, sources: []).isEmpty)
+        #expect(LiveGroup.build(channels: matches, listings: listings, sources: [sources[2]]).isEmpty)
+        #expect(LiveSportsBoard.sport(named: "IPL 2026") == "Cricket")
+        #expect(JellyfinService.isSourceDown("HTTP error 502 BAD GATEWAY / Error opening input"))
+        #expect(JellyfinService.isSourceDown("HTTP error 404 Not Found"))
+        #expect(!JellyfinService.isSourceDown("Invalid data found when processing input"))
+    }
 }

@@ -183,6 +183,11 @@ public struct LiveSportsBoard: Sendable, Equatable {
         return nil
     }
 
+    /// The sport a group's name is about, "IPL 2026" included.
+    public static func sport(named name: String) -> String? {
+        sport(LiveListing(channelID: "", channelName: name))
+    }
+
     static func looksLikeSport(_ name: String) -> Bool {
         name.range(of: #"\b(sports?|espn|eurosport|willow|fancode)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }

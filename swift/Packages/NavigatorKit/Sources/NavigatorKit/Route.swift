@@ -29,6 +29,8 @@ public enum Route: Hashable, Sendable {
     /// movies and shows with its own sort and filters. `id` is the box set's
     /// item ID and `name` is the title in the top bar.
     case collection(id: String, name: String)
+    /// One Live TV channel group.
+    case liveGroup(id: String, name: String)
     /// The Quick Connect form in Settings that approves another device's
     /// code for the signed-in user.
     case authorizeDevice
@@ -75,7 +77,7 @@ public enum Route: Hashable, Sendable {
         switch self {
         case let .movie(item), let .series(item), let .player(item, _, _): item
         case let .episode(series, _, _): series
-        case .catalogTitle, .licenses, .license, .metadataCredential, .authorizeDevice, .downloadedTitle, .collection, .settings: nil
+        case .catalogTitle, .licenses, .license, .metadataCredential, .authorizeDevice, .downloadedTitle, .collection, .liveGroup, .settings: nil
         }
     }
 }

@@ -7,6 +7,7 @@ import SwiftUI
 struct SportsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(PlaybackController.self) private var playback
+    @Environment(AppRouter.self) private var router
     @Environment(HapticsService.self) private var haptics
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -23,7 +24,7 @@ struct SportsScreen: View {
                 VStack(alignment: .leading, spacing: 24) {
                     TabRootLargeTitle(gutter: metrics.gutter)
                     if hub.loaded { options(gutter: metrics.gutter) }
-                    if hub.board.isEmpty {
+                    if hub.board.isEmpty, hub.groups.isEmpty {
                         empty.padding(.horizontal, metrics.gutter)
                     } else {
                         lists(width: proxy.size.width - metrics.gutter * 2, gutter: metrics.gutter)
@@ -61,7 +62,7 @@ struct SportsScreen: View {
 
     private var menu: some View {
         Menu {
-            Toggle("Show every channel", isOn: $everyChannel)
+            if hub.groups.isEmpty { Toggle("Show every channel", isOn: $everyChannel) }
             if let guide = hub.guide {
                 Section {
                     Button {
@@ -88,7 +89,7 @@ struct SportsScreen: View {
     // MARK: Lists
 
     private func shown(_ matches: [LiveMatch]) -> [LiveMatch] {
-        guard let sport, hub.board.sports.contains(sport) else { return matches }
+        guard hub.groups.isEmpty, let sport, hub.board.sports.contains(sport) else { return matches }
         return matches.filter { $0.sport == sport }
     }
 
@@ -101,6 +102,22 @@ struct SportsScreen: View {
 
         if let problem = hub.problem {
             Text(problem).font(.footnote).foregroundStyle(.orange).padding(.horizontal, gutter)
+        }
+
+        if !hub.groups.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                heading("Browse")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 210 : 150), spacing: 12)], spacing: 12) {
+                    ForEach(hub.groups) { group in
+                        LiveGroupTile(name: group.name, count: group.channels.count) { open(group.id, group.name) }
+                    }
+                    LiveGroupTile(name: "All channels", count: hub.every.count, every: true) { open(LiveGroup.everyID, "All channels") }
+                }
+                if let problem = hub.groupProblem {
+                    Text(problem).font(.footnote).foregroundStyle(Palette.mutedForeground)
+                }
+            }
+            .padding(.horizontal, gutter)
         }
 
         if !live.isEmpty {
@@ -132,7 +149,8 @@ struct SportsScreen: View {
             .padding(.horizontal, gutter)
         }
 
-        if !channels.isEmpty {
+        // with groups, these are on the groups' pages.
+        if !channels.isEmpty, hub.groups.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 heading(live.isEmpty ? "Channels" : "Not live yet and other channels")
                 LazyVGrid(columns: grid, alignment: .leading, spacing: 18) {
@@ -144,7 +162,7 @@ struct SportsScreen: View {
             .padding(.horizontal, gutter)
         }
 
-        if live.isEmpty, upcoming.isEmpty, channels.isEmpty {
+        if live.isEmpty, upcoming.isEmpty, channels.isEmpty, hub.groups.isEmpty {
             Text("Nothing for this sport right now.")
                 .foregroundStyle(Palette.mutedForeground)
                 .padding(.horizontal, gutter)
@@ -157,7 +175,7 @@ struct SportsScreen: View {
 
     private func options(gutter: CGFloat) -> some View {
         HStack(spacing: 4) {
-            if hub.board.sports.count > 1 {
+            if hub.groups.isEmpty, hub.board.sports.count > 1 {
                 filters(gutter: gutter)
             } else if let updated = hub.guide?.updatedAt {
                 Text("Updated \(updated.formatted(.relative(presentation: .named)))")
@@ -214,6 +232,11 @@ struct SportsScreen: View {
         }
     }
 
+    private func open(_ id: String, _ name: String) {
+        haptics.play(.selection)
+        router.open(.liveGroup(id: id, name: name))
+    }
+
     private func play(_ match: LiveMatch) {
         haptics.play(.impact)
         playback.playLive(match, artwork: match.image.flatMap { app.service?.imageURL($0, maxWidth: 1280) })
@@ -234,7 +257,7 @@ struct LiveTag: View {
     }
 }
 
-private struct MatchCard: View {
+struct MatchCard: View {
     let match: LiveMatch
     var large = false
     let action: () -> Void

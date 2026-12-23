@@ -341,6 +341,12 @@ struct RouteDestination: View {
             #else
             EmptyView()
             #endif
+        case let .liveGroup(id, name):
+            #if os(iOS)
+            LiveGroupScreen(id: id, name: name)
+            #else
+            EmptyView()
+            #endif
         case .player:
             // The router presents the player full screen; it is never pushed.
             EmptyView()

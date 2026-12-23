@@ -39,6 +39,8 @@ final class BunoConfig {
     var sonarrUrl = ""
     var sonarrFunnel = ""
     var sonarrKey = ""
+    var dispatcharrUrl = ""
+    var dispatcharrKey = ""
     var qbitUrl = ""
     var qbitFunnel = ""
     var qbitUser = ""
@@ -95,7 +97,7 @@ final class BunoConfig {
     private static let secretKeys = [
         "tmdbKey", "subdlKey", "geminiKey", "traktClientId", "traktClientSecret", "traktAccess", "traktRefresh",
         "simklClientId", "simklAccess", "simklRefresh", "mlToken", "seerrApiKey", "radarrKey", "sonarrKey",
-        "qbitPassword",
+        "qbitPassword", "dispatcharrKey",
     ]
 
     private init() { load() }
@@ -132,6 +134,7 @@ final class BunoConfig {
             "seerrUrl": seerrUrl, "seerrUserId": seerrUserId, "jellyfinVpn": jellyfinVpn,
             "jellyfinFunnel": jellyfinFunnel, "seerrFunnel": seerrFunnel, "radarrUrl": radarrUrl,
             "radarrFunnel": radarrFunnel, "sonarrUrl": sonarrUrl, "sonarrFunnel": sonarrFunnel,
+            "dispatcharrUrl": dispatcharrUrl,
             "qbitUrl": qbitUrl, "qbitFunnel": qbitFunnel, "qbitUser": qbitUser,
             "mlUrl": mlUrl, "traktUser": traktUser,
             "hindiBoost": hindiBoost, "hindiShare": hindiShare, "ratingWeight": ratingWeight,
@@ -155,6 +158,7 @@ final class BunoConfig {
             j["simklRefresh"] = simklRefresh; j["simklExpiresAt"] = simklExpiresAt
             j["mlToken"] = mlToken; j["seerrApiKey"] = seerrApiKey; j["radarrKey"] = radarrKey; j["sonarrKey"] = sonarrKey
             j["qbitPassword"] = qbitPassword
+            j["dispatcharrKey"] = dispatcharrKey
         }
         return j
     }
@@ -163,7 +167,7 @@ final class BunoConfig {
     var rowsFingerprint: String {
         let servers: Set<String> = ["stamp", "seerrUrl", "seerrUserId", "seerrFunnel", "jellyfinVpn", "jellyfinFunnel", "radarrUrl", "radarrFunnel",
                                     "sonarrUrl", "sonarrFunnel", "seerrApiKey", "radarrKey", "sonarrKey", "subdlKey", "geminiKey",
-                                    "qbitUrl", "qbitFunnel", "qbitUser", "qbitPassword", "traktExpiresAt", "simklExpiresAt", "traktAccess", "traktRefresh", "simklAccess", "simklRefresh"]
+                                    "qbitUrl", "qbitFunnel", "qbitUser", "qbitPassword", "dispatcharrUrl", "dispatcharrKey", "traktExpiresAt", "simklExpiresAt", "traktAccess", "traktRefresh", "simklAccess", "simklRefresh"]
         let parts = toSyncJSON().filter { !servers.contains($0.key) }.map { "\($0.key)=\($0.value)" }.sorted()
         return (parts + [tmdbKey, mlToken, "\(traktSignedIn)", "\(simklSignedIn)"]).joined(separator: "|")
     }
@@ -180,6 +184,7 @@ final class BunoConfig {
         seerrFunnel = s("seerrFunnel", seerrFunnel); radarrUrl = s("radarrUrl", radarrUrl)
         radarrFunnel = s("radarrFunnel", radarrFunnel); sonarrUrl = s("sonarrUrl", sonarrUrl)
         sonarrFunnel = s("sonarrFunnel", sonarrFunnel); mlUrl = s("mlUrl", mlUrl); traktUser = s("traktUser", traktUser)
+        dispatcharrUrl = s("dispatcharrUrl", dispatcharrUrl)
         qbitUrl = s("qbitUrl", qbitUrl); qbitFunnel = s("qbitFunnel", qbitFunnel); qbitUser = s("qbitUser", qbitUser)
         hindiBoost = d("hindiBoost", hindiBoost); hindiShare = d("hindiShare", hindiShare)
         ratingWeight = d("ratingWeight", ratingWeight); recencyDecay = d("recencyDecay", recencyDecay)
@@ -211,6 +216,7 @@ final class BunoConfig {
             mlToken = s("mlToken", mlToken); seerrApiKey = s("seerrApiKey", seerrApiKey)
             radarrKey = s("radarrKey", radarrKey); sonarrKey = s("sonarrKey", sonarrKey)
             qbitPassword = s("qbitPassword", qbitPassword)
+            dispatcharrKey = s("dispatcharrKey", dispatcharrKey)
         }
     }
 
@@ -234,6 +240,7 @@ final class BunoConfig {
         simklRefresh = sec["simklRefresh"] ?? ""; mlToken = sec["mlToken"] ?? ""
         seerrApiKey = sec["seerrApiKey"] ?? ""; radarrKey = sec["radarrKey"] ?? ""; sonarrKey = sec["sonarrKey"] ?? ""
         qbitPassword = sec["qbitPassword"] ?? ""
+        dispatcharrKey = sec["dispatcharrKey"] ?? ""
         autoUser = BunoKeychain.read("autoUser")
         autoPass = BunoKeychain.read("autoPass")
         traktExpiresAt = d.integer(forKey: "buno.traktExpiresAt")
@@ -252,7 +259,7 @@ final class BunoConfig {
             "traktClientSecret": traktClientSecret, "traktAccess": traktAccess, "traktRefresh": traktRefresh,
             "simklClientId": simklClientId, "simklAccess": simklAccess, "simklRefresh": simklRefresh,
             "mlToken": mlToken, "seerrApiKey": seerrApiKey, "radarrKey": radarrKey, "sonarrKey": sonarrKey,
-            "qbitPassword": qbitPassword, "autoUser": autoUser, "autoPass": autoPass,
+            "qbitPassword": qbitPassword, "dispatcharrKey": dispatcharrKey, "autoUser": autoUser, "autoPass": autoPass,
         ]
         for (k, v) in values { BunoKeychain.write(k, v.bunoTrim) }
         d.set(traktExpiresAt, forKey: "buno.traktExpiresAt")

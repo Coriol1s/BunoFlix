@@ -258,14 +258,26 @@ struct PlayerDrawer: View {
     // is above it.
     @ViewBuilder private var channels: some View {
         #if os(iOS)
-        let board = SportsHub.shared.board
-        section("Live now") {
-            if board.live.isEmpty {
-                Text("Nothing else is live.").playerFont(.drawerEmpty).foregroundStyle(.white.opacity(0.7)).padding(10)
+        let hub = SportsHub.shared
+        let board = hub.board
+        // the group being watched comes first.
+        let group = hub.groups.first { $0.channels.contains { $0.channelID == model.live?.channelID } }
+        let shown = Set(group?.channels.map(\.channelID) ?? [])
+        let live = board.live.filter { !shown.contains($0.channelID) }
+        if let group {
+            section(group.name) {
+                ForEach(group.channels) { channelRow($0) }
             }
-            ForEach(board.live) { channelRow($0) }
         }
-        if !board.channels.isEmpty {
+        if group == nil || !live.isEmpty {
+            section("Live now") {
+                if live.isEmpty {
+                    Text("Nothing else is live.").playerFont(.drawerEmpty).foregroundStyle(.white.opacity(0.7)).padding(10)
+                }
+                ForEach(live) { channelRow($0) }
+            }
+        }
+        if group == nil, !board.channels.isEmpty {
             section("Other channels") {
                 ForEach(board.channels) { channelRow($0) }
             }

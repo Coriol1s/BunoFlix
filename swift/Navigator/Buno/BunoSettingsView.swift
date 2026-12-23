@@ -19,6 +19,8 @@ struct BunoSettingsView: View {
     @State private var geminiTesting = false
     @State private var qbitTestMessage = ""
     @State private var qbitTesting = false
+    @State private var dispatcharrTestMessage = ""
+    @State private var dispatcharrTesting = false
     @State private var mlTestMessage = ""
     @State private var mlTesting = false
     /// The settings as the page opened, to apply what changed on the way out.
@@ -52,6 +54,7 @@ struct BunoSettingsView: View {
             tuningSection
             serversSection
             qbitSection
+            dispatcharrSection
             diagnosticsSection
         }
         .groupedList()
@@ -493,6 +496,39 @@ struct BunoSettingsView: View {
             ListHeader("qBittorrent")
         } footer: {
             ListFooter("Shows live download progress and speed in Requests. Use the Web UI's user name and password. For an API key (qBittorrent 5.2 or later), leave the user name empty.")
+        }
+        .groupedRows()
+    }
+
+    private var dispatcharrSection: some View {
+        Section {
+            plainRow("VPN URL", placeholder: "http://bhopalka-home:9191", text: saved($config.dispatcharrUrl))
+            keyRow("API key", text: saved($config.dispatcharrKey))
+            Button {
+                guard !dispatcharrTesting else { return }
+                dispatcharrTesting = true
+                dispatcharrTestMessage = ""
+                haptics.play(.selection)
+                Task {
+                    defer { dispatcharrTesting = false }
+                    dispatcharrTestMessage = await BunoDispatcharr.shared.test()
+                }
+            } label: {
+                HStack {
+                    Text("Test Dispatcharr")
+                    Spacer()
+                    if dispatcharrTesting { ProgressView().controlSize(.small) }
+                }
+            }
+            if !dispatcharrTestMessage.isEmpty {
+                Text(dispatcharrTestMessage)
+                    .font(TypeRole.rowDetail.font)
+                    .foregroundStyle(Palette.mutedForeground)
+            }
+        } header: {
+            ListHeader("Dispatcharr")
+        } footer: {
+            ListFooter("Shows your channel groups in Sports, in Dispatcharr's order. Use a standard user's API key: the app only reads. Needs Tailscale away from home.")
         }
         .groupedRows()
     }

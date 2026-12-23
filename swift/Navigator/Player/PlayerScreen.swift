@@ -603,20 +603,21 @@ private struct PlayerContent: View {
         ZStack {
             Color.black.opacity(0.92)
             VStack(spacing: 10) {
-                Text("Could not play this stream")
+                Text(model.liveSourceDown ? "This channel's source is down" : "Could not play this stream")
                     .playerFont(.errorTitle)
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("player-error")
                 Text(model.live == nil ? "Retry playback or go back to choose another stream."
+                     : model.liveSourceDown ? "It isn't sending a stream right now. Pick another channel, or try again later."
                      : "BunoFlix couldn't open this channel. Retry, or go back and pick another.")
                     .playerFont(.errorDetail)
                     .foregroundStyle(.white.opacity(0.68))
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 320)
                     .padding(.bottom, 8)
-                if model.live != nil, let problem = model.liveProblem {
+                if model.live != nil, !model.liveSourceDown, let problem = model.liveProblem {
                     Text(problem)
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.5))
@@ -638,7 +639,7 @@ private struct PlayerContent: View {
         .onAppear {
             // the overlay mounts once per failure, so this fires once per error
             PlayerHaptics.play(.failure)
-            AccessibilityNotification.Announcement("Could not play this stream").post()
+            AccessibilityNotification.Announcement(model.liveSourceDown ? "This channel's source is down" : "Could not play this stream").post()
         }
     }
 
@@ -892,12 +893,12 @@ private struct PlayerContent: View {
             #if os(iOS)
             LiveTag()
             Spacer(minLength: 8)
-            PlayerChromeButton(accessibilityLabel: "Other live matches", identifier: "player-channels", visible: model.controlsVisible, pill: true) {
+            PlayerChromeButton(accessibilityLabel: "Other channels", identifier: "player-channels", visible: model.controlsVisible, pill: true) {
                 model.toggleDrawer(.channels)
             } label: {
                 HStack(spacing: 7) {
                     PlayerIconView(icon: .listVideo, size: 17)
-                    Text("Matches").playerFont(.retry).foregroundStyle(.white)
+                    Text("Channels").playerFont(.retry).foregroundStyle(.white)
                 }
             }
             #endif

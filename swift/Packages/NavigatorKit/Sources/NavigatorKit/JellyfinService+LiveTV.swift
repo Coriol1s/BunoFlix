@@ -1,4 +1,5 @@
 import Foundation
+import Get
 import JellyfinAPI
 
 /// Why a channel did not open, in words for the player's error screen.
@@ -14,6 +15,22 @@ public enum LiveError: LocalizedError, Sendable {
     }
 }
 
+private struct LiveCategory: Decodable, Sendable {
+    let id: String
+    let name: String
+    let channelCount: Int
+}
+
+private struct LiveCategoryPage: Decodable, Sendable {
+    struct Item: Decodable, Sendable {
+        let id: String
+        let name: String?
+        enum CodingKeys: String, CodingKey { case id = "Id", name = "Name" }
+    }
+    let items: [Item]
+    enum CodingKeys: String, CodingKey { case items = "Items" }
+}
+
 /// When the server last read its channel list and guide.
 public struct LiveGuideState: Sendable, Equatable {
     public var taskID: String
@@ -24,8 +41,8 @@ public struct LiveGuideState: Sendable, Equatable {
 extension JellyfinService {
     // MARK: Lists
 
-    /// The Sports tab, from the server's channels and guide.
-    public func liveSports(everyChannel: Bool = false, now: Date = Date()) async throws -> LiveSportsBoard {
+    /// The Sports tab, from the server's channels and guide, sorted into `groups`.
+    public func livePage(groups: [LiveGroupSource], everyChannel: Bool = false, now: Date = Date()) async throws -> LivePage {
         let channelQuery = Paths.GetLiveTvChannelsParameters(
             userID: session.userID, limit: 1000, enableImages: true, fields: [.genres, .overview], isAddCurrentProgram: true
         )
@@ -45,7 +62,40 @@ extension JellyfinService {
             guard let id = program.channelID, let channel = byID[id] else { return nil }
             return Self.listing(channel, program: program)
         }
-        return LiveSportsBoard.build(channels: listed, programs: guide, now: now, everyChannel: everyChannel)
+        return await Self.page(listed, guide, groups, everyChannel: everyChannel, now: now)
+    }
+
+    /// Reading hundreds of names takes a moment, so off the main thread.
+    @concurrent
+    private static func page(_ listed: [LiveListing], _ guide: [LiveListing], _ sources: [LiveGroupSource], everyChannel: Bool,
+                             now: Date) async -> LivePage {
+        var page = LivePage()
+        page.board = LiveSportsBoard.build(channels: listed, programs: guide, now: now, everyChannel: everyChannel)
+        guard !sources.isEmpty else { return page }
+        let all = LiveSportsBoard.build(channels: listed, programs: [], now: now, everyChannel: true)
+        let byID = Dictionary((all.live + all.channels).map { ($0.channelID, $0) }, uniquingKeysWith: { first, _ in first })
+        page.every = listed.compactMap { byID[$0.channelID] }
+        page.groups = LiveGroup.build(channels: page.every, listings: listed, sources: sources)
+        return page
+    }
+
+    /// The groups from the "Live TV Categories" plugin, or nil without it.
+    public func pluginLiveGroups() async -> [LiveGroupSource]? {
+        guard let categories = try? await client.send(Request<[LiveCategory]>(path: "/LiveTvCategories", method: "GET")).value,
+              !categories.isEmpty else { return nil }
+        var out: [LiveGroupSource] = []
+        for category in categories.prefix(60) {
+            var ids: [LiveGroupSource.Channel] = []
+            while ids.count < category.channelCount {
+                let request = Request<LiveCategoryPage>(path: "/LiveTvCategories/\(category.id)/Channels", method: "GET", query: [
+                    ("startIndex", String(ids.count)), ("limit", "250"), ("addCurrentProgram", "false"),
+                ])
+                guard let page = try? await client.send(request).value, !page.items.isEmpty else { break }
+                ids += page.items.map { LiveGroupSource.Channel(id: $0.id, name: $0.name ?? "") }
+            }
+            if !ids.isEmpty { out.append(LiveGroupSource(name: category.name, channels: ids)) }
+        }
+        return out.isEmpty ? nil : out
     }
 
     static func listing(channel: BaseItemDto, program: BaseItemDto?) -> LiveListing? {
@@ -178,13 +228,20 @@ extension JellyfinService {
 
     /// The last thing the server's converter complained about, for an
     /// administrator. Without addresses, which can carry keys.
-    public func converterProblem(now: Date = Date()) async -> String? {
+    public func converterProblem(since: Date) async -> String? {
         guard let logs = try? await client.send(Paths.getServerLogs).value else { return nil }
         let newest = logs.filter { $0.name.hasPrefix("FFmpeg.") }
             .max { ($0.dateModified ?? .distantPast) < ($1.dateModified ?? .distantPast) }
-        guard let newest, let date = newest.dateModified, now.timeIntervalSince(date) < 180,
+        guard let newest, let date = newest.dateModified, date >= since,
               let text = try? await client.send(Paths.getLogFile(name: newest.name)).value else { return nil }
         return Self.converterProblem(in: text)
+    }
+
+    /// Whether that complaint is about the channel's source and not about how
+    /// it was asked for: gone, broken or not answering.
+    public static func isSourceDown(_ problem: String) -> Bool {
+        problem.range(of: #"\b(404|410|50\d|5XX)\b|not found|bad gateway|connection refused|timed out|unavailable"#,
+                      options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     static func converterProblem(in log: String) -> String? {

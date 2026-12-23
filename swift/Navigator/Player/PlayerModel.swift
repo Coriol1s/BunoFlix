@@ -20,7 +20,7 @@ final class PlayerModel {
         var title: String {
             switch self {
             case .quality: "Quality"
-            case .channels: "Live now"
+            case .channels: "Channels"
             case .tracks: "Audio & subtitles"
             case .chapters: "Chapters"
             case .party: "Watch party"
@@ -44,6 +44,9 @@ final class PlayerModel {
     @ObservationIgnored private var liveTimedOut = false
     /// What went wrong last, for the error screen.
     private(set) var liveProblem: String?
+    /// The channel's own source is gone or broken; nothing here can open it.
+    private(set) var liveSourceDown = false
+    @ObservationIgnored private var liveOpenedAt = Date()
     @ObservationIgnored private var liveClock: (position: Double, at: Double)?
     @ObservationIgnored private var liveSince: Double?
     @ObservationIgnored private var livePausedAt: Double?
@@ -313,6 +316,7 @@ final class PlayerModel {
         liveFromSource = true
         liveIngest = false
         liveProblem = nil
+        liveSourceDown = false
         liveClock = nil
         liveSince = nil
         startTask?.cancel()
@@ -492,6 +496,7 @@ final class PlayerModel {
         }
         var engine: any PlayerEngine
         if preferAether, let aether = try? AetherPlayerEngine() { engine = aether } else { engine = AVPlayerEngine() }
+        liveOpenedAt = Date()
         do {
             let session = try await service.liveSession(channelID: item.id, client: engine.client, streamingQuality: streamingQuality,
                                                         fromSource: liveFromSource)
@@ -540,13 +545,20 @@ final class PlayerModel {
                 if liveIngest { liveFromSource = false }
                 liveIngest.toggle()
                 await openLive(preferAether: preferAether)
+                return
+            }
+            // the converter says whether the source is to blame; a little slack for the server's clock.
+            let reason = await service.converterProblem(since: liveOpenedAt.addingTimeInterval(-15))
+            guard !closed, !Task.isCancelled else { return }
+            if let reason, JellyfinService.isSourceDown(reason) {
+                // no other way in would help.
+                liveSourceDown = true
+                loadFailed = true
             } else if preferAether, engine.client == .aether {
                 await openLive(preferAether: false)
             } else {
+                if let reason { liveProblem = [liveProblem, "Converter: \(reason)"].compactMap { $0 }.joined(separator: "\n") }
                 loadFailed = true
-                if let reason = await service.converterProblem(), loadFailed, !closed {
-                    liveProblem = [liveProblem, "Converter: \(reason)"].compactMap { $0 }.joined(separator: "\n")
-                }
             }
         }
     }

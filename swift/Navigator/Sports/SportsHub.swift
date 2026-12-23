@@ -12,6 +12,11 @@ final class SportsHub {
     static let everyChannelKey = "bunoflix.sports.everyChannel"
 
     private(set) var board = LiveSportsBoard()
+    /// Channel groups, from Dispatcharr or the category plugin.
+    private(set) var groups: [LiveGroup] = []
+    private(set) var every: [LiveMatch] = []
+    /// Why the groups are not Dispatcharr's, when they should be.
+    private(set) var groupProblem: String?
     private(set) var loaded = false
     private(set) var problem: String?
     private(set) var guide: LiveGuideState?
@@ -21,6 +26,7 @@ final class SportsHub {
 
     @ObservationIgnored private var server: String?
     @ObservationIgnored private var loading = false
+    @ObservationIgnored private var pluginGroups: (groups: [LiveGroupSource]?, at: Date)?
 
     private init() {}
 
@@ -32,12 +38,21 @@ final class SportsHub {
         if server != account {
             server = account
             board = LiveSportsBoard()
+            groups = []
+            every = []
+            pluginGroups = nil
             loaded = false
             guide = nil
         }
         do {
-            let next = try await service.liveSports(everyChannel: UserDefaults.standard.bool(forKey: Self.everyChannelKey))
-            if next != board { board = next }
+            let sources = await groupSources(service)
+            let next = try await service.livePage(groups: sources, everyChannel: UserDefaults.standard.bool(forKey: Self.everyChannelKey))
+            if next.board != board { board = next.board }
+            if next.groups != groups { groups = next.groups }
+            if next.every != every { every = next.every }
+            let dispatcharr = BunoDispatcharr.shared
+            let trouble = dispatcharr.configured ? dispatcharr.problem : nil
+            if groupProblem != trouble { groupProblem = trouble }
             problem = nil
             loaded = true
         } catch is CancellationError {
@@ -47,6 +62,16 @@ final class SportsHub {
             if !Task.isCancelled { problem = "Couldn't load your channels from Jellyfin." }
         }
         await readReminders()
+    }
+
+    /// Dispatcharr's groups, or the plugin's when it can't be reached.
+    private func groupSources(_ service: JellyfinService) async -> [LiveGroupSource] {
+        if let groups = await BunoDispatcharr.shared.groups() { return groups }
+        // the plugin itself only looks every five minutes.
+        if let pluginGroups, Date().timeIntervalSince(pluginGroups.at) < 300 { return pluginGroups.groups ?? [] }
+        let found = await service.pluginLiveGroups()
+        pluginGroups = (found, Date())
+        return found ?? []
     }
 
     func readGuideState(_ service: JellyfinService?) async {
