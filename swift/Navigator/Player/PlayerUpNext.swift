@@ -204,7 +204,7 @@ struct PlayerUpNextCard: View {
         } label: {
             ZStack {
                 ArtworkImage(
-                    sources: PlayerModel.stillSources(for: next, service: appModel.service),
+                    sources: model.nextStill.map { [$0] } ?? PlayerModel.stillSources(for: next, service: appModel.service),
                     placeholder: Color.white.opacity(0.08),
                     identity: next.id,
                     symbol: false

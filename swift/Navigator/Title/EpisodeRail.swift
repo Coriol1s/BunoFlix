@@ -24,6 +24,8 @@ struct EpisodeRail: View {
     /// Opens the stream page for one episode, from its context menu. A tap
     /// plays the default version, as Play does.
     var chooseVersion: ((SeriesEpisode) -> Void)?
+    /// Nuvio mode: marks an episode watched or not.
+    var watch: ((SeriesEpisode) -> Void)?
     /// BunoFlix: admin tools in each card's menu; nil hides them.
     var admin: ((SeriesEpisode) -> BunoEpisodeAdmin?)?
     /// Download controls for the season and its episodes; nil hides them.
@@ -107,11 +109,13 @@ struct EpisodeRail: View {
         switch access {
         case .checking?, .missing?: card.primaryEnabled = false
         case .unknown?: card.primary = ("Try again", "arrow.clockwise")
-        case .signedOut?: break
+        case .signedOut?, .nuvio?: break
         case nil: card.primaryEnabled = episode.isPlayable
         }
         card.admin = admin?(episode)
-        if let chooseVersion, episode.isPlayable { card.chooseVersion = { chooseVersion(episode) } }
+        if let chooseVersion, episode.isPlayable || access == .nuvio { card.chooseVersion = { chooseVersion(episode) } }
+        if access == .nuvio { card.chooseLabel = "Choose a source" }
+        if let watch { card.watch = (episode.userData.isPlayed, { watch(episode) }) }
         if let downloadState, episode.isPlayable {
             let phase = downloadState.phase(for: episode.item.id, account: app.downloadAccount, downloads: downloads)
             card.downloadPhase = phase
@@ -376,6 +380,9 @@ struct EpisodeCard: View {
     #if os(iOS)
     /// "Choose a version" in the context menu; nil hides it.
     var chooseVersion: (() -> Void)?
+    var chooseLabel = "Choose a version"
+    /// Marks the episode watched or not, from the context menu.
+    var watch: (isWatched: Bool, action: () -> Void)?
     var admin: BunoEpisodeAdmin?
     /// Where the episode's download stands, for the context menu and
     /// VoiceOver. The ring itself is `factsRing`.
@@ -434,7 +441,11 @@ struct EpisodeCard: View {
                 .disabled(!primaryEnabled)
             if let chooseVersion {
                 // the same words as the chevron beside the title's Play button
-                Button("Choose a version", systemImage: "list.bullet", action: chooseVersion)
+                Button(chooseLabel, systemImage: "list.bullet", action: chooseVersion)
+            }
+            if let watch {
+                Button(watch.isWatched ? "Mark as unwatched" : "Mark as watched",
+                       systemImage: watch.isWatched ? "eye.slash" : "checkmark", action: watch.action)
             }
             if let download, downloadPhase == DownloadPhase.none {
                 Button("Download episode", systemImage: "arrow.down.circle", action: download)

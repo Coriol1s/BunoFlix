@@ -1,5 +1,6 @@
 import Foundation
 import NavigatorKit
+import NuvioKit
 
 /// One TMDB title being considered for a row.
 final class BunoCand: @unchecked Sendable {
@@ -40,10 +41,11 @@ struct BunoHistory {
     var traktInfo = "not signed in"
     var simklInfo = "not signed in"
     var jellyfinCount = 0
+    var nuvioCount = 0
 }
 
 /// BunoFlix's recommendation rows, built from TMDB and your watch history on
-/// Trakt, Simkl and Jellyfin, ranked by your levers and the learned model.
+/// Trakt, Simkl, Jellyfin and Nuvio, ranked by your levers and the learned model.
 @MainActor
 final class BunoRanker {
     static let shared = BunoRanker()
@@ -80,7 +82,6 @@ final class BunoRanker {
     private var hist: (Date, BunoHistory)?
     var jellyfin: BunoJellyfin?
     var lastReport = ""
-    var mlStatus = ""
     private var seeding = false
 
     private init() {}
@@ -144,7 +145,10 @@ final class BunoRanker {
         guard c.hasTmdb else { return [] }
         taste.load()
         taste.maintain()
-        Task { await seedFromHistory() }
+        Task {
+            await seedFromHistory()
+            await taste.trainIfDue()
+        }
         let moodLabel = Self.moods.first { $0.id == mood }?.label ?? "Feel-Good"
         var plan: [(String, String)] = []
         if c.rowTrending { plan.append(("trending", "Trending in \(c.originCountry == "IN" ? "India" : c.originCountry)")) }
@@ -266,7 +270,7 @@ final class BunoRanker {
                 all.append(x)
             }
         }
-        await ml(all)
+        ml(all)
         return finish(all.sorted { $0.score > $1.score })
     }
 
@@ -283,7 +287,7 @@ final class BunoRanker {
         }
         let all = (await discAll(jobs)).flatMap { $0 }.filter { !h.played.contains($0.key) && passes($0) }
         for x in all { x.score = score(x) + log(x.popularity + 1) * 0.1 }
-        await ml(all)
+        ml(all)
         return finish(all.sorted { $0.score > $1.score })
     }
 
@@ -305,7 +309,7 @@ final class BunoRanker {
                 all.append(x)
             }
         }
-        await ml(all)
+        ml(all)
         return finish(all.sorted { $0.score > $1.score })
     }
 
@@ -372,7 +376,7 @@ final class BunoRanker {
             x.reason = "Because you watched \(name)"
             out.append(x)
         }
-        await ml(out)
+        ml(out)
         return finish(out.sorted { $0.score > $1.score })
     }
 
@@ -535,9 +539,9 @@ final class BunoRanker {
         }
         var out = strict
         if out.count < c.rowLimit { out += loose.sorted { $0.score > $1.score }.prefix(c.rowLimit - out.count) }
-        await ml(out)
+        ml(out)
         out.sort { $0.score > $1.score }
-        lastReport = "Trakt: \(h.traktInfo). Simkl: \(h.simklInfo). Jellyfin history: \(h.jellyfinCount) (\(h.jfOnly.count) not on Trakt). Rated 9+: \(h.loved.count), to avoid: \(h.avoid.count). Seeds: \(seeds.count) of \(available). Candidates: \(out.count) (\(strict.count) agreed, \(creatorAdded) from creators/themes). \(mlStatus)"
+        lastReport = "Trakt: \(h.traktInfo). Simkl: \(h.simklInfo). Nuvio: \(h.nuvioCount). Jellyfin history: \(h.jellyfinCount) (\(h.jfOnly.count) not on Trakt). Rated 9+: \(h.loved.count), to avoid: \(h.avoid.count). Seeds: \(seeds.count) of \(available). Candidates: \(out.count) (\(strict.count) agreed, \(creatorAdded) from creators/themes). \(taste.modelSummary)"
         return finish(out, reserve: boost, share: share)
     }
 
@@ -631,6 +635,12 @@ final class BunoRanker {
             for w in watched where h.played.insert("\(w.0):\(w.1)").inserted { dated.append(w) }
             h.avoid.formUnion(dropped)
         }
+        for (key, time, dropped) in await nuvioHistory() {
+            h.nuvioCount += 1
+            if dropped { h.avoid.insert(key) }
+            let parts = key.split(separator: ":").map(String.init)
+            if h.played.insert(key).inserted, !dropped { dated.append((parts[0], parts[1], time)) }
+        }
         dated.sort { $0.2 > $1.2 }
         h.trakt = dated.map { ($0.0, $0.1) }
         if c.useJellyfinHistory, let jf = jellyfin {
@@ -639,6 +649,27 @@ final class BunoRanker {
             for p in played where h.played.insert("\(p.0):\(p.1)").inserted { h.jfOnly.append(p) }
         }
         return h
+    }
+
+    /// What Nuvio mode and the Nuvio account played, as TMDB keys.
+    private func nuvioHistory() async -> [(key: String, time: String, dropped: Bool)] {
+        let watched = NuvioStore.shared.history.prefix(400)
+        guard !watched.isEmpty else { return [] }
+        let unknown = watched.map(\.contentID).filter { AddonTitles.isIMDb($0) && taste.xmap["imdb:\($0)"] == nil }.prefix(80)
+        let found = await BunoHTTP.all(unknown.compactMap { tmdbRequest("/find/\($0)", ["external_source": "imdb_id"]) })
+        for (id, response) in zip(unknown, found) {
+            guard response?.status == 200, let d = BunoJSON.object(response?.data) else { continue }
+            func first(_ list: String) -> String? { d[arr: list].lazy.compactMap { ($0 as? JSONObject)?.str("id") }.first }
+            taste.xmap["imdb:\(id)"] = first("movie_results").map { "movie:\($0)" } ?? first("tv_results").map { "tv:\($0)" } ?? ""
+        }
+        if !unknown.isEmpty { taste.saveMeta() }
+        return watched.compactMap { item in
+            let key: String? = if item.contentID.hasPrefix("tmdb:") {
+                Int(item.contentID.dropFirst(5)).map { "\(item.isMovie ? "movie" : "tv"):\($0)" }
+            } else { taste.xmap["imdb:\(item.contentID)"] }
+            guard let key, key.split(separator: ":").count == 2 else { return nil }
+            return (key, item.last.formatted(.iso8601), item.isDropped())
+        }
     }
 
     private func simklHistory() async -> ([(String, String, String)], Set<String>) {
@@ -789,39 +820,25 @@ final class BunoRanker {
         return items
     }
 
-    /// Asks the ML server how it is, for the Test button.
-    func testML() async -> String {
-        let base = BunoConfig.trimURL(c.mlUrl)
-        guard !base.isEmpty, let url = URL(string: base + "/health") else { return "Enter the server's address first." }
-        var headers: [String: String] = [:]
-        let token = c.mlToken.bunoTrim
-        if !token.isEmpty { headers["Authorization"] = "Bearer \(token)" }
-        guard let r = await BunoHTTP.send(BunoHTTP.request(url, headers: headers, timeout: 8)) else { return "Couldn't reach the server." }
-        if r.status == 401 || r.status == 403 { return "The server answers, but the token is wrong." }
-        guard r.status == 200, let obj = BunoJSON.object(r.data) else { return "The server answered with an error (\(r.status))." }
-        let users = obj[obj: "users"]?.count ?? 0
-        return "Working. Last training: \(obj.str("last_train") ?? "not yet"). Trained for \(users) user\(users == 1 ? "" : "s")."
+    /// Lets the model trained on this device weigh in.
+    private func ml(_ xs: [BunoCand]) {
+        for x in xs { if let p = taste.chance(tokens(x)) { x.score += (p - 0.5) * 0.9 } }
     }
 
-    private func ml(_ xs: [BunoCand]) async {
-        let base = BunoConfig.trimURL(c.mlUrl)
-        guard !base.isEmpty, !xs.isEmpty, let url = URL(string: base + "/score") else { return }
-        var headers: [String: String] = [:]
-        if !c.mlToken.isEmpty { headers["Authorization"] = "Bearer \(c.mlToken)" }
-        let body: JSONObject = [
-            "user": jellyfin?.session.userName ?? "default",
-            "items": xs.map { ["key": $0.key, "tokens": tokens($0)] as JSONObject },
-        ]
-        guard let r = await BunoHTTP.send(BunoHTTP.request(url, method: "POST", headers: headers, json: body, timeout: 6)) else {
-            mlStatus = "ML server unreachable, using the on-device model."
-            return
-        }
-        guard r.status == 200, let scores = BunoJSON.object(r.data)?[obj: "scores"], !scores.isEmpty else {
-            mlStatus = r.status == 200 ? "ML server up, no trained model for you yet." : "ML server said \(r.status)."
-            return
-        }
-        for x in xs { if let p = BunoJSON.double(scores[x.key]) { x.score += (p - 0.5) * 0.9 } }
-        mlStatus = "ML server in use (\(scores.count) titles scored)."
+    /// An addon's row with what you'd like most moved up. Its own order
+    /// still counts, and titles marked "Not interested" are left out.
+    func ranked(_ titles: [CatalogTitle]) -> [CatalogTitle] {
+        taste.load()
+        func key(_ t: CatalogTitle) -> String? { t.tmdbID.map { "\(t.kind == .series ? "tv" : "movie"):\($0)" } ?? taste.xmap["imdb:\(t.id)"] }
+        return titles.enumerated().compactMap { index, title -> (Double, CatalogTitle)? in
+            if let key = key(title), taste.dismissed[key] != nil { return nil }
+            var tokens = ["k:\(title.kind == .series ? "tv" : "movie")"]
+            tokens += BunoGenres.ids((title.genres ?? []).joined(separator: ",")).sorted().map { "g:\($0)" }
+            if let year = title.year { tokens.append("d:\((year / 10) * 10)") }
+            if let rating = title.imdbRating { tokens.append("v:\(Int(rating))") }
+            let liking = taste.modelBoost(tokens) + ((taste.chance(tokens) ?? 0.5) - 0.5) * 0.9
+            return (liking - Double(index) * 0.03, title)
+        }.sorted { $0.0 > $1.0 }.map(\.1)
     }
 
     func langName(_ code: String) -> String {

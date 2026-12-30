@@ -178,7 +178,6 @@ struct BunoPersonalToolsView: View {
         if !c.qbitUrl.bunoTrim.isEmpty { targets.append(("qBittorrent (VPN)", c.qbitUrl, "/api/v2/app/version", [:])) }
         if !c.qbitFunnel.bunoTrim.isEmpty { targets.append(("qBittorrent (Funnel)", c.qbitFunnel, "/api/v2/app/version", [:])) }
         if !c.dispatcharrUrl.bunoTrim.isEmpty { targets.append(("Dispatcharr", c.dispatcharrUrl, "/api/channels/groups/", c.dispatcharrKey.isEmpty ? [:] : ["X-API-Key": c.dispatcharrKey])) }
-        if !c.mlUrl.bunoTrim.isEmpty { targets.append(("ML Server", c.mlUrl, "/health", c.mlToken.isEmpty ? [:] : ["Authorization": "Bearer \(c.mlToken)"])) }
 
         var results: [HealthItem] = []
         for t in targets {

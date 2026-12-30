@@ -1,4 +1,5 @@
 import NavigatorKit
+import NuvioKit
 import SwiftUI
 
 /// The top-level tabs. On iOS: Home, Library, Downloads and Search, with
@@ -11,6 +12,11 @@ enum AppTab: String, Hashable, CaseIterable {
     case requests
     case sports
     case downloads
+    // Nuvio mode's tabs. Its stacks are its own, so each mode keeps its place.
+    case nuvioHome
+    case nuvioLibrary
+    case addons
+    case nuvioSearch
     #endif
     case search
     #if os(tvOS)
@@ -25,6 +31,10 @@ enum AppTab: String, Hashable, CaseIterable {
         case .requests: "Requests"
         case .sports: "Sports"
         case .downloads: "Downloads"
+        case .nuvioHome: "Home"
+        case .nuvioLibrary: "Library"
+        case .addons: "Addons"
+        case .nuvioSearch: "Search"
         #endif
         case .search: "Search"
         #if os(tvOS)
@@ -45,6 +55,10 @@ enum AppTab: String, Hashable, CaseIterable {
         case .requests: selected ? "plus.circle.fill" : "plus.circle"
         case .sports: selected ? "trophy.fill" : "trophy"
         case .downloads: selected ? "arrow.down.circle.fill" : "arrow.down.circle"
+        case .nuvioHome: selected ? "house.fill" : "house"
+        case .nuvioLibrary: selected ? "bookmark.fill" : "bookmark"
+        case .addons: selected ? "puzzlepiece.extension.fill" : "puzzlepiece.extension"
+        case .nuvioSearch: "magnifyingglass"
         #endif
         case .search: "magnifyingglass"
         #if os(tvOS)
@@ -55,6 +69,23 @@ enum AppTab: String, Hashable, CaseIterable {
 
     /// Stable accessibility IDs, such as `tab-downloads`.
     var accessibilityIdentifier: String { "tab-\(rawValue)" }
+
+    /// The first tab of the app a mode opens.
+    static func first(_ mode: AppMode) -> AppTab {
+        #if os(iOS)
+        mode == .nuvio ? .nuvioHome : .home
+        #else
+        .home
+        #endif
+    }
+
+    var isSearch: Bool {
+        #if os(iOS)
+        self == .search || self == .nuvioSearch
+        #else
+        self == .search
+        #endif
+    }
 }
 
 /// One pushed route plus the card it zooms out of, if any, and the artwork
@@ -96,19 +127,62 @@ extension PlayerArtwork {
 final class AppRouter {
     var tab: AppTab = .home
     private var paths: [AppTab: NavigationPath] = [:]
+    private var mode: AppMode
+    /// The tab the other mode was left on.
+    private var lastTabs: [AppMode: AppTab] = [:]
     @ObservationIgnored let playback: PlaybackController
 
     init(playback: PlaybackController) {
         self.playback = playback
+        mode = AppModeStore.shared.mode
+        tab = .first(mode)
+    }
+
+    /// Goes to a mode's tabs, on the one it was left on.
+    func open(mode: AppMode) {
+        guard mode != self.mode else { return }
+        lastTabs[self.mode] = tab
+        self.mode = mode
+        tab = lastTabs[mode] ?? .first(mode)
+    }
+
+    /// The selected mode's Home tab.
+    func goHome() { tab = .first(mode) }
+
+    /// Closes the page on top of the selected tab.
+    func pop() {
+        guard paths[tab]?.isEmpty == false else { return }
+        paths[tab]?.removeLast()
+    }
+
+    /// Nuvio's titles have no library page or library file: their pages come
+    /// from the catalog and their sources from addons.
+    private func nuvioRoute(_ route: Route) -> Route? {
+        func page(_ item: MediaItem) -> Route {
+            var title = CatalogTitle(id: item.id, kind: item.kind == .movie ? .movie : .series, name: item.name)
+            title.year = item.year
+            title.overview = item.overview
+            return .catalogTitle(CatalogEntry(title: title))
+        }
+        switch route {
+        case let .movie(item), let .series(item): return NuvioCatalog.isLibraryID(item.id) ? nil : page(item)
+        case let .episode(series, _, _): return NuvioCatalog.isLibraryID(series.id) ? nil : page(series)
+        default: return nil
+        }
     }
 
     /// Pushes `route` on the selected tab, or presents the player.
     /// `artwork` hands a title page the art its hero or card already shows.
     func open(_ route: Route, zoomSourceID: String? = nil, artwork: TitleArtwork? = nil) {
         if case let .player(item, mediaSourceID, artwork) = route {
+            if mode == .nuvio, !NuvioCatalog.isLibraryID(item.id), let title = NuvioCatalog.title(for: item, tmdbID: artwork?.tmdbID) {
+                playback.play(title, item: item, artwork: artwork)
+                return
+            }
             playback.play(item, mediaSourceID: mediaSourceID, artwork: artwork)
             return
         }
+        let route = mode == .nuvio ? nuvioRoute(route) ?? route : route
         paths[tab, default: NavigationPath()].append(RoutePush(route: route, zoomSourceID: zoomSourceID, artwork: artwork))
     }
 
@@ -120,7 +194,7 @@ final class AppRouter {
     /// Clears every stack, for sign out.
     func reset() {
         paths = [:]
-        tab = .home
+        goHome()
     }
 
     func path(for tab: AppTab) -> Binding<NavigationPath> {
@@ -137,6 +211,52 @@ final class AppRouter {
 @Observable
 final class PlaybackController {
     var request: PlaybackRequest?
+    /// The list of sources, over whatever is on screen.
+    var sources: NuvioSourceRequest?
+    /// The sheet and the player can't change places in one step: each opens
+    /// what waits here once the other has closed.
+    @ObservationIgnored private var waitingPlayer: PlaybackRequest?
+    @ObservationIgnored private var waitingSources: NuvioSourceRequest?
+
+    /// Plays a title from an addon or plugin: the best source at once, or the
+    /// list to pick from when Settings or the caller asks for it.
+    func play(_ title: NuvioTitle, item: MediaItem, artwork: PlayerArtwork? = nil, startSeconds: Double? = nil, choosing: Bool = false) {
+        let store = NuvioStore.shared
+        if choosing || !store.playsBest || !store.canFindSources {
+            sources = NuvioSourceRequest(title: title, item: item, artwork: artwork, startSeconds: startSeconds)
+        } else {
+            present(PlaybackRequest(item: item, mediaSourceID: nil, artwork: artwork,
+                                    nuvio: NuvioPlayback(title: title, startSeconds: startSeconds)))
+        }
+    }
+
+    /// Plays the source picked in the list, once the list has closed.
+    func play(_ stream: AddonStream, for source: NuvioSourceRequest) {
+        waitingPlayer = PlaybackRequest(item: source.item, mediaSourceID: nil, artwork: source.artwork,
+                                        nuvio: NuvioPlayback(title: source.title, stream: stream, startSeconds: source.startSeconds))
+        sources = nil
+    }
+
+    func sourcesClosed() {
+        guard let next = waitingPlayer else { return }
+        waitingPlayer = nil
+        present(next)
+    }
+
+    /// Shows the list after the player closes.
+    func showSourcesNext(_ request: NuvioSourceRequest) { waitingSources = request }
+
+    func playerClosed() {
+        guard let next = waitingSources else { return }
+        waitingSources = nil
+        sources = next
+    }
+
+    private func present(_ request: PlaybackRequest) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { self.request = request }
+    }
 
     /// Plays an item. `mediaSourceID` picks one of its versions from
     /// `JellyfinService.mediaVersions(for:)`; nil plays the server's default.

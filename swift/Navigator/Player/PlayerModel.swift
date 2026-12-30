@@ -1,6 +1,7 @@
 import Foundation
 import NavigatorKit
 import NavigatorPlayer
+import NuvioKit
 import Observation
 import SwiftUI
 
@@ -36,6 +37,18 @@ final class PlayerModel {
     let item: MediaItem
     /// The match on screen, for a live channel.
     let live: LiveMatch?
+    /// Set when an addon's or plugin's source plays instead of a library
+    /// file. Progress then goes to Nuvio and Trakt, and nothing to Jellyfin.
+    private(set) var nuvio: NuvioPlayback?
+    /// Why no source played. The screen goes back to the list of sources.
+    @ObservationIgnored var onSourcesFailed: ((PlayerModel, String) -> Void)?
+    /// The next episode, as addons name it, and its picture.
+    @ObservationIgnored private var nuvioNext: NuvioTitle?
+    private(set) var nextStill: URL?
+    @ObservationIgnored private var scrobbled: TraktScrobbler.Action?
+    @ObservationIgnored private var nuvioSaved = 0.0
+    @ObservationIgnored private var nuvioOpenedAt = 0.0
+    @ObservationIgnored private var nuvioTimedOut = false
     @ObservationIgnored private var liveAttempts = 0
     /// Whether to play the channel's own address first, or go through the server.
     @ObservationIgnored private var liveFromSource = true
@@ -163,6 +176,7 @@ final class PlayerModel {
         let item = request.item
         self.item = item
         live = request.live
+        nuvio = request.nuvio
         downloadID = request.downloadID
         initialStartSeconds = request.startSeconds
         sceneMatches = request.sceneMatches
@@ -265,7 +279,9 @@ final class PlayerModel {
     }
 
     var hasTracks: Bool { !(engine?.audioTracks.isEmpty ?? true) || !(engine?.subtitleTracks.isEmpty ?? true) }
-    var canChangeStreamingQuality: Bool { downloadID == nil }
+    var canChangeStreamingQuality: Bool { downloadID == nil && nuvio == nil }
+    /// A watch party plays library files only.
+    private var inParty: Bool { nuvio == nil && BunoSyncPlay.shared.inGroup }
     var canChangeSpeed: Bool { live == nil && (engine?.maxRate ?? 1) >= 2 }
 
     private var canAutoHide: Bool {
@@ -292,7 +308,7 @@ final class PlayerModel {
         beginOpen()
         startLoop()
         guard live == nil else { return }
-        BunoSyncPlay.shared.attach(self)
+        if nuvio == nil { BunoSyncPlay.shared.attach(self) }
         // A downloaded episode must not request an online next episode.
         guard downloadID == nil else { return }
         startContinuation()
@@ -383,6 +399,10 @@ final class PlayerModel {
             return
         }
         #endif
+        if let nuvio {
+            await openNuvio(nuvio)
+            return
+        }
         if live != nil {
             // after two tries the engine has had its chance; the server repackages the channel instead.
             await openLive(preferAether: preferAether && liveAttempts < 3)
@@ -698,7 +718,7 @@ final class PlayerModel {
             SkipSegmentPlan.completesItem(position: $0.ended ? $0.duration : $0.position, duration: $0.duration, creditsStart: creditsStart)
         } == true
         closed = true
-        if live == nil { BunoSyncPlay.shared.playerClosed(self, advancing: advancing) }
+        if live == nil, nuvio == nil { BunoSyncPlay.shared.playerClosed(self, advancing: advancing) }
         secondarySubtitle.cancel()
         loop?.cancel()
         startTask?.cancel()
@@ -728,8 +748,8 @@ final class PlayerModel {
             return
         }
         #endif
-        // a match leaves nothing to continue watching.
-        if live != nil { return }
+        // a match leaves nothing to continue watching, and Nuvio's rows follow its own store.
+        if live != nil || nuvio != nil { return }
         let service = appModel.service
         let appModel = appModel
         let previous = reportChain
@@ -765,6 +785,10 @@ final class PlayerModel {
     /// running before the first frame, so send a stop even without a sample.
     private func enqueueStop(position: Double? = nil) {
         let final = schedule.close()
+        if let nuvio {
+            if let sample = final?.sample { recordNuvio(nuvio.title, sample, final: true) }
+            return
+        }
         guard let session, let service = appModel.service else { return }
         let events: [PlaybackReportSchedule.Event] = final?.events ?? (session.method != .directPlay ? [.stop] : [])
         // the stop report closes a channel; one that never got to report is closed by hand.
@@ -834,11 +858,12 @@ final class PlayerModel {
 
         if engine.hasFirstFrame, live == nil, let session {
             // parallel origin readers can restart the same server transcode.
-            if session.streamingQuality == .original || session.method == .directPlay {
+            // many of the hosts addons use allow a single connection.
+            if nuvio == nil, session.streamingQuality == .original || session.method == .directPlay {
                 scrubPreviews.openOrigin(url: session.url, headers: session.httpHeaders, playhead: engine.position)
             }
             scrubPreviews.playback(position: engine.position, ahead: engine.buffered - engine.position, stalled: engine.isBuffering)
-            if !chapterImagesStarted, !engine.isBuffering, !scrubbing, !chapters.isEmpty {
+            if nuvio == nil, !chapterImagesStarted, !engine.isBuffering, !scrubbing, !chapters.isEmpty {
                 chapterImagesStarted = true
                 loadChapterImages(engine: engine)
             }
@@ -846,7 +871,8 @@ final class PlayerModel {
 
         setIdleTimer(disabled: engine.isPlaying)
         report(engine: engine, now: now)
-        if live == nil, BunoSyncPlay.shared.inGroup { BunoSyncPlay.shared.tick(self) }
+        if live == nil, inParty { BunoSyncPlay.shared.tick(self) }
+        if nuvio != nil { watchNuvio(engine) }
     }
 
     private func report(engine: any PlayerEngine, now: Double) {
@@ -869,6 +895,11 @@ final class PlayerModel {
             return
         }
         #endif
+        if let nuvio {
+            trackSelection.lastReport = tracks
+            recordNuvio(nuvio.title, sample, final: events.contains(.stop) || (sample.paused && scrobbled == .start))
+            return
+        }
         guard let service = appModel.service else { return }
         trackSelection.lastReport = tracks
         let previous = reportChain
@@ -926,7 +957,7 @@ final class PlayerModel {
             showChrome()
             return
         }
-        if BunoSyncPlay.shared.inGroup {
+        if inParty {
             // the party plays and pauses everyone together, this device included.
             if wantPlay { BunoSyncPlay.shared.requestPlay() } else { BunoSyncPlay.shared.requestPause() }
         } else {
@@ -942,7 +973,7 @@ final class PlayerModel {
     /// are offered again.
     func seek(to time: Double) {
         guard let target = engineSeek(to: time) else { return }
-        if BunoSyncPlay.shared.inGroup { BunoSyncPlay.shared.requestSeek(target) }
+        if inParty { BunoSyncPlay.shared.requestSeek(target) }
         skipState.rearm(afterSeekTo: target)
         undoUntil = nil
         bumpAutoHide()
@@ -1321,7 +1352,19 @@ extension PlayerModel {
 
     /// Looks up the next episode and the server's autoplay setting.
     private func startContinuation() {
-        guard item.kind == .episode, let service = appModel.service else { return }
+        guard item.kind == .episode else { return }
+        if let title = nuvio?.title {
+            autoplay = run.autoplay ?? true
+            continuationTask = Task { [weak self, metadata = appModel.metadataSettings.client] in
+                guard let next = await NuvioCatalog.next(after: title, metadata: metadata), !Task.isCancelled,
+                      let self, !self.closed else { return }
+                self.nuvioNext = next.title
+                self.nextStill = next.still
+                self.nextEpisode = next.item
+            }
+            return
+        }
+        guard let service = appModel.service else { return }
         let item = item
         let run = run
         continuationTask = Task { [weak self] in
@@ -1444,7 +1487,7 @@ extension PlayerModel {
         guard let next = nextEpisode, !closed, upNext != .advancing else { return }
         upNext = .advancing
         countdown = nil
-        var episode = preparedNext ?? PreparedEpisode(item: next)
+        var episode = preparedNext ?? PreparedEpisode(item: next, nuvio: nuvioNext.map { NuvioPlayback(title: $0) })
         if !episode.versionResolved { episode.match = currentVersion }
         onAdvance?(self, episode)
     }
@@ -1452,6 +1495,15 @@ extension PlayerModel {
     /// Loads the next episode's session, segments and artwork ahead of the
     /// card, and warms its opening bytes.
     private func preload(_ next: MediaItem) {
+        if let title = nuvioNext {
+            // the sources are looked up now, so the next episode opens at once.
+            preloadTask = Task { [weak self] in
+                let found = Array(await NuvioStore.shared.bestSources(for: title, grace: 6).prefix(3))
+                guard !Task.isCancelled, !found.isEmpty else { return }
+                self?.preparedNext = PreparedEpisode(item: next, nuvio: NuvioPlayback(title: title, stream: found[0], others: Array(found.dropFirst())))
+            }
+            return
+        }
         guard let service = appModel.service else { return }
         let match = currentVersion
         let values = preferences
@@ -1541,5 +1593,167 @@ extension PlayerModel: BunoSyncPlayer {
     func syncRate(_ rate: Double) {
         guard !speedBoost else { return }
         engine?.setRate(rate)
+    }
+}
+
+// MARK: - Addons and plugins
+
+extension PlayerModel {
+    /// Finds and opens a source. One picked from the list is the only one
+    /// tried; otherwise the best three take turns.
+    private func openNuvio(_ playback: NuvioPlayback) async {
+        let store = NuvioStore.shared
+        let client = appModel.metadataSettings.client
+        var title = playback.title
+        if title.tmdbID == nil {
+            title.tmdbID = await NuvioCatalog.tmdbID(title.contentID, isMovie: title.isMovie, metadata: client)
+            guard !closed, !Task.isCancelled else { return }
+            nuvio?.title = title
+        }
+        let lookup = title
+        let subtitles = Task { await store.subtitles(for: lookup) }
+        var queue: [AddonStream] = playback.stream.map { [$0] + playback.others } ?? []
+        if queue.isEmpty { queue = Array(await store.bestSources(for: title).prefix(3)) }
+        guard !closed, !Task.isCancelled else { return }
+        guard !queue.isEmpty else {
+            failNuvio(store.canFindSources ? "No addon had a source this app can play." : "Add an addon that offers streams first.")
+            return
+        }
+
+        let start: Double
+        if let resume = qualityResume { start = resume.position } else {
+            let saved = store.progress(for: title).map { $0.isFinished ? 0 : Double($0.position) / 1000 } ?? 0
+            let from = saved > 0 ? saved : playback.startSeconds ?? 0
+            start = from > 30 ? max(0, from - BunoPlayerPrefs.resumeRewind) : 0
+        }
+        // the video doesn't wait long for them.
+        let found = await TaskDeadline.value(of: subtitles, within: .seconds(2)) ?? []
+        for stream in queue {
+            guard !closed, !Task.isCancelled else { return }
+            if await openNuvio(stream, for: title, at: start, subtitles: found) { return }
+            if !closed, !Task.isCancelled { store.failed(stream) }
+        }
+        guard !closed, !Task.isCancelled else { return }
+        failNuvio(queue.count > 1 ? "The best sources didn't play. Pick another." : "That source didn't play. Pick another.")
+    }
+
+    private func failNuvio(_ reason: String) {
+        loadFailed = true
+        onSourcesFailed?(self, reason)
+    }
+
+    /// True once the stream plays, or when the player closed meanwhile.
+    private func openNuvio(_ stream: AddonStream, for title: NuvioTitle, at start: Double, subtitles: [AddonSubtitle]) async -> Bool {
+        guard let url = stream.url else { return false }
+        var seen = Set<URL>(), perLanguage: [String: Int] = [:]
+        let external = (stream.subtitles + subtitles).filter { subtitle in
+            guard seen.insert(subtitle.url).inserted, perLanguage[subtitle.language, default: 0] < 4 else { return false }
+            perLanguage[subtitle.language, default: 0] += 1
+            return true
+        }.prefix(60).enumerated().map { index, subtitle in
+            ExternalSubtitle(streamIndex: 1000 + index, url: subtitle.url, language: subtitle.language, title: subtitle.name)
+        }
+        let session = PlaybackSession(itemID: item.id, mediaSourceID: stream.id, playSessionID: nil, url: url, httpHeaders: stream.headers,
+                                      method: .directPlay, startSeconds: start, externalSubtitles: external,
+                                      technicalLine: stream.facts.line, hasSegments: false)
+        // Aether reads nearly everything; AVPlayer is the second way in for what it also knows.
+        let kind = url.pathExtension.lowercased()
+        var engines: [any PlayerEngine] = []
+        if let aether = try? AetherPlayerEngine() { engines.append(aether) }
+        if engines.isEmpty || ["m3u8", "mp4", "m4v", "mov"].contains(kind) { engines.append(AVPlayerEngine()) }
+        for engine in engines {
+            trackSelection.reset(account: appModel.service?.session ?? Self.nuvioAccount, seriesID: item.seriesID ?? title.contentID,
+                                 fresh: appModel.service == nil ? Self.nuvioTracks : nil, carry: qualityResume?.tracks)
+            self.session = session
+            schedule = PlaybackReportSchedule(resumePosition: start)
+            skipState = SkipSegmentState(position: start)
+            self.engine = engine
+            progressed = false
+            progressStart = nil
+            scrubPreviews.attach(engine)
+            engine.videoFit = qualityResume?.fit ?? BunoPlayerPrefs.defaultFit
+            if let resume = qualityResume { engine.setRate(resume.rate) }
+            else if BunoPlayerPrefs.rememberSpeed, BunoPlayerPrefs.lastSpeed != 1 { engine.setRate(BunoPlayerPrefs.lastSpeed) }
+            // a dead link can hang, so it gets half a minute.
+            nuvioTimedOut = false
+            nuvioOpenedAt = ProcessInfo.processInfo.systemUptime
+            let limit = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(30))
+                guard !Task.isCancelled, let self, self.engine === engine, !engine.hasFirstFrame else { return }
+                self.nuvioTimedOut = true
+                engine.stop()
+            }
+            defer { limit.cancel() }
+            do {
+                try await engine.load(PlayerLoadRequest(session: session, nowPlaying: PlayerNowPlaying(
+                    title: metadata.title, subtitle: metadata.metadataLine, artwork: metadata.artwork), autoplay: qualityResume?.autoplay ?? true))
+                guard !closed, !Task.isCancelled, self.engine === engine else { return true }
+                if !nuvioTimedOut, !engine.failed {
+                    qualityResume = nil
+                    trackSelection.ready = true
+                    trackSelection.apply(engine: engine, session: session)
+                    nuvio?.stream = stream
+                    nuvio?.others = []
+                    return true
+                }
+            } catch {
+                guard !closed, !Task.isCancelled else { return true }
+            }
+            engine.stop()
+            self.engine = nil
+            self.session = nil
+            if nuvioTimedOut { return false }
+        }
+        return false
+    }
+
+    /// Once a source really plays: it counts for its addon, and the online
+    /// skip timings are looked up for its length. One that breaks before
+    /// that goes back to the list.
+    private func watchNuvio(_ engine: any PlayerEngine) {
+        guard let playback = nuvio, startTask == nil else { return }
+        let stalled = !engine.hasFirstFrame && ProcessInfo.processInfo.systemUptime - nuvioOpenedAt > 40
+        if engine.failed || stalled, !progressed, !loadFailed {
+            if let stream = playback.stream { NuvioStore.shared.failed(stream) }
+            failNuvio("That source didn't play. Pick another.")
+            return
+        }
+        guard progressed, segmentTask == nil, engine.duration > 0 else { return }
+        if let stream = playback.stream { NuvioStore.shared.played(stream, for: playback.title) }
+        let title = playback.title, values = preferences
+        let query = SkipTimingQuery(kind: title.isMovie ? .movie : .episode, imdbID: AddonTitles.isIMDb(title.contentID) ? title.contentID : nil,
+                                    tmdbID: title.tmdbID, season: title.season, episode: title.episode, durationSeconds: engine.duration)
+        segmentTask = Task { [weak self] in
+            guard query.imdbID != nil || query.tmdbID != nil else { return }
+            for await plan in SkipSegmentLoader.segments(query: query, preferences: values,
+                                                         providers: SkipTimingProviders.lookups(enabled: values.activeOnlineSources)) {
+                guard let self, !Task.isCancelled else { return }
+                if plan != self.segments { self.segments = plan }
+            }
+        }
+    }
+
+    /// Saves the position, and tells Trakt when playing starts, pauses and stops.
+    private func recordNuvio(_ title: NuvioTitle, _ sample: PlaybackReportSchedule.Sample, final: Bool) {
+        let done = sample.ended || SkipSegmentPlan.completesItem(position: sample.position, duration: sample.duration, creditsStart: creditsStart)
+        // the account hears about it on a pause or the end, and once a minute in between.
+        let now = ProcessInfo.processInfo.systemUptime
+        let sends = final || (!sample.paused && now - nuvioSaved > 60)
+        if sends { nuvioSaved = now }
+        NuvioStore.shared.record(title, position: sample.position, duration: sample.duration, ended: done, final: sends)
+        let action: TraktScrobbler.Action = closed || sample.ended || engine == nil || (final && !sample.paused) ? .stop : sample.paused ? .pause : .start
+        guard action != scrobbled, scrobbled != nil || action == .start else { return }
+        scrobbled = action == .stop ? nil : action
+        TraktScrobbler.shared.send(action, title, progress: done ? max(0.9, sample.position / sample.duration) : sample.position / sample.duration)
+    }
+
+    /// Remembers track choices for Nuvio when there is no Jellyfin account.
+    private static var nuvioAccount: StoredSession {
+        StoredSession(server: URL(string: "nuvio://tracks")!, serverName: nil, userID: NuvioCatalog.profileKey, userName: "", accessToken: "", deviceID: "")
+    }
+
+    private static var nuvioTracks: TrackPreferences {
+        let language = NuvioStore.shared.language
+        return TrackPreferences(audioLanguage: language.isEmpty ? nil : language, playDefaultAudio: language.isEmpty)
     }
 }

@@ -1,4 +1,5 @@
 import NavigatorKit
+import NuvioKit
 import NavigatorPlayer
 import SwiftUI
 
@@ -10,6 +11,7 @@ struct PlayerScreen: View {
     let request: PlaybackRequest
 
     @Environment(AppModel.self) private var appModel
+    @Environment(PlaybackController.self) private var playback
     @Environment(\.dismiss) private var dismiss
     @State private var model: PlayerModel?
     @State private var run: PlayerRun?
@@ -59,6 +61,14 @@ struct PlayerScreen: View {
     private func wire(_ model: PlayerModel) {
         model.onAdvance = { old, next in advance(from: old, to: next) }
         model.onStop = { close() }
+        model.onSourcesFailed = { failed, reason in
+            guard failed === self.model, let nuvio = failed.nuvio else { return }
+            playback.showSourcesNext(NuvioSourceRequest(
+                title: nuvio.title, item: failed.item,
+                artwork: PlayerArtwork(backdrop: failed.metadata.artwork, logo: failed.metadata.logo),
+                startSeconds: nuvio.startSeconds, note: reason))
+            close()
+        }
         model.onSwitchLive = { old, match in switchLive(from: old, to: match) }
     }
 
@@ -80,7 +90,11 @@ struct PlayerScreen: View {
     private func advance(from old: PlayerModel, to next: PreparedEpisode) {
         guard old === model, let run else { return }
         old.close(advancing: true)
-        let request = PlaybackRequest(item: next.item, mediaSourceID: next.mediaSourceID)
+        var request = PlaybackRequest(item: next.item, mediaSourceID: next.mediaSourceID)
+        if let nuvio = next.nuvio {
+            request.nuvio = nuvio
+            request.artwork = PlayerArtwork(backdrop: old.metadata.artwork, logo: old.metadata.logo)
+        }
         let model = PlayerModel(request: request, appModel: appModel, run: run, prepared: next)
         wire(model)
         withAnimation(PlayerStyle.ease(0.24)) { self.model = model }
@@ -633,6 +647,12 @@ private struct PlayerContent: View {
                         Text("Retry").playerFont(.retry).foregroundStyle(.white)
                     }
                 }
+                if model.nuvio != nil {
+                    Button("Choose another source") { model.onSourcesFailed?(model, "Pick another source.") }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .padding(.top, 6)
+                }
             }
             .padding(.horizontal, layout.horizontalInset)
         }
@@ -681,7 +701,7 @@ private struct PlayerContent: View {
                     HStack(spacing: 0) {
                         if live {
                             let partyOn = BunoSyncPlay.shared.inGroup
-                            if model.live == nil, BunoPlayerPrefs.partyEnabled || partyOn {
+                            if model.live == nil, model.nuvio == nil, BunoPlayerPrefs.partyEnabled || partyOn {
                             PlayerChromeButton(
                                 accessibilityLabel: "Watch party",
                                 identifier: "player-party",

@@ -228,7 +228,7 @@ private struct TitlePrefetchModifier: ViewModifier {
         let settings = app.metadataSettings
         return TitlePrefetch.Request(catalog: catalog, item: item, artwork: artwork,
                                      metadata: settings.client, revision: settings.titleRevision,
-                                     service: app.service, tmdbToken: settings.preferences.tmdbToken,
+                                     service: app.nuvioMode ? nil : app.service, tmdbToken: settings.preferences.tmdbToken,
                                      light: colorScheme == .light, scale: displayScale)
     }
 }

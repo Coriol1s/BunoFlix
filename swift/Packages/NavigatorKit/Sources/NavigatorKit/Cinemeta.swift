@@ -124,13 +124,25 @@ public struct CinemetaClient: Sendable {
         return Array(unique(rows.compactMap { parseTitle($0, kind: kind) }, by: \.id).prefix(limit))
     }
 
-    static func parseTitle(_ row: ProviderJSON, kind: CatalogKind) -> CatalogTitle? {
-        guard row["type"]?.string == kind.rawValue,
-              let id = row["id"]?.text, id.isIMDbID, let name = row["name"]?.text else { return nil }
+    /// `open` reads any addon's title: IDs other than IMDb's, and artwork
+    /// from any host.
+    static func parseTitle(_ row: ProviderJSON, kind: CatalogKind, open: Bool = false) -> CatalogTitle? {
+        guard let type = row["type"]?.string,
+              type == kind.rawValue || open && kind == .series && ["anime", "tv", "show"].contains(type),
+              let own = row["id"]?.text, open || own.isIMDbID, let name = row["name"]?.text else { return nil }
+        // stream addons know a TMDB-numbered title by its IMDb ID. other IDs,
+        // such as Kitsu's, count episodes their own way and stay.
+        let imdb = open && own.hasPrefix("tmdb:") ? (row["imdb_id"]?.text ?? row["imdbId"]?.text).flatMap { $0.isIMDbID ? $0 : nil } : nil
+        let id = imdb ?? own
+        func art(_ value: String?) -> URL? { open ? openArtwork(value) : artwork(value) }
         var title = CatalogTitle(id: id, kind: kind, name: name)
-        title.poster = artwork(row["poster"]?.string)
-        title.backdrop = artwork(row["background"]?.string)
-        title.logo = artwork(row["logo"]?.string)
+        if open {
+            title.tmdbID = (row["moviedb_id"] ?? row["tmdb_id"]).flatMap { $0.positiveInteger ?? $0.text.flatMap(Int.init) }
+                ?? (own.hasPrefix("tmdb:") ? Int(own.dropFirst(5)) : nil)
+        }
+        title.poster = art(row["poster"]?.string)
+        title.backdrop = art(row["background"]?.string)
+        title.logo = art(row["logo"]?.string)
         title.overview = row["description"]?.text
         title.year = releaseYear(row["year"], row["releaseInfo"])
         title.releaseInfo = row["releaseInfo"]?.text
@@ -142,16 +154,21 @@ public struct CinemetaClient: Sendable {
         title.castNames = row["cast"]?.texts
         let actors = row["castMembers"]?.array?.compactMap { person -> TitlePerson? in
             guard let id = person["id"]?.text, let name = person["name"]?.text else { return nil }
-            return TitlePerson(id: id, name: name, role: person["role"]?.text, credit: "Actor", publicImage: artwork(person["image"]?.string))
+            return TitlePerson(id: id, name: name, role: person["role"]?.text, credit: "Actor", publicImage: art(person["image"]?.string))
         }
         let directors = credits(row["director"]?.texts ?? [], credit: "Director")
         let writers = credits(row["writer"]?.texts ?? [], credit: "Writer")
         if actors != nil || !directors.isEmpty || !writers.isEmpty { title.people = (actors ?? []) + directors + writers }
         if kind == .series {
             let videos = row["videos"]
-            let episodes = parseEpisodes(videos?.isNull == false ? videos : row["episodes"], id: id)
+            let episodes = parseEpisodes(videos?.isNull == false ? videos : row["episodes"], id: id, open: open)
             title.episodes = episodes
             title.seasons = parseSeasons(row["seasons"], videos: videos, id: id)
+            if open, title.seasons?.isEmpty != false, !episodes.isEmpty {
+                title.seasons = Dictionary(grouping: episodes, by: \.coordinates.season).sorted { $0.key < $1.key }.map {
+                    SeriesSeason(id: "\(id):\($0.key)", number: $0.key, name: nil, episodeCount: $0.value.count)
+                }
+            }
             title.networks = companies(row["networks"])
         }
         return title
@@ -161,18 +178,19 @@ public struct CinemetaClient: Sendable {
         unique(names, by: { $0 }).map { TitlePerson(id: "\(credit):\($0)", name: $0, credit: credit) }
     }
 
-    private static func parseEpisodes(_ value: ProviderJSON?, id: String) -> [CatalogEpisode] {
+    private static func parseEpisodes(_ value: ProviderJSON?, id: String, open: Bool) -> [CatalogEpisode] {
+        func art(_ value: String?) -> URL? { open ? openArtwork(value) : artwork(value) }
         let episodes = (value?.rows ?? []).compactMap { row -> CatalogEpisode? in
-            guard let season = row["season"]?.integer, let number = (row["episode"]?.isNull == false ? row["episode"] : row["number"])?.integer,
+            guard let season = row["season"]?.integer ?? (open ? 1 : nil), let number = (row["episode"]?.isNull == false ? row["episode"] : row["number"])?.integer,
                   let coordinates = EpisodeCoordinates(season: season, episode: number) else { return nil }
             let duration = row["runtime"]?.number.flatMap { number in
                 number > 0 ? number.formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never)) + " min" : nil
             }
             let rating = row["rating"]?.rating
-            return CatalogEpisode(id: "\(id):\(season):\(number)", coordinates: coordinates,
+            return CatalogEpisode(id: open && !id.isIMDbID ? row["id"]?.text ?? "\(id):\(season):\(number)" : "\(id):\(season):\(number)", coordinates: coordinates,
                                   name: row["title"]?.text ?? row["name"]?.text ?? "Episode \(number)",
                                   overview: row["description"]?.text ?? row["overview"]?.text,
-                                  thumbnail: artwork(row["thumbnail"]?.string), releaseDate: row["released"]?.text,
+                                  thumbnail: art(row["thumbnail"]?.string), releaseDate: row["released"]?.text,
                                   runtimeLabel: row["runtime"]?.text ?? duration, imdbRating: row["imdbRating"]?.rating,
                                   rating: rating, ratingSource: rating == nil ? nil : .cinemeta)
         }
@@ -231,6 +249,12 @@ func releaseYear(_ year: ProviderJSON?, _ info: ProviderJSON?) -> Int? {
     }
     let maximum = Calendar.current.component(.year, from: .now) + 1
     return candidates.first.flatMap { (1888...maximum).contains($0) ? $0 : nil }
+}
+
+/// Artwork an addon the person added points to, from any web address.
+func openArtwork(_ value: String?) -> URL? {
+    guard let value, let url = URL(string: value), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host() != nil else { return nil }
+    return url
 }
 
 func artwork(_ value: String?) -> URL? {

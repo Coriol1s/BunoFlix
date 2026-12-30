@@ -40,12 +40,36 @@ struct TitleActions: View {
     var request: AnyView?
     /// BunoFlix: the admin menu, last in the row. Nil without the rights.
     var admin: AnyView?
+    /// Nuvio mode: the heart saves to its library, and the chevron lists sources.
+    var nuvio = false
+    /// Another place to play from, on a row of its own.
+    var other: (title: String, symbol: String, open: () -> Void)?
 
     @Environment(HapticsService.self) private var haptics
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.usesLiquidGlass) private var usesLiquidGlass
 
     var body: some View {
+        VStack(spacing: Spacing.m) {
+            rows
+            if let other {
+                Button {
+                    haptics.play(.selection)
+                    other.open()
+                } label: {
+                    Label(other.title, systemImage: other.symbol)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+                .pillButton(.secondary)
+                .accessibilityIdentifier("title-other-source")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("title-actions")
+    }
+
+    private var rows: some View {
         Group {
             if let secondary, !missing {
                 // The rows sit farther apart than the buttons in a row, so
@@ -75,8 +99,6 @@ struct TitleActions: View {
                 }
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("title-actions")
     }
 
     @ViewBuilder
@@ -97,7 +119,7 @@ struct TitleActions: View {
             // The Streams page zooms out of the chevron and back into it.
             .zoomSource(StreamZoom.play, cornerRadius: ControlMetrics.minHeight / 2, style: .circular, clipsContent: false)
             .disabled(!canPlay)
-            .accessibilityLabel("Choose a version")
+            .accessibilityLabel(nuvio ? "Choose a source" : "Choose a version")
             .accessibilityValue(isChoosing ? "Loading" : "")
             .accessibilityIdentifier("title-streams")
         }
@@ -145,7 +167,7 @@ struct TitleActions: View {
                 .foregroundStyle(liked ? Palette.primary : Palette.foreground)
         }
         .glassIconButton()
-        .accessibilityLabel(liked ? "Remove local like" : "Like this title")
+        .accessibilityLabel(nuvio ? (liked ? "Remove from library" : "Add to library") : (liked ? "Remove local like" : "Like this title"))
         .accessibilityAddTraits(liked ? .isSelected : [])
         .accessibilityIdentifier("title-like")
 

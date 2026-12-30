@@ -1,4 +1,5 @@
 import NavigatorKit
+import NuvioKit
 import SwiftUI
 
 // parity: ask.page-context
@@ -23,6 +24,8 @@ struct TitleScreen: View {
     var episode: EpisodeCoordinates?
     /// What Play can do on a catalog page. nil for a library title.
     var access: CatalogAccess?
+    /// Nuvio mode: the library's own copy of a catalog title.
+    var libraryItem: MediaItem?
     /// Checks the library again after a failed check.
     var retry: () -> Void = {}
     /// The art the tapped hero or card already shows. It wins over the
@@ -41,6 +44,8 @@ struct TitleScreen: View {
     @Environment(\.displayScale) private var displayScale
 
     @State private var model: TitleModel
+    @State private var nuvio = NuvioStore.shared
+    @State private var modes = AppModeStore.shared
     @State private var header = TitleHeaderState()
     /// Whether the header's scroll edge effect shows. Kept apart from
     /// `header` so the page body updates only when it changes.
@@ -88,14 +93,15 @@ struct TitleScreen: View {
     }
 
     /// A catalog title's page.
-    init(catalog: CatalogEntry, access: CatalogAccess, artwork: TitleArtwork? = nil,
+    init(catalog: CatalogEntry, access: CatalogAccess, artwork: TitleArtwork? = nil, libraryItem: MediaItem? = nil,
          onLogo: ((URL?) -> Void)? = nil, retry: @escaping () -> Void) {
+        self.libraryItem = libraryItem
         item = catalog.title.mediaSummary
         self.access = access
         self.artwork = artwork
         self.onLogo = onLogo
         self.retry = retry
-        _model = State(initialValue: TitleModel(summary: catalog.title.mediaSummary, catalog: catalog))
+        _model = State(initialValue: TitleModel(summary: catalog.title.mediaSummary, catalog: catalog, nuvio: access == .nuvio))
     }
 
     private var metadata: MetadataClient { metadataSettings?.client ?? MetadataClient() }
@@ -280,6 +286,7 @@ struct TitleScreen: View {
             .onChange(of: app.phase) {
                 if app.phase == .signedIn { showsSignIn = false }
             }
+            .onChange(of: nuvio.watchRevision) { model.refreshNuvio() }
             .onChange(of: app.watchProgressRevision) {
                 guard !model.isCatalog, let service = app.service else { return }
                 model.selectedEpisode = nil
@@ -515,17 +522,57 @@ struct TitleScreen: View {
             progress: progress,
             watched: model.canMarkWatched ? model.isWatched : nil,
             missing: access == .missing,
-            play: { request(model.playTarget, from: StreamZoom.play, intent: access == nil ? .playDefault : .automatic) },
+            play: { request(model.playTarget, from: StreamZoom.play, intent: access == nil || access == .nuvio ? .playDefault : .automatic) },
             shuffle: shuffle,
             like: model.toggleLike,
             toggleWatched: toggleWatched,
-            chooseStream: access == nil ? { request(model.playTarget, from: StreamZoom.play, intent: .choose) } : nil,
+            chooseStream: access == nil || access == .nuvio ? { request(model.playTarget, from: StreamZoom.play, intent: .choose) } : nil,
             isChoosing: resolving && resolvingSource == StreamZoom.play,
             secondary: downloadAction,
             // a missing title's pill; a library show asks for more seasons from the season header
             request: access == .missing ? requestAction : nil,
-            admin: adminMenu
+            admin: adminMenu,
+            nuvio: access == .nuvio,
+            other: otherSource
         )
+    }
+
+    /// Another place to play from: the library while in Nuvio mode, the
+    /// addons while in BunoFlix.
+    private var otherSource: (title: String, symbol: String, open: () -> Void)? {
+        #if os(iOS)
+        if access == .nuvio {
+            guard let libraryItem else { return nil }
+            if libraryItem.kind == .movie {
+                return (title: "Play from library", symbol: "server.rack", open: { router.open(.player(libraryItem, artwork: handedArtwork)) })
+            }
+            return (title: "Open in library", symbol: "server.rack", open: { router.open(.series(libraryItem), artwork: handedArtwork) })
+        }
+        guard modes.offersSources, let title = addonTitle else { return nil }
+        return (title: "Other sources", symbol: "puzzlepiece.extension", open: {
+            guard let item = model.playTarget else { return }
+            playback.play(title, item: item, artwork: sourceArtwork, startSeconds: model.resumeSeconds, choosing: true)
+        })
+        #else
+        return nil
+        #endif
+    }
+
+    /// What Play starts, as addons name it: by the title's IMDb ID.
+    private var addonTitle: NuvioTitle? {
+        let catalogID = model.catalog.map(\.title.id)
+        guard let target = model.playTarget,
+              let id = [catalogID, model.details?.imdbID, model.details?.metadata?.id].compactMap({ $0 }).first(where: AddonTitles.isIMDb)
+        else { return nil }
+        guard model.isSeries else { return NuvioTitle(contentID: id, isMovie: true, name: model.item.name, tmdbID: model.tmdbID) }
+        guard let season = target.seasonNumber, let episode = target.episodeNumber else { return nil }
+        return NuvioTitle(contentID: id, isMovie: false, name: model.item.name, videoID: "\(id):\(season):\(episode)",
+                          season: season, episode: episode, tmdbID: model.tmdbID)
+    }
+
+    /// The page's backdrop and logo, for the player's loading screen.
+    private var sourceArtwork: PlayerArtwork {
+        handedArtwork ?? PlayerArtwork(backdrop: model.details?.metadata?.backdrop, logo: logoURL)
     }
 
     // MARK: Admin
@@ -722,6 +769,13 @@ struct TitleScreen: View {
         #if os(iOS)
         rail.access = access
         // Library titles only: a catalog page has no versions to choose yet.
+        if access == .nuvio {
+            rail.chooseVersion = { chooseEpisodeVersion($0) }
+            rail.watch = { episode in
+                guard let title = NuvioCatalog.title(for: episode.item, tmdbID: model.tmdbID) else { return }
+                nuvio.setWatched(!episode.userData.isPlayed, [title])
+            }
+        }
         if access == nil, app.service != nil {
             rail.chooseVersion = { chooseEpisodeVersion($0) }
             rail.admin = { episodeAdmin($0) }
@@ -736,6 +790,7 @@ struct TitleScreen: View {
 
     #if os(iOS)
     private var combinedSeasonAction: AnyView? {
+        guard access != .nuvio else { return nil }
         let seasonRequest = access == .missing ? nil : requestAction
         let canPickSonarr = model.isSeries && BunoConfig.shared.sonarrDirect && (model.tmdbID ?? artwork?.tmdbID) != nil
         guard seasonRequest != nil || canPickSonarr else { return nil }
@@ -783,6 +838,10 @@ struct TitleScreen: View {
     #endif
 
     private func toggleWatched() {
+        if access == .nuvio {
+            model.setWatchedInNuvio(!model.isWatched)
+            return
+        }
         guard let service = app.service else { return }
         let watched = !model.isWatched
         Task {
@@ -814,7 +873,7 @@ struct TitleScreen: View {
     /// Play alone: Play continues where you are, not what you tapped.
     private func playEpisode(_ episode: SeriesEpisode) {
         model.railFocus = nil
-        request(episode.item, from: StreamZoom.episode(episode.coordinates), intent: access == nil ? .playDefault : .automatic)
+        request(episode.item, from: StreamZoom.episode(episode.coordinates), intent: access == nil || access == .nuvio ? .playDefault : .automatic)
     }
 
     /// The episode's versions on the stream page, from its context menu.
@@ -827,7 +886,7 @@ struct TitleScreen: View {
         guard let pick = EpisodeShuffle.choose(from: model.seasonEpisodes, current: model.playEpisode?.coordinates,
                                                coordinates: \.coordinates, releaseDate: \.releaseDate) else { return }
         model.railFocus = pick.coordinates
-        request(pick.item, from: StreamZoom.shuffle, intent: access == nil ? .playDefault : .automatic)
+        request(pick.item, from: StreamZoom.shuffle, intent: access == nil || access == .nuvio ? .playDefault : .automatic)
     }
 
     /// Opens the stream page when the title has several versions, or plays
@@ -854,6 +913,10 @@ struct TitleScreen: View {
             retry()
             return
         case .checking?, .missing?:
+            return
+        case .nuvio?:
+            guard let target, let title = NuvioCatalog.title(for: target, tmdbID: model.tmdbID) else { return }
+            playback.play(title, item: target, artwork: sourceArtwork, choosing: intent == .choose)
             return
         case nil:
             break
@@ -1241,6 +1304,8 @@ enum CatalogAccess: Equatable {
     case missing
     /// The library could not be checked. Play tries again.
     case unknown
+    /// Nuvio mode: Play looks for the title in the addons and plugins.
+    case nuvio
 }
 
 /// Zoom source IDs for the stream page: the control the person tapped.

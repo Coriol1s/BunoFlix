@@ -46,6 +46,10 @@ final class BunoConfig {
     var qbitUser = ""
     /// The Web UI password, or an API key when there is no user name.
     var qbitPassword = ""
+    /// The private GitHub repository the taste log syncs through, and a token
+    /// for it. Both stay on this device.
+    var tasteRepo = ""
+    var tasteToken = ""
     // Local-only auto sign-in credentials (never included in toSyncJSON()).
     var autoUser = ""
     var autoPass = ""
@@ -241,6 +245,8 @@ final class BunoConfig {
         seerrApiKey = sec["seerrApiKey"] ?? ""; radarrKey = sec["radarrKey"] ?? ""; sonarrKey = sec["sonarrKey"] ?? ""
         qbitPassword = sec["qbitPassword"] ?? ""
         dispatcharrKey = sec["dispatcharrKey"] ?? ""
+        tasteRepo = d.string(forKey: "buno.tasteRepo") ?? ""
+        tasteToken = BunoKeychain.read("tasteToken")
         autoUser = BunoKeychain.read("autoUser")
         autoPass = BunoKeychain.read("autoPass")
         traktExpiresAt = d.integer(forKey: "buno.traktExpiresAt")
@@ -260,8 +266,10 @@ final class BunoConfig {
             "simklClientId": simklClientId, "simklAccess": simklAccess, "simklRefresh": simklRefresh,
             "mlToken": mlToken, "seerrApiKey": seerrApiKey, "radarrKey": radarrKey, "sonarrKey": sonarrKey,
             "qbitPassword": qbitPassword, "dispatcharrKey": dispatcharrKey, "autoUser": autoUser, "autoPass": autoPass,
+            "tasteToken": tasteToken,
         ]
         for (k, v) in values { BunoKeychain.write(k, v.bunoTrim) }
+        d.set(tasteRepo, forKey: "buno.tasteRepo")
         d.set(traktExpiresAt, forKey: "buno.traktExpiresAt")
         d.set(simklExpiresAt, forKey: "buno.simklExpiresAt")
         d.set(syncSecrets, forKey: "buno.syncSecrets")

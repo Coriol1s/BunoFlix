@@ -1,6 +1,6 @@
 # BunoFlix: full context for continuing work
 
-Last updated 21 Dec 2026, 23:30 IST. Read all of this before changing anything.
+Last updated 31 Dec 2026. Read all of this before changing anything.
 
 ---
 
@@ -287,3 +287,14 @@ Room calls also send `X-Moonfin-Room-Token: <token>`.
 > - Start CI builds but don't keep checking them; I'll tell you when one is done.
 > - Ask before anything irreversible.
 > - "revert to 3.1.32" restores the Flutter app from the `backup/3.1.32` branch.
+
+---
+
+## Nuvio mode (Swift app, 31 Dec 2026)
+
+- **Two apps in one.** `Navigator/Nuvio/AppMode.swift` holds the choice, the launch chooser and the tiles at the top of Settings. `AppModel.nuvioMode` swaps Home's store; `AppRouter` keeps each mode's tabs and sends titles that aren't Jellyfin's (`NuvioCatalog.isLibraryID`) to catalog pages.
+- **`Packages/NuvioKit`** (no UI, builds and tests on Linux): Stremio addons, stream ranking, plugins (QuickJS), the Nuvio account and sync (`NuvioStore`, `NuvioCloud`), the on-device ranking model (`TasteModel`, same maths as the old ML server) and the GitHub taste client (`TasteRepository`).
+- **Playing:** `PlaybackRequest.nuvio` makes `PlayerModel` open an addon's source. Progress goes to `NuvioStore`, and to Trakt through `TraktScrobbler`. Library plays never go to Trakt from the app.
+- **Taste:** `BunoTaste` syncs to `taste.json` in the private repository from Settings, and to the Jellyfin profile when the server answers. The ML server is no longer used; its two settings stay in the synced JSON for the Flutter app only.
+- **Rules kept:** the taste repository gets the taste log only; the app refuses a public one. Plugins never see saved sign-ins, the TMDB key or private network addresses. Nuvio profiles are never deleted. Torrent results are counted and hidden.
+- **Going back:** branch `backup/swift-1.0.29` is the version before this.

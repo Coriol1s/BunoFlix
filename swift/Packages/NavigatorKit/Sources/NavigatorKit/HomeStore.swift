@@ -11,11 +11,19 @@ public final class HomeStore {
     /// BunoFlix: rows built outside the library (recommendations, moods,
     /// Trakt). They load after the library rows publish, so Home never waits
     /// on them, and their ids start with `buno:`.
-    public static var extraSections: (@MainActor @Sendable (JellyfinService, JellyfinLibraryIndex?) async -> [CatalogSection])?
+    public static var extraSections: (@MainActor @Sendable (JellyfinService?, JellyfinLibraryIndex?) async -> [CatalogSection])?
+
+    /// Nuvio mode's Home: its rows and Continue Watching, how to take a
+    /// title out of Continue Watching, and the profile its cache belongs to.
+    public static var nuvioSource: (@MainActor @Sendable (MetadataClient) async throws -> LibraryHomeContent)?
+    public static var nuvioRemove: (@MainActor @Sendable (ContinueWatchingEntry) -> Void)?
+    public static var nuvioProfile: (@MainActor @Sendable () -> String)?
+    public let isNuvio: Bool
 
     /// Asks for the BunoFlix rows again, as after a mood change.
     public func refreshExtraSections() {
-        guard let library, let extra = Self.extraSections else { return }
+        guard library != nil || isNuvio, let extra = Self.extraSections else { return }
+        let library = library
         let request = generation
         let index = content?.index
         Task { [weak self] in
@@ -40,14 +48,16 @@ public final class HomeStore {
     private var isActive = true
 
     public init(library: JellyfinService? = nil, metadata: MetadataClient = .init(), titleRevision: Int = 0,
-                cache: StartupCache = .shared, includeNextUp: Bool = true, libraryOnly: Bool = true) {
+                cache: StartupCache = .shared, includeNextUp: Bool = true, libraryOnly: Bool = true,
+                isNuvio: Bool = false) {
+        self.isNuvio = isNuvio
         self.library = library
         self.metadata = metadata
         self.titleRevision = titleRevision
         self.cache = cache
         self.includeNextUp = includeNextUp
         self.libraryOnly = libraryOnly
-        scope = library.map { StartupCache.Scope(session: $0.session) } ?? .publicDiscovery
+        scope = isNuvio ? .nuvio(Self.nuvioProfile?() ?? "") : library.map { StartupCache.Scope(session: $0.session) } ?? .publicDiscovery
     }
 
     /// Publishes the disk snapshot before any network work.
@@ -107,7 +117,7 @@ public final class HomeStore {
     public func load(force: Bool = false) async {
         guard isActive else { return }
         await restore()
-        if !force, let updatedAt, updatedAt.timeIntervalSinceNow > (library == nil ? -300 : -60) {
+        if !force, let updatedAt, updatedAt.timeIntervalSinceNow > (library == nil && !isNuvio ? -300 : -60) {
             // a recent snapshot skips the network, but rows saved before
             // their card art was found still fill it in now.
             if let content { Task { await prefetchCardArtwork(content, deadline: .zero) } }
@@ -124,7 +134,9 @@ public final class HomeStore {
         error = nil
         defer { if generation == request { isRefreshing = false } }
         do {
-            var result = if let library {
+            var result = if isNuvio, let source = Self.nuvioSource {
+                try await source(metadata)
+            } else if let library {
                 try await library.loadLibraryHome(metadata: metadata, cached: content, includeNextUp: includeNextUp,
                                                   libraryOnly: libraryOnly)
             } else {
@@ -149,10 +161,24 @@ public final class HomeStore {
         } catch {
             guard generation == request, !Task.isCancelled else { return }
             self.error = error.localizedDescription
+            // the rows made here don't need the server.
+            refreshExtraSections()
         }
     }
 
+    /// Nuvio mode: the new list after something was watched.
+    public func setContinueWatching(_ entries: [ContinueWatchingEntry]) {
+        guard isActive, content != nil, content?.continueWatching != entries else { return }
+        content?.continueWatching = entries
+        Task { await persist() }
+    }
+
     public func removeFromContinueWatching(_ entry: ContinueWatchingEntry) async throws {
+        if isNuvio {
+            Self.nuvioRemove?(entry)
+            await remove(entry, since: generation)
+            return
+        }
         guard isActive, let library else { return }
         let request = generation
         _ = try await library.removeFromContinueWatching(itemID: entry.playableItem.id)

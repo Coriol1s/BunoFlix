@@ -28,7 +28,7 @@ struct SearchView: View {
     var body: some View {
         let discovery = DiscoveryRequest(revision: model.metadataSettings.titleRevision, attempt: discoveryAttempt)
         let request = SearchRequest(term: term, discoveryRevision: discovery.revision,
-                                    service: model.service.map(ObjectIdentifier.init), attempt: searchAttempt)
+                                    service: library.map(ObjectIdentifier.init), attempt: searchAttempt)
         GeometryReader { proxy in
             let layout = SearchLayout(metrics: LayoutMetrics(size: proxy.size), textScale: textScale)
             VStack(spacing: 0) {
@@ -39,7 +39,10 @@ struct SearchView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.m) {
                         #if os(iOS)
-                        if term.isEmpty, seerr?.session != nil {
+                        if model.nuvioMode {
+                            NuvioSearchRails(term: term, width: layout.cardWidth, gap: layout.gap) { editing = false }
+                        }
+                        if term.isEmpty, seerr?.session != nil, !model.nuvioMode {
                             VStack(alignment: .leading, spacing: Spacing.xxl) {
                                 SeerrRail(title: "Trending series", items: hub.trendingShows(), gutter: 0,
                                           loading: hub.loadingDiscover, width: layout.cardWidth) { open($0) }
@@ -54,7 +57,7 @@ struct SearchView: View {
                             }
                             .padding(.bottom, Spacing.xl)
                         }
-                        if !term.isEmpty, hub.searchTerm == term {
+                        if !term.isEmpty, hub.searchTerm == term, !model.nuvioMode {
                             let extra = hub.searchResults.filter { $0.state != .available }
                             SeerrRail(title: "Request from Seerr", items: extra, gutter: 0, width: layout.cardWidth) { open($0) }
                                 .padding(.bottom, Spacing.l)
@@ -95,18 +98,18 @@ struct SearchView: View {
         .background(Palette.background)
         .task(id: discovery) { await loadDiscovery(discovery) }
         #if os(iOS)
-        .task(id: seerr?.revision ?? 0) { await hub.loadDiscover(seerr) }
-        .task(id: term) { await hub.search(seerr, term: term) }
+        .task(id: seerr?.revision ?? 0) { if !model.nuvioMode { await hub.loadDiscover(seerr) } }
+        .task(id: term) { if !model.nuvioMode { await hub.search(seerr, term: term) } }
         .sheet(item: $requestItem) { item in BunoRequestSheet(item: item) }
         #endif
         .task(id: request) {
             guard lastSearch != request else { return }
-            await store.search(request.term, metadata: model.metadataSettings.client, library: model.service)
+            await store.search(request.term, metadata: model.metadataSettings.client, library: library)
             if !Task.isCancelled { lastSearch = request }
         }
         .onChange(of: term) { scrollPosition.scrollTo(edge: .top) }
         .onChange(of: router.tab) { _, tab in
-            if tab != .search { editing = false }
+            if !tab.isSearch { editing = false }
         }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
@@ -116,6 +119,8 @@ struct SearchView: View {
         .accessibilityIdentifier("search")
     }
 
+    /// Nuvio mode searches without the library.
+    private var library: JellyfinService? { model.nuvioMode ? nil : model.service }
     private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     #if os(iOS)
@@ -367,7 +372,7 @@ struct SearchView: View {
                 }
                 Button("Browse titles") {
                     editing = false
-                    router.tab = .home
+                    router.goHome()
                 }
                 .navigatorButton(.secondary)
                 .accessibilityIdentifier("search-browse")

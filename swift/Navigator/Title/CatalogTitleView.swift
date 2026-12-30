@@ -26,6 +26,11 @@ struct CatalogTitleView: View {
     @State private var shownLogo: URL?
 
     var body: some View {
+        if model.nuvioMode {
+            // the catalog page, with the library's copy offered beside it.
+            TitleScreen(catalog: entry, access: .nuvio, artwork: artwork, libraryItem: libraryItem) {}
+                .task(id: model.service.map { ObjectIdentifier($0) }) { await resolveLibraryItem() }
+        } else
         // A title prefetching already found in the library opens as the
         // library page from the first frame.
         if let libraryItem = libraryItem ?? TitlePrefetch.shared.libraryItem(for: entry.title, service: model.service) {
@@ -57,6 +62,13 @@ struct CatalogTitleView: View {
     }
 
     private func resolveLibraryItem() async {
+        if model.nuvioMode {
+            guard AddonTitles.isIMDb(entry.title.id), let service = model.service,
+                  case let .available(id)? = try? await service.libraryAvailability(for: entry),
+                  let item = try? await service.loadItem(id: id), !Task.isCancelled else { return }
+            libraryItem = item
+            return
+        }
         guard let service = model.service else {
             availability = nil
             failed = false

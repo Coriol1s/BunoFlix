@@ -26,6 +26,9 @@ public actor StartupCache {
 
         public static let publicDiscovery = Scope(server: nil, userID: nil)
 
+        /// Nuvio mode's Home, one per Nuvio profile.
+        public static func nuvio(_ profile: String) -> Scope { Scope(server: URL(string: "nuvio://home"), userID: profile) }
+
         public init(session: StoredSession) {
             var server = URLComponents(url: session.server, resolvingAgainstBaseURL: false)
             server?.user = nil

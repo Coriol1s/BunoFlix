@@ -186,7 +186,7 @@ struct HeroCarousel: View {
         // carousel reads as "next slide".
         HStack(spacing: Spacing.m) {
             Button {
-                if model.service == nil {
+                if model.service == nil, !model.nuvioMode {
                     signIn()
                 } else {
                     Task { await play() }
@@ -288,6 +288,19 @@ struct HeroCarousel: View {
     }
 
     private func play() async {
+        if model.nuvioMode {
+            guard !resolving else { return }
+            haptics.play(.impact)
+            resolving = true
+            defer { resolving = false }
+            let shown = merged(current)
+            guard let target = await NuvioCatalog.playTarget(shown.homeItem, metadata: model.metadataSettings.client) else {
+                playError = "Couldn't find an episode to play."
+                return
+            }
+            router.open(.player(target, artwork: .catalog(shown.title)))
+            return
+        }
         guard let service = model.service, !resolving else { return }
         let item = current.homeItem
         // The hero's catalog artwork stands in for the library's on the

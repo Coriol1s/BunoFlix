@@ -82,8 +82,8 @@ final class BunoNetwork {
             await BunoConfig.shared.pull()
             await checkFailover(model: model)
             await BunoMoonbase.shared.ping(jellyfin: jf)
-            await syncMetadataKey(model: model)
         }
+        await syncMetadataKey(model: model)
         await autoConnectSeerr(seerr: seerr)
         startMonitorIfNeeded()
     }

@@ -43,6 +43,14 @@ public enum SkipSegmentLoader {
         )
     }
 
+    /// Segments from the online sources alone, for a video that isn't in
+    /// the library.
+    public static func segments(query: SkipTimingQuery, preferences: PlaybackPreferenceValues,
+                                providers: [any SkipTimingLookup]) -> AsyncStream<[SkipSegment]> {
+        segments(durationSeconds: query.durationSeconds, preferences: preferences, providers: providers,
+                 jellyfin: nil, query: { query })
+    }
+
     /// The loader with its sources passed in, for tests.
     static func segments(durationSeconds: Double,
                          preferences: PlaybackPreferenceValues,

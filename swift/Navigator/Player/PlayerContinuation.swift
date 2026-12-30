@@ -34,6 +34,8 @@ struct PreparedEpisode {
     /// A session asked for with AetherEngine's device profile.
     var session: PlaybackSession?
     var segments: [SkipSegment]?
+    /// Set when the next episode comes from an addon or plugin.
+    var nuvio: NuvioPlayback?
 }
 
 /// What the Up Next card shows.

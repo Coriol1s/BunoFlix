@@ -58,12 +58,11 @@ jobs:
       - name: Resolve & patch jellyfin-sdk-swift for Xcode 26.3
         run: |
           SOCK="$SPM_CHECKOUTS/checkouts/jellyfin-sdk-swift/Sources/JellyfinSocket/JellyfinSocket.swift"
-          if [ ! -f "$SOCK" ]; then
-            xcodebuild -resolvePackageDependencies \
-              -project swift/Navigator.xcodeproj -scheme Navigator \
-              -derivedDataPath "$DERIVED_DATA" \
-              -clonedSourcePackagesDirPath "$SPM_CHECKOUTS"
-          fi
+          # every time: a cache from before a package was added lacks it.
+          xcodebuild -resolvePackageDependencies \
+            -project swift/Navigator.xcodeproj -scheme Navigator \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath "$SPM_CHECKOUTS"
           if [ -f "$SOCK" ]; then
             sed -i '' 's/any Error?/(any Error)?/g' "$SOCK"
           fi

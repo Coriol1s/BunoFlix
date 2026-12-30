@@ -164,7 +164,7 @@ struct PlayerDrawer: View {
                 .foregroundStyle(.white.opacity(0.65))
                 .padding(12)
         }
-        if model.live == nil { BunoSubDLDrawerSection(model: model) }
+        if model.live == nil, model.nuvio == nil { BunoSubDLDrawerSection(model: model) }
         // last, so the track lists keep their places; timing is the rarer change
         PlayerTimingSection(model: model, engine: engine)
     }

@@ -47,6 +47,20 @@ public struct LibraryUserData: Hashable, Codable, Sendable {
     public let progress: Double?
     public let lastPlayed: Date?
 
+    public static let none = LibraryUserData(positionSeconds: 0, durationSeconds: 0, isPlayed: false)
+
+    /// Progress kept outside Jellyfin.
+    public init(positionSeconds: Double, durationSeconds: Double, isPlayed: Bool) {
+        self.isPlayed = isPlayed
+        isFavorite = false
+        likes = nil
+        playCount = nil
+        unplayedCount = nil
+        self.positionSeconds = isPlayed ? 0 : positionSeconds
+        progress = !isPlayed && durationSeconds > 0 && positionSeconds > 0 ? min(1, positionSeconds / durationSeconds) : nil
+        lastPlayed = nil
+    }
+
     init(_ user: UserItemDataDto?) {
         isPlayed = user?.isPlayed == true
         isFavorite = user?.isFavorite == true

@@ -45,7 +45,13 @@ public final class AppModel {
     }
 
     public static let homeLibraryOnlyKey = "navigator.home.libraryOnly"
-    public private(set) var homeStore = HomeStore()
+    /// The Home on screen: the library's, or Nuvio mode's.
+    public var homeStore: HomeStore { nuvioMode ? nuvioHome : libraryHome }
+    private var libraryHome = HomeStore()
+    private var nuvioHome = HomeStore(isNuvio: true)
+    /// BunoFlix: the app shows Nuvio mode. Both Homes stay, so switching
+    /// back and forth keeps what each had.
+    public var nuvioMode = false
 
     private let keychain: KeychainStore
     private let clientInfo: JellyfinService.ClientInfo
@@ -58,7 +64,10 @@ public final class AppModel {
         homeLibraryOnly = defaults.object(forKey: Self.homeLibraryOnlyKey) as? Bool ?? true
         // A new provider or token changes the titles, so Home loads them again
         // under the new revision instead of showing the old provider's cache.
-        metadataSettings.onTitleRevisionChange = { [weak self] in self?.reloadHome() }
+        metadataSettings.onTitleRevisionChange = { [weak self] in
+            self?.reloadHome()
+            self?.reloadNuvioHome()
+        }
     }
 
     /// A stable per-install device ID. Jellyfin uses it to manage sessions.
@@ -72,13 +81,14 @@ public final class AppModel {
     public func restore() {
         guard phase == .launching else { return }
         metadataSettings.restore()
+        reloadNuvioHome()
         if let session = try? keychain.load() {
             service = JellyfinService(session: session, clientInfo: clientInfo)
-            homeStore = makeHomeStore(library: service)
+            libraryHome = makeHomeStore(library: service)
             phase = .signedIn
             loadAccount()
         } else {
-            homeStore = makeHomeStore(library: nil)
+            libraryHome = makeHomeStore(library: nil)
             phase = .signedOut
         }
     }
@@ -94,9 +104,15 @@ public final class AppModel {
     /// BunoFlix: rebuilds Home after a setting that changes what it loads.
     public func reloadHomeRows() { reloadHome() }
 
+    /// Starts Nuvio mode's Home over, as for another profile.
+    public func reloadNuvioHome() {
+        nuvioHome.retire()
+        nuvioHome = HomeStore(metadata: metadataSettings.client, titleRevision: metadataSettings.titleRevision, isNuvio: true)
+    }
+
     private func reloadHome() {
-        homeStore.retire()
-        homeStore = makeHomeStore(library: service)
+        libraryHome.retire()
+        libraryHome = makeHomeStore(library: service)
     }
 
     public func signIn(address: String, username: String, password: String) async throws {
@@ -140,7 +156,7 @@ public final class AppModel {
     private func adopt(_ session: StoredSession) throws {
         try keychain.save(session)
         service = JellyfinService(session: session, clientInfo: clientInfo)
-        homeStore = makeHomeStore(library: service)
+        libraryHome = makeHomeStore(library: service)
         homeState = .idle
         phase = .signedIn
         loadAccount()
@@ -187,10 +203,10 @@ public final class AppModel {
     public func signOutReportingFailure() async throws {
         let current = service
         try keychain.delete()
-        let previousHome = homeStore
+        let previousHome = libraryHome
         service = nil
         account = nil
-        homeStore = makeHomeStore(library: nil)
+        libraryHome = makeHomeStore(library: nil)
         homeState = .idle
         phase = .signedOut
         await previousHome.clear()

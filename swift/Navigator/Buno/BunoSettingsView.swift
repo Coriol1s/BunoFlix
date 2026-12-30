@@ -21,8 +21,9 @@ struct BunoSettingsView: View {
     @State private var qbitTesting = false
     @State private var dispatcharrTestMessage = ""
     @State private var dispatcharrTesting = false
-    @State private var mlTestMessage = ""
-    @State private var mlTesting = false
+    @State private var tasteMessage = ""
+    @State private var tasteTesting = false
+    @State private var modelTraining = false
     /// The settings as the page opened, to apply what changed on the way out.
     @State private var opened: (rows: String, tmdb: String, seerr: String)?
 
@@ -45,7 +46,8 @@ struct BunoSettingsView: View {
         Form {
             syncSection
             autoSignInSection
-            mlSection
+            tasteSection
+            modelSection
             apiKeysSection
             geminiSection
             traktSection
@@ -219,36 +221,66 @@ struct BunoSettingsView: View {
         .groupedRows()
     }
 
-    private var mlSection: some View {
+    private var tasteSection: some View {
         Section {
-            plainRow("Server address", placeholder: "http://bhopalka-home:8099", text: saved($config.mlUrl))
-            keyRow("Token", text: saved($config.mlToken))
+            plainRow("GitHub repository", placeholder: "you/bunoflix-taste", text: saved($config.tasteRepo))
+            keyRow("Access token", text: saved($config.tasteToken))
             Button {
-                guard !mlTesting else { return }
-                mlTesting = true
-                mlTestMessage = ""
+                guard !tasteTesting else { return }
+                tasteTesting = true
+                tasteMessage = ""
                 haptics.play(.selection)
                 Task {
-                    defer { mlTesting = false }
-                    mlTestMessage = await BunoRanker.shared.testML()
+                    defer { tasteTesting = false }
+                    tasteMessage = await BunoTaste.shared.testGit()
                 }
             } label: {
                 HStack {
-                    Text("Test the ML server")
+                    Text("Test and sync now")
                     Spacer()
-                    if mlTesting { ProgressView().controlSize(.small) }
+                    if tasteTesting { ProgressView().controlSize(.small) }
                 }
             }
-            let status = mlTestMessage.isEmpty ? BunoRanker.shared.mlStatus : mlTestMessage
+            .disabled(config.tasteRepo.bunoTrim.isEmpty || config.tasteToken.bunoTrim.isEmpty)
+            let status = tasteMessage.isEmpty ? BunoTaste.shared.gitStatus : tasteMessage
             if !status.isEmpty {
                 Text(status)
                     .font(TypeRole.rowDetail.font)
                     .foregroundStyle(Palette.mutedForeground)
             }
         } header: {
-            ListHeader("ML Server")
+            ListHeader("Taste sync")
         } footer: {
-            ListFooter("Optional. Your own server scores titles for the Home rows. Without it, the model on this device does.")
+            ListFooter("Keeps what your devices learn about your taste in a private GitHub repository. Only the taste log goes there, never keys or passwords. The token needs just that repository, with Contents set to Read and write. It stays on this device, so add it on each one.")
+        }
+        .groupedRows()
+    }
+
+    private var modelSection: some View {
+        Section {
+            Text(BunoTaste.shared.modelSummary)
+                .font(TypeRole.rowDetail.font)
+                .foregroundStyle(Palette.mutedForeground)
+            Button {
+                guard !modelTraining else { return }
+                modelTraining = true
+                haptics.play(.selection)
+                Task {
+                    defer { modelTraining = false }
+                    await BunoTaste.shared.trainIfDue(force: true)
+                    BunoRanker.shared.clearCache()
+                }
+            } label: {
+                HStack {
+                    Text("Train now")
+                    Spacer()
+                    if modelTraining { ProgressView().controlSize(.small) }
+                }
+            }
+        } header: {
+            ListHeader("Ranking model")
+        } footer: {
+            ListFooter("Learns on this device from what you finish, drop, open and mark Not Interested, in BunoFlix and Nuvio, on Trakt and on Simkl. It trains again by itself once a day when there is something new, and a new model replaces the old one only when it predicts better.")
         }
         .groupedRows()
     }

@@ -83,7 +83,7 @@ struct MainTabView: View {
             // the search role on ios: ios 26 gives search its own circle at the
             // trailing end of the bar, apart from the places, as apple's apps do.
             // apple tv keeps a plain tab, so its top bar does not change.
-            Tab(value: AppTab.search, role: searchRole) {
+            Tab(value: AppTab.search, role: AppTab.searchRole(wide: isWide)) {
                 TabStack(tab: .search) { SearchView() }
             } label: {
                 TabLabel(tab: .search, selected: router.tab == .search)
@@ -122,20 +122,30 @@ struct MainTabView: View {
     }
 }
 
-extension MainTabView {
+extension AppTab {
     /// The role that sets Search apart at the end of the bar. iOS 26 does it
     /// for the search role; iOS 27 keeps a search tab in line with the others
     /// and sets apart the prominent role instead, so that role is used there.
     /// On iPad the search role already puts Search at the trailing end of
     /// the top bar, and the prominent role would keep it in the tab group.
-    private var searchRole: TabRole? {
+    static func searchRole(wide: Bool) -> TabRole? {
         #if os(iOS)
         #if compiler(>=6.4)
-        if #available(iOS 27, *), sizeClass != .regular { return .prominent }
+        if #available(iOS 27, *), !wide { return .prominent }
         #endif
         return .search
         #else
         nil
+        #endif
+    }
+}
+
+extension MainTabView {
+    private var isWide: Bool {
+        #if os(iOS)
+        sizeClass == .regular
+        #else
+        true
         #endif
     }
 
@@ -160,7 +170,7 @@ extension MainTabView {
 
 /// The tab's symbol and title. The symbol variant is set explicitly, because
 /// the system would otherwise fill every tab icon.
-private struct TabLabel: View {
+struct TabLabel: View {
     let tab: AppTab
     let selected: Bool
 
@@ -172,7 +182,7 @@ private struct TabLabel: View {
 
 /// One tab's navigation stack. It owns the tab's zoom namespace and maps
 /// every pushed `RoutePush` to its screen.
-private struct TabStack<Root: View>: View {
+struct TabStack<Root: View>: View {
     @Environment(AppRouter.self) private var router
     @Namespace private var zoom
 

@@ -29,20 +29,29 @@ enum BunoRows {
         }
     }
 
-    static func buildSections(service: JellyfinService, index: JellyfinLibraryIndex?) async -> [CatalogSection] {
-        let jf = BunoJellyfin(session: service.session)
-        BunoConfig.shared.jellyfin = jf
-        BunoTaste.shared.jellyfin = jf
+    /// `service` is nil in Nuvio mode, which has no library. The rows are the
+    /// same ones, and a server that doesn't answer isn't waited for.
+    static func buildSections(service: JellyfinService?, index: JellyfinLibraryIndex?) async -> [CatalogSection] {
+        BunoTaste.shared.load()
+        async let git: Void = BunoTaste.shared.syncGit()
+        let known = service.map { BunoJellyfin(session: $0.session) } ?? BunoRanker.shared.jellyfin
+        var jf: BunoJellyfin?
+        if let known, await BunoNetwork.firstReachable([known.base], path: "/System/Info/Public", timeout: 4) != nil { jf = known }
         BunoRanker.shared.jellyfin = jf
-
-        await BunoConfig.shared.pull()
-        await BunoTaste.shared.pull()
+        BunoTaste.shared.jellyfin = jf
+        if let jf {
+            BunoConfig.shared.jellyfin = jf
+            await BunoConfig.shared.pull()
+            await BunoTaste.shared.pull()
+        }
+        await git
 
         guard BunoConfig.shared.hasTmdb else { return [] }
         loadCache()
 
         // Moonbase's row loads beside the others, so it does not hold Home up.
-        let moonbase = Task {
+        let moonbase = Task { () -> [CatalogSection] in
+            guard service != nil, let jf else { return [] }
             await BunoMoonbase.shared.ping(jellyfin: jf)
             return await BunoMoonbaseExtras.shared.loadExtraHomeSections(index: index)
         }
@@ -116,7 +125,7 @@ enum BunoRows {
         sections.append(contentsOf: await moonbase.value)
         var ownedIDs = Set<String>()
         let owned = sections.flatMap(\.items).compactMap(\.libraryItemID).filter { ownedIDs.insert($0).inserted }
-        Task { await BunoMoonbaseExtras.shared.refreshBadges(for: owned) }
+        if jf != nil { Task { await BunoMoonbaseExtras.shared.refreshBadges(for: owned) } }
 
         return sections
     }

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A1B2C3D40000000000000101 /* NavigatorKit in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D40000000000000501 /* NavigatorKit */; };
 		A1B2C3D40000000000000102 /* NavigatorPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D40000000000000503 /* NavigatorPlayer */; };
+		A1B2C3D40000000000000103 /* NuvioKit in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D40000000000000505 /* NuvioKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +60,7 @@
 			files = (
 				A1B2C3D40000000000000101 /* NavigatorKit in Frameworks */,
 				A1B2C3D40000000000000102 /* NavigatorPlayer in Frameworks */,
+				A1B2C3D40000000000000103 /* NuvioKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +114,7 @@
 			packageProductDependencies = (
 				A1B2C3D40000000000000501 /* NavigatorKit */,
 				A1B2C3D40000000000000503 /* NavigatorPlayer */,
+				A1B2C3D40000000000000505 /* NuvioKit */,
 			);
 			productName = Navigator;
 			productReference = A1B2C3D40000000000000201 /* Navigator.app */;
@@ -169,6 +172,7 @@
 			packageReferences = (
 				A1B2C3D40000000000000502 /* XCLocalSwiftPackageReference "Packages/NavigatorKit" */,
 				A1B2C3D40000000000000504 /* XCLocalSwiftPackageReference "Packages/NavigatorPlayer" */,
+				A1B2C3D40000000000000506 /* XCLocalSwiftPackageReference "Packages/NuvioKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1B2C3D40000000000000402 /* Products */;
@@ -417,6 +421,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/NavigatorPlayer;
 		};
+		A1B2C3D40000000000000506 /* XCLocalSwiftPackageReference "Packages/NuvioKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/NuvioKit;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -427,6 +435,10 @@
 		A1B2C3D40000000000000503 /* NavigatorPlayer */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = NavigatorPlayer;
+		};
+		A1B2C3D40000000000000505 /* NuvioKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NuvioKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

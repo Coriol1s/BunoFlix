@@ -1,9 +1,11 @@
 import Foundation
+import NuvioKit
 
 /// What BunoFlix has learned from how you use it: titles you opened or
 /// dismissed, how often each was shown, and a small logistic model over
-/// title features. Saved here and on your Jellyfin profile, in the same
-/// shape as the Flutter app, so both apps share one taste.
+/// title features. Saved here, on your Jellyfin profile in the same shape as
+/// the Flutter app, and in your private GitHub repository when you add one.
+/// BunoFlix and Nuvio mode share it.
 @MainActor
 final class BunoTaste {
     static let shared = BunoTaste()
@@ -28,17 +30,37 @@ final class BunoTaste {
     private var lastPull: Date?
     private var pushTask: Task<Void, Never>?
     var jellyfin: BunoJellyfin?
+    /// When the log was last cleared, so an older copy doesn't bring it back.
+    private var cleared = 0
+    private(set) var gitStatus = ""
+
+    // The ranking model, trained here from the log.
+    private var trained = Trained()
+    private var training = false
+
+    private struct Trained: Codable {
+        var model: TasteModel?
+        var keys: Set<String> = []
+        var tried = Date.distantPast
+        /// What the last training learned from, to tell when there is more.
+        var lessons = 0
+    }
 
     private init() {}
 
     private static let localKey = "buno.taste.v1"
     private static let metaKey = "buno.taste.meta.v1"
+    private static let modelKey = "buno.taste.model.v1"
+    private static let gitFile = "taste.json"
 
     func load() {
         guard !loaded else { return }
         loaded = true
         let d = UserDefaults.standard
-        if let raw = d.string(forKey: Self.localKey), let j = BunoJSON.object(Data(raw.utf8)) { _ = merge(j) }
+        if let raw = d.string(forKey: Self.localKey), let j = BunoJSON.object(Data(raw.utf8)) {
+            cleared = BunoJSON.int(j["cleared"]) ?? 0
+            _ = merge(j)
+        }
         if let raw = d.string(forKey: Self.metaKey), let m = BunoJSON.object(Data(raw.utf8)) {
             for (k, v) in m[obj: "titles"] ?? [:] { titles[k] = "\(v)" }
             anime.formUnion((m[arr: "anime"]).compactMap { $0 as? String })
@@ -46,6 +68,7 @@ final class BunoTaste {
             seedKeys = m[arr: "seeds"].compactMap { $0 as? String }
             for (k, v) in m[obj: "langs"] ?? [:] { langs[k] = "\(v)" }
         }
+        if let data = d.data(forKey: Self.modelKey), let saved = try? JSONDecoder().decode(Trained.self, from: data) { trained = saved }
     }
 
     static func key(kind: String, tmdb: Int?) -> String? {
@@ -155,10 +178,21 @@ final class BunoTaste {
 
     private func toJSON() -> JSONObject {
         ["v": 1, "opened": opened, "dismissed": dismissed, "shown": shown, "ipos": ipos, "ineg": ineg,
-         "w": w, "wn": wn, "feats": feats, "learned": learned]
+         "w": w, "wn": wn, "feats": feats, "learned": learned, "cleared": cleared]
     }
 
-    private func merge(_ j: JSONObject) -> Bool {
+    /// `minding` reads the time of the last clear, which only this app's
+    /// own copies have: a newer one empties this log first, and an older
+    /// copy is left alone.
+    private func merge(_ j: JSONObject, minding clears: Bool = true) -> Bool {
+        if clears {
+            let theirs = BunoJSON.int(j["cleared"]) ?? 0
+            if theirs < cleared { return false }
+            if theirs > cleared {
+                empty()
+                cleared = theirs
+            }
+        }
         var changedAny = false
         func fold(_ field: String, _ into: inout [String: Int]) {
             for (k, v) in j[obj: field] ?? [:] {
@@ -186,7 +220,7 @@ final class BunoTaste {
     private func trim(_ name: String) {
         func cut(_ m: inout [String: Int]) {
             guard m.count > 500 else { return }
-            m = Dictionary(uniqueKeysWithValues: m.sorted { $0.value > $1.value }.prefix(500).map { ($0.key, $0.value) })
+            m = Dictionary(uniqueKeysWithValues: m.sorted { ($0.value, $0.key) > ($1.value, $1.key) }.prefix(500).map { ($0.key, $0.value) })
         }
         switch name {
         case "opened": cut(&opened)
@@ -234,21 +268,147 @@ final class BunoTaste {
         if !force, let lastPull, Date().timeIntervalSince(lastPull) < 600 { return }
         lastPull = Date()
         if let raw = await jf.customPref("bunoflix-taste", key: "taste"),
-           let j = BunoJSON.object(Data(raw.utf8)), merge(j) {
+           let j = BunoJSON.object(Data(raw.utf8)), merge(j, minding: false) {
             saveLocal()
         }
     }
 
     func push() async {
-        guard let jf = jellyfin else { return }
-        await pull(force: true)
-        await jf.saveCustomPref("bunoflix-taste", key: "taste", value: BunoJSON.encode(toJSON()))
+        async let git: Void = syncGit(force: true)
+        if let jf = jellyfin {
+            await pull(force: true)
+            await jf.saveCustomPref("bunoflix-taste", key: "taste", value: BunoJSON.encode(toJSON()))
+        }
+        await git
     }
 
     func clear() async {
-        opened = [:]; dismissed = [:]; shown = [:]; ipos = [:]; ineg = [:]
-        w = [:]; wn = 0; feats = [:]; learned = []; learnedSet = []
+        empty()
+        cleared = now
         saveLocal()
         await jellyfin?.saveCustomPref("bunoflix-taste", key: "taste", value: BunoJSON.encode(toJSON()))
+        await syncGit(force: true)
+    }
+
+    private func empty() {
+        opened = [:]; dismissed = [:]; shown = [:]; ipos = [:]; ineg = [:]
+        w = [:]; wn = 0; feats = [:]; learned = []; learnedSet = []
+        trained = Trained()
+        UserDefaults.standard.removeObject(forKey: Self.modelKey)
+    }
+
+    // MARK: GitHub
+
+    private var gitTask: Task<Void, Never>?
+    private var lastGit: Date?
+    private var gitText: String?
+
+    private var repository: TasteRepository {
+        TasteRepository(repository: BunoConfig.shared.tasteRepo, token: BunoConfig.shared.tasteToken)
+    }
+
+    /// Reads the repository's copy, joins it with this one, and saves the
+    /// result back when it differs.
+    func syncGit(force: Bool = false) async {
+        guard repository.isSetUp else { return }
+        if !force, let lastGit, Date().timeIntervalSince(lastGit) < 600 { return }
+        // one at a time: a later call waits, then runs with what is newest.
+        let before = gitTask
+        let task = Task {
+            await before?.value
+            await joinGit()
+        }
+        gitTask = task
+        await task.value
+    }
+
+    private func joinGit() async {
+        lastGit = Date()
+        let repository = repository
+        do {
+            for attempt in 0..<4 {
+                let copy = try await repository.read(Self.gitFile)
+                if let copy, let theirs = BunoJSON.object(Data(copy.text.utf8)), merge(theirs) { saveLocal() }
+                let mine = toJSON()
+                if let copy, let theirs = BunoJSON.object(Data(copy.text.utf8)), Self.gist(theirs) == Self.gist(mine) { break }
+                if copy == nil { try await repository.check() }
+                do {
+                    try await repository.write(Self.gitFile, BunoJSON.encode(mine), over: copy?.version)
+                    break
+                } catch TasteRepository.Failure.conflict where attempt < 3 {
+                    try await Task.sleep(for: .milliseconds(Int.random(in: 300...1200)))
+                }
+            }
+            gitStatus = "Synced at \(Date().formatted(date: .omitted, time: .shortened))."
+        } catch {
+            gitStatus = error.localizedDescription
+        }
+    }
+
+    /// What makes two copies the same: the rest follows from it, or is only
+    /// in another order.
+    private static func gist(_ j: JSONObject) -> String {
+        var gist: JSONObject = ["learned": j[arr: "learned"].compactMap { $0 as? String }.sorted(), "cleared": BunoJSON.int(j["cleared"]) ?? 0]
+        for name in ["opened", "dismissed", "shown", "ipos", "ineg"] { gist[name] = j[obj: name] ?? [:] }
+        return BunoJSON.encode(gist)
+    }
+
+    /// Checks the repository and token, then syncs. For the Test button.
+    func testGit() async -> String {
+        do { try await repository.check() } catch {
+            gitStatus = error.localizedDescription
+            return gitStatus
+        }
+        await syncGit(force: true)
+        return gitStatus
+    }
+
+    // MARK: Ranking model
+
+    /// Each title as a lesson. What was said outright counts most.
+    private func lessons() -> [TasteModel.Example] {
+        var out: [String: TasteModel.Example] = [:]
+        func add(_ key: String, _ liked: Bool, _ weight: Double) {
+            guard out[key] == nil, let tokens = feats[key], !tokens.isEmpty else { return }
+            out[key] = .init(key: key, tokens: tokens.split(separator: " ").map(String.init), liked: liked, weight: weight)
+        }
+        for k in dismissed.keys { add(k, false, 3) }
+        for k in ineg.keys { add(k, false, 2) }
+        for k in opened.keys { add(k, true, 1) }
+        for k in ipos.keys { add(k, true, 0.7) }
+        for (k, n) in shown where n >= 3 { add(k, false, 0.5) }
+        return out.values.sorted { $0.key < $1.key }
+    }
+
+    /// Trains again when there is something new to learn, at most once a day.
+    func trainIfDue(force: Bool = false) async {
+        guard !training, force || Date().timeIntervalSince(trained.tried) > 86_400 else { return }
+        let examples = lessons()
+        guard force || examples.count != trained.lessons else { return }
+        training = true
+        defer { training = false }
+        let old = trained
+        let wasCleared = cleared
+        let model = await Task.detached(priority: .utility) { TasteModel.train(examples, old: old.model, oldKeys: old.keys) }.value
+        guard cleared == wasCleared else { return }
+        trained.tried = Date()
+        trained.lessons = examples.count
+        if let model {
+            trained.model = model
+            trained.keys = Set(examples.map(\.key))
+        }
+        if let data = try? JSONEncoder().encode(trained) { UserDefaults.standard.set(data, forKey: Self.modelKey) }
+    }
+
+    /// How likely the trained model thinks you'd pick this, or nil before
+    /// there is one.
+    func chance(_ tokens: [String]) -> Double? { trained.model?.score(tokens) }
+
+    var modelSummary: String {
+        if let model = trained.model {
+            return "Trained on this device from \(model.samples) titles on \(model.trained.formatted(date: .abbreviated, time: .omitted))."
+        }
+        let count = lessons().count
+        return "Not in use yet: it starts once it predicts your picks better than guessing. \(count) title\(count == 1 ? "" : "s") to learn from so far."
     }
 }

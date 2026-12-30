@@ -70,6 +70,16 @@ public struct ContinueWatchingEntry: Identifiable, Hashable, Codable, Sendable {
     public let positionSeconds: Double
     public let durationSeconds: Double
 
+    public init(entry: CatalogEntry, playableItem: MediaItem, coordinates: EpisodeCoordinates?, state: State,
+                positionSeconds: Double, durationSeconds: Double) {
+        self.entry = entry
+        self.playableItem = playableItem
+        self.coordinates = coordinates
+        self.state = state
+        self.positionSeconds = positionSeconds
+        self.durationSeconds = durationSeconds
+    }
+
     public var id: String { entry.id }
     public var caption: String? { coordinates?.code }
     public var progress: Double? { state == .resume && durationSeconds > 0 ? min(1, positionSeconds / durationSeconds) : nil }

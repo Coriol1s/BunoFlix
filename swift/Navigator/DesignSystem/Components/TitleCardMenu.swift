@@ -126,6 +126,19 @@ struct TitleCardMenu<Preview: View>: ViewModifier {
 
     private func play() async {
         guard !resolving, let item = target.item else { return }
+        if model.nuvioMode, target.catalog != nil || !NuvioCatalog.isLibraryID(item.id) {
+            haptics.play(.impact)
+            resolving = true
+            defer { resolving = false }
+            let shown = target.catalog?.title.mediaSummary ?? item
+            guard let playable = await NuvioCatalog.playTarget(shown, metadata: model.metadataSettings.client) else {
+                playError = "Couldn't find an episode to play."
+                return
+            }
+            onOpen?()
+            router.open(.player(playable, artwork: (target.catalog?.title ?? target.artworkTitle).map { PlayerArtwork.catalog($0) }))
+            return
+        }
         guard let service = model.service else {
             onOpen?()
             showsSignIn = true

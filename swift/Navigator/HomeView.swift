@@ -34,7 +34,7 @@ struct HomeView: View {
             let metrics = LayoutMetrics(container: proxy)
             let store = displayedStore
             ZStack {
-                HomeFeed(store: store, signedIn: model.service != nil && store === model.homeStore, metrics: metrics,
+                HomeFeed(store: store, signedIn: (model.service != nil || store.isNuvio) && store === model.homeStore, metrics: metrics,
                          topInset: proxy.safeAreaInsets.top, bottomInset: proxy.safeAreaInsets.bottom) {
                     showsSignIn = true
                 }
@@ -67,14 +67,14 @@ struct HomeView: View {
             if failed { finishLaunch() }
         }
         .task(id: model.phase) {
-            if model.phase == .signedOut, !offeredSignIn {
+            if model.phase == .signedOut, !offeredSignIn, !model.nuvioMode {
                 showsSignIn = true
             } else if model.phase == .signedIn {
                 showsSignIn = false
             }
         }
         .onChange(of: playback.request) { previous, current in
-            guard previous != nil, current == nil, model.phase == .signedIn else { return }
+            guard previous != nil, current == nil, model.phase == .signedIn, !model.nuvioMode else { return }
             Task { await model.homeStore.refresh() }
         }
         #if os(iOS)
@@ -247,7 +247,7 @@ private struct HomeFeed: View {
 
     private var resumeEntries: [ContinueWatchingEntry] {
         store.content?.continueWatching.filter {
-            ($0.state == .resume || (showNextUp && $0.state == .nextUp)) && !leaving.contains($0.id)
+            ($0.state == .resume || ((showNextUp || store.isNuvio) && $0.state == .nextUp)) && !leaving.contains($0.id)
         } ?? []
     }
 
@@ -288,7 +288,7 @@ private struct HomeFeed: View {
             HeroCarousel(items: featured, metrics: metrics, signIn: signIn)
         } else if store.error != nil {
             HomeMessage(
-                title: signedIn ? "Could not load your library" : "Featured titles are unavailable",
+                title: signedIn && !store.isNuvio ? "Could not load your library" : "Featured titles are unavailable",
                 message: "Check your connection and try again."
             ) {
                 Button("Try again") { Task { await store.refresh() } }
@@ -297,6 +297,8 @@ private struct HomeFeed: View {
             }
         } else if store.content == nil {
             HomeLoadingHero(metrics: metrics)
+        } else if store.isNuvio {
+            HomeMessage(title: "Nothing to show yet", message: "Add an addon with catalogs in the Addons tab.") { EmptyView() }
         } else {
             HomeMessage(
                 title: signedIn ? "Nothing in your library yet" : "Browse movies and TV shows",

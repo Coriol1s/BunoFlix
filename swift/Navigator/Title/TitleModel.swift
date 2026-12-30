@@ -1,4 +1,5 @@
 import NavigatorKit
+import NuvioKit
 import SwiftUI
 
 /// Everything one title page shows: the title's details, a show's seasons
@@ -43,6 +44,10 @@ final class TitleModel {
     /// The public catalog entry, for a title with no library item.
     let catalog: CatalogEntry?
     private(set) var loadingCatalog = false
+    /// Nuvio mode: watched marks, positions and the heart come from Nuvio.
+    let nuvio: Bool
+    /// The catalog title on screen, to draw again after a change.
+    private var shownCatalog: CatalogTitle?
     // parity: title.like
     private(set) var liked: Bool
     /// The library title uses the server's details only (Jellyfin source).
@@ -64,13 +69,15 @@ final class TitleModel {
     /// never move the rail.
     var railFocus: EpisodeCoordinates?
 
-    init(summary: MediaItem, episode: EpisodeCoordinates? = nil, catalog: CatalogEntry? = nil) {
+    init(summary: MediaItem, episode: EpisodeCoordinates? = nil, catalog: CatalogEntry? = nil, nuvio: Bool = false) {
+        self.nuvio = nuvio
         self.summary = summary
         self.catalog = catalog
         chosenSeason = episode?.season
         selectedEpisode = episode
         railFocus = episode
-        liked = LocalLikes.isLiked(kind: summary.kind, id: summary.id)
+        liked = nuvio ? NuvioStore.shared.isSaved(contentID: summary.id, isMovie: summary.kind == .movie)
+            : LocalLikes.isLiked(kind: summary.kind, id: summary.id)
         if let catalog {
             apply(catalog.title)
         } else if let saved = LibraryTitleMemory.saved[summary.id] {
@@ -165,7 +172,7 @@ final class TitleModel {
     /// once and stays until the server's copy reloads.
     var isWatched: Bool { watchedOverride ?? details?.userData.isPlayed ?? false }
     /// A library title with its details loaded can be marked watched.
-    var canMarkWatched: Bool { !isCatalog && details != nil }
+    var canMarkWatched: Bool { (!isCatalog || nuvio) && details != nil }
     private var watchedOverride: Bool?
 
     /// Marks the movie or series played or unplayed on the server, then
@@ -182,10 +189,31 @@ final class TitleModel {
         watchedOverride = nil
     }
 
+    /// Nuvio mode: marks the movie, or every episode that is out.
+    func setWatchedInNuvio(_ watched: Bool) {
+        guard let title = shownCatalog else { return }
+        let episodes: [CatalogEpisode?] = isSeries ? NuvioCatalog.released(title) : [nil]
+        NuvioStore.shared.setWatched(watched, episodes.compactMap { NuvioCatalog.title(for: NuvioCatalog.item(title, $0), tmdbID: title.tmdbID) })
+        refreshNuvio()
+    }
+
+    /// Draws Nuvio's marks and positions again.
+    func refreshNuvio() {
+        guard nuvio, let title = shownCatalog else { return }
+        let rating = details?.rottenTomatoesRating
+        apply(title)
+        details?.rottenTomatoesRating = rating
+        liked = NuvioStore.shared.isSaved(contentID: title.id, isMovie: !isSeries)
+    }
+
     // MARK: Likes
 
     func toggleLike() {
         liked.toggle()
+        if nuvio {
+            if let title = shownCatalog ?? catalog?.title { NuvioStore.shared.setSaved(liked, NuvioCatalog.saved(title)) }
+            return
+        }
         LocalLikes.set(liked, kind: summary.kind, id: summary.id)
     }
 
@@ -369,9 +397,10 @@ final class TitleModel {
             apply(CatalogTitle.merge(summary, cached) ?? summary)
             loadingCatalog = false
         }
-        async let fresh = try? metadata.title(kind: kind, imdbID: imdbID)
-        async let rating = try? metadata.rottenTomatoesRating(kind: kind, imdbID: imdbID)
-        guard var title = await fresh.flatMap({ CatalogTitle.merge(summary, $0) }), !Task.isCancelled else { return }
+        // tasks, not `async let`: leaving early with one still running can bring the app down.
+        let fresh = Task { await freshCatalog(kind: kind, id: imdbID, metadata: metadata) }
+        let rating = Task { try? await metadata.rottenTomatoesRating(kind: kind, imdbID: imdbID) }
+        guard let found = await fresh.value, var title = CatalogTitle.merge(summary, found), !Task.isCancelled else { return }
         if isSeries, let tmdbID = title.tmdbID,
            let aggregate = try? await metadata.seriesCast(tmdbID: tmdbID), !aggregate.isEmpty {
             let regular = title.people ?? []
@@ -379,7 +408,7 @@ final class TitleModel {
                                                  names: title.castNames ?? []) + regular.filter { $0.credit != "Actor" }
         }
         apply(title)
-        details?.rottenTomatoesRating = await rating
+        details?.rottenTomatoesRating = await rating.value
         loadingCatalog = false
         let loaded = title
         async let similar = try? metadata.related(to: loaded)
@@ -391,10 +420,30 @@ final class TitleModel {
         collection = await collected
     }
 
+    /// Nuvio's titles can have IDs only an addon knows.
+    private func freshCatalog(kind: CatalogKind, id: String, metadata: MetadataClient) async -> CatalogTitle? {
+        if nuvio { return await NuvioCatalog.title(id, isMovie: kind == .movie, metadata: metadata, fresh: true) }
+        return try? await metadata.title(kind: kind, imdbID: id)
+    }
+
     private func apply(_ title: CatalogTitle) {
-        details = TitleDetails(catalog: title, item: title.mediaSummary)
+        shownCatalog = title
+        if nuvio {
+            var state = isSeries ? (userData: LibraryUserData.none, duration: 0) : NuvioCatalog.state(title.id, nil)
+            if isSeries {
+                let released = NuvioCatalog.released(title)
+                let watched = !released.isEmpty && released.allSatisfy { NuvioCatalog.state(title.id, $0.coordinates).userData.isPlayed }
+                state.userData = LibraryUserData(positionSeconds: 0, durationSeconds: 0, isPlayed: watched)
+            }
+            details = TitleDetails(catalog: title, item: title.mediaSummary, userData: state.userData, durationSeconds: state.duration)
+        } else {
+            details = TitleDetails(catalog: title, item: title.mediaSummary)
+        }
         guard isSeries else { return }
-        let grouped = SeriesEpisode.catalogSeasons(title)
+        let grouped = nuvio ? SeriesEpisode.catalogSeasons(title) { NuvioCatalog.state(title.id, $0) } : SeriesEpisode.catalogSeasons(title)
+        if nuvio, let current = NuvioCatalog.currentEpisode(title)?.coordinates {
+            resume = grouped[current.season]?.first { $0.coordinates == current }
+        }
         episodesBySeason = grouped
         let listed = (title.seasons ?? []).filter { grouped[$0.number]?.isEmpty == false }
         seasons = listed.isEmpty ? (title.seasons ?? []) : listed

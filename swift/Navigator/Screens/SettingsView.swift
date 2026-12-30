@@ -22,6 +22,7 @@ struct SettingsView: View {
         Form {
             #if os(iOS)
             ListPageTitleRow()
+            AppModeSection()
             #endif
             JellyfinSection(showsSignIn: $showsSignIn)
 
@@ -75,7 +76,7 @@ struct SettingsView: View {
                 NavigationLink {
                     BunoSettingsView()
                 } label: {
-                    Label("Recommendations, ML Server & Keys", systemImage: "sparkles")
+                    Label("Recommendations & Keys", systemImage: "sparkles")
                 }
                 .accessibilityIdentifier("settings-bunoflix")
                 NavigationLink {
@@ -87,7 +88,7 @@ struct SettingsView: View {
             } header: {
                 ListHeader("BunoFlix")
             } footer: {
-                ListFooter("ML server, TMDB, SubDL, Gemini, Trakt, Simkl, ranking levers, server failover, Radarr/Sonarr, qBittorrent, Dispatcharr, Trakt calendar, and watch order.")
+                ListFooter("Taste sync, TMDB, SubDL, Gemini, Trakt, Simkl, ranking levers, server failover, Radarr/Sonarr, qBittorrent, Dispatcharr, Trakt calendar, and watch order.")
             }
             .groupedRows()
 
@@ -95,6 +96,9 @@ struct SettingsView: View {
             BunoLibrarySettingsSection()
 
             PlaybackSettingsSection()
+            #if os(iOS)
+            NuvioPlaybackSection()
+            #endif
 
             #if os(iOS)
             DownloadsSettingsSection()
@@ -102,6 +106,10 @@ struct SettingsView: View {
             #endif
 
             MetadataSettingsSection(settings: model.metadataSettings)
+
+            #if os(iOS)
+            HideNuvioSection()
+            #endif
 
             AboutSection()
 

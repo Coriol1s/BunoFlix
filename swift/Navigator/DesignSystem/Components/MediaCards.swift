@@ -627,7 +627,7 @@ struct ContinueCard: View {
         if UserDefaults.standard.string(forKey: "bunoflix.home.continueAction") == "details" {
             router.open(.title(for: item))
         } else {
-            router.open(.player(item))
+            router.open(.player(item, artwork: model.nuvioMode ? pageArtwork : nil))
         }
     }
 }

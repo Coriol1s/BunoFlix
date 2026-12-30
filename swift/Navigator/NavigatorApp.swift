@@ -1,4 +1,5 @@
 import NavigatorKit
+import NuvioKit
 import SwiftUI
 
 // parity: settings.liquid-glass
@@ -21,16 +22,19 @@ struct NavigatorApp: App {
             deviceName: UIDevice.current.name
         )
         BunoRows.install()
+        NuvioCatalog.install()
         let settings = AppSettings()
         let playback = PlaybackController()
         #if DEBUG
         // The synthetic download-lab app must not read or change the real
         // account's Keychain entry, even on a simulator that shares it.
         let keychain = DownloadLab.isEnabled ? KeychainStore(service: "app.navigator.apple.session.download-fixture") : KeychainStore()
-        _model = State(initialValue: AppModel(keychain: keychain, clientInfo: info))
+        let model = AppModel(keychain: keychain, clientInfo: info)
         #else
-        _model = State(initialValue: AppModel(clientInfo: info))
+        let model = AppModel(clientInfo: info)
         #endif
+        model.nuvioMode = AppModeStore.shared.mode == .nuvio
+        _model = State(initialValue: model)
         _settings = State(initialValue: settings)
         let haptics = HapticsService(settings: settings)
         _haptics = State(initialValue: haptics)
@@ -125,8 +129,12 @@ struct PlaybackRequest: Identifiable, Hashable {
     var sceneMatches: [BunoSceneMoment] = []
     /// Set for a live channel; `item` then only carries its ID and name.
     var live: LiveMatch?
+    /// Set when an addon's or plugin's source plays; `item` then carries the
+    /// title's names and numbers.
+    var nuvio: NuvioPlayback?
 
     var id: String {
+        if let nuvio { return "nuvio/\(nuvio.title.key)/\(nuvio.stream?.id ?? "")" }
         if let downloadID { return "download/\(downloadID.uuidString)" }
         return "\(item.id)/\(mediaSourceID ?? "")"
     }
@@ -141,6 +149,9 @@ struct RootView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
     @State private var wasSignedIn = false
+    #if os(iOS)
+    @State private var modes = AppModeStore.shared
+    #endif
 
     var body: some View {
         @Bindable var playback = playback
@@ -156,7 +167,13 @@ struct RootView: View {
                     MainTabView()
                 }
                 #else
-                MainTabView()
+                if modes.isChoosing {
+                    AppModeChooser().transition(.opacity)
+                } else if modes.mode == .nuvio {
+                    NuvioTabView().transition(.opacity)
+                } else {
+                    MainTabView().transition(.opacity)
+                }
                 #endif
             }
         }
@@ -203,6 +220,7 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase != .inactive { BunoNetwork.shared.sceneChanged(active: phase == .active) }
             if phase == .active {
+                Task { await NuvioTabView.wake() }
                 DownloadProgressSync.shared.flush(service: model.service, manager: DownloadManager.shared)
             }
         }
@@ -232,7 +250,12 @@ struct RootView: View {
             handleOpenURL(url)
         }
         .modifier(PlayerLaunchHook())
-        .fullScreenCover(item: $playback.request) { request in
+        #if os(iOS)
+        .sheet(item: $playback.sources, onDismiss: { playback.sourcesClosed() }) { request in
+            NuvioSourcesView(request: request)
+        }
+        #endif
+        .fullScreenCover(item: $playback.request, onDismiss: { playback.playerClosed() }) { request in
             PlayerScreen(request: request)
         }
     }
