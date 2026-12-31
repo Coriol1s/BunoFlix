@@ -234,6 +234,12 @@ public final class NuvioStore {
         set { settings.picker.maxResolution = newValue; saveSettings() }
     }
 
+    /// How the list of sources is sorted, the first counting most.
+    public var sourceSorts: [StreamPicker.Sort] {
+        get { settings.picker.sorts }
+        set { settings.picker.sorts = newValue; saveSettings() }
+    }
+
     // MARK: Addons
 
     public var addons: [InstalledAddon] { state.addons }
@@ -530,6 +536,11 @@ public final class NuvioStore {
 
     public func ranked(_ streams: [AddonStream], for title: NuvioTitle) -> [AddonStream] {
         settings.picker.ranked(streams, bingeGroup: state.releases[title.contentID])
+    }
+
+    /// The order the list of sources shows them in.
+    public func listed(_ streams: [AddonStream], for title: NuvioTitle) -> [AddonStream] {
+        settings.picker.listed(streams, bingeGroup: state.releases[title.contentID])
     }
 
     /// The best sources, found quickly: once one can play, slower addons get

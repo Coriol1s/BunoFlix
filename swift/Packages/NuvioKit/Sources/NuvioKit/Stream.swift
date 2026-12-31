@@ -112,10 +112,16 @@ public struct StreamFacts: Hashable, Codable, Sendable {
     public init(text: String, bytes: Double?) {
         let t = text.lowercased()
         func has(_ pattern: String) -> Bool { t.range(of: pattern, options: .regularExpression) != nil }
-        resolution = if has(#"\b(2160p?|4k|uhd)\b"#) { 2160 }
-            else if has(#"\b1440p?\b"#) { 1440 }
+        // a number counts before a word: "1080p UHD BluRay" is 1080p, and "DTS-HD" is sound.
+        resolution = if has(#"\b2160p\b"#) { 2160 }
+            else if has(#"\b1440p\b"#) { 1440 }
+            else if has(#"\b1080p\b"#) { 1080 }
+            else if has(#"\b720p\b"#) { 720 }
+            else if has(#"\b(576|540|480)p\b"#) { 480 }
+            else if has(#"\b(2160|4k|uhd)\b"#) { 2160 }
+            else if has(#"\b1440\b"#) { 1440 }
             else if has(#"\b(1080p?|fhd|full ?hd)\b"#) { 1080 }
-            else if has(#"\b(720p?|hd)\b"#) { 720 }
+            else if has(#"\b(720p?|(?<!dts[ ._-])hd)\b"#) { 720 }
             else if has(#"\b(576p?|540p?|480p?|sd)\b"#) { 480 }
             else if has(#"\b360p?\b"#) { 360 }
             else { nil }
@@ -162,6 +168,22 @@ public struct StreamFacts: Hashable, Codable, Sendable {
 /// Orders streams by what the person watches with, and learns from what
 /// played and what failed.
 public struct StreamPicker: Codable, Hashable, Sendable {
+    /// What the list of sources can be sorted by.
+    public enum Sort: String, Codable, CaseIterable, Sendable {
+        case resolution, plays, language
+    }
+
+    /// The person's own order, the first counting most. Optional, so settings
+    /// saved before it existed still load.
+    var order: [Sort]?
+    public var sorts: [Sort] {
+        get {
+            let own = order ?? []
+            return own + Sort.allCases.filter { !own.contains($0) }
+        }
+        set { order = newValue }
+    }
+
     /// ISO 639-1 audio language to prefer, or nil.
     public var language: String?
     /// The highest resolution to pick by itself.
@@ -199,5 +221,34 @@ public struct StreamPicker: Codable, Hashable, Sendable {
             .map { (stream: $0, score: score($0, bingeGroup: bingeGroup)) }
         let sorted = scored.sorted { a, b in a.score == b.score ? a.stream.id < b.stream.id : a.score > b.score }
         return sorted.map(\.stream)
+    }
+
+    /// Playable streams for the list, sorted by `sorts`. A stream that doesn't
+    /// tell its resolution comes after those that do, and cinema recordings
+    /// come last in any order.
+    public func listed(_ streams: [AddonStream], bingeGroup: String? = nil) -> [AddonStream] {
+        let sorts = sorts
+        let keyed: [(stream: AddonStream, key: [Double])] = streams.filter { $0.kind == .direct }.map { stream in
+            let f = stream.facts
+            var plays = Double(record[stream.addon] ?? 0)
+            if let bingeGroup, stream.bingeGroup == bingeGroup { plays += 200 }
+            if let bytes = f.bytes, bytes > 25e9 { plays -= min(30, (bytes - 25e9) / 1e9) }
+            var speaks = 0.0
+            if let language {
+                speaks = f.languages.contains(language) ? 3 : f.isMultiAudio ? 2 : f.languages.isEmpty ? 1 : 0
+            }
+            let chosen: [Double] = sorts.map { sort in
+                switch sort {
+                case .resolution: Double(f.resolution ?? 0)
+                case .plays: plays
+                case .language: speaks
+                }
+            }
+            return (stream, [f.isLowQualitySource ? 0 : 1] + chosen + [-Double(stream.position)])
+        }
+        return keyed.sorted { a, b in
+            for (x, y) in zip(a.key, b.key) where x != y { return x > y }
+            return a.stream.id < b.stream.id
+        }.map(\.stream)
     }
 }

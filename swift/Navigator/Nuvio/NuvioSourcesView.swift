@@ -14,8 +14,8 @@ struct NuvioSourceRequest: Identifiable, Hashable {
 }
 
 #if os(iOS)
-/// Every source the addons and plugins find for a title, best first. The
-/// list fills as they answer; none waits for another.
+/// Every source the addons and plugins find for a title, in the order set
+/// in Settings. The list fills as they answer; none waits for another.
 struct NuvioSourcesView: View {
     let request: NuvioSourceRequest
 
@@ -164,7 +164,7 @@ struct NuvioSourcesView: View {
                 if let place = waiting.firstIndex(of: name) { waiting.remove(at: place) }
                 if let problem, !problems.contains(where: { $0.id == name }) { problems.append(Problem(id: name, text: problem)) }
                 torrents += found.count { $0.kind == .torrent }
-                withAnimation(.easeOut(duration: 0.2)) { streams = nuvio.ranked(streams + found, for: title) }
+                withAnimation(.easeOut(duration: 0.2)) { streams = nuvio.listed(streams + found, for: title) }
             }
         }
         if !Task.isCancelled { finished = true }

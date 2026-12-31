@@ -89,6 +89,49 @@ struct NuvioPlaybackSection: View {
                     : "Play opens the list of sources to pick from.")
             }
             .groupedRows()
+
+            Section {
+                ForEach(nuvio.sourceSorts, id: \.self) { sort in
+                    HStack(spacing: Spacing.m) {
+                        SubtitleRow(title: Self.name(sort), subtitle: Self.detail(sort))
+                        Spacer(minLength: Spacing.m)
+                        Image(systemName: "line.3.horizontal")
+                            .foregroundStyle(Palette.mutedForeground)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                    .accessibilityIdentifier("settings-source-sort-\(sort.rawValue)")
+                }
+                .onMove { places, target in
+                    var sorts = nuvio.sourceSorts
+                    sorts.move(fromOffsets: places, toOffset: target)
+                    nuvio.sourceSorts = sorts
+                }
+                if nuvio.sourceSorts != StreamPicker.Sort.allCases {
+                    Button("Use the standard order") { nuvio.sourceSorts = StreamPicker.Sort.allCases }
+                }
+            } header: {
+                ListHeader("Source order")
+            } footer: {
+                ListFooter("Touch and hold a row, then drag it. The top one counts most, and the next ones sort what is left equal. Cinema recordings always come last.")
+            }
+            .groupedRows()
+        }
+    }
+
+    private static func name(_ sort: StreamPicker.Sort) -> String {
+        switch sort {
+        case .resolution: "Resolution"
+        case .plays: "Most likely to play well"
+        case .language: "Preferred language"
+        }
+    }
+
+    private static func detail(_ sort: StreamPicker.Sort) -> String {
+        switch sort {
+        case .resolution: "Highest to lowest"
+        case .plays: "What worked before, and files that aren't huge"
+        case .language: "The one chosen above first"
         }
     }
 }

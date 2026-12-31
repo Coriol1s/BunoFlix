@@ -32,6 +32,33 @@ struct AddonTests {
         #expect(m.searchCatalogs.map(\.id) == ["s"])
     }
 
+    @Test func sortsTheList() throws {
+        func stream(_ name: String, _ addon: String = "A", _ position: Int = 0) -> AddonStream {
+            AddonStream(JSONValue(text: #"{"name":"\#(name)","url":"https://h/\#(position)\#(addon)"}"#)!, addon: addon, position: position)!
+        }
+        var picker = StreamPicker(language: "hi")
+        picker.maxResolution = 720
+        picker.played(stream("x", "B"))
+        let all = [stream("480p Hindi", "A", 0), stream("Film", "A", 1), stream("2160p CAM", "A", 2), stream("1080p Hindi", "A", 3),
+                   stream("1080p English", "B", 4), stream("1080p English", "A", 5), stream("4K English 60 GB", "A", 6),
+                   stream("4K English 10 GB", "A", 7), stream("720p Hindi", "A", 8), stream("1440p", "A", 9)]
+        for streams in [all, all.reversed()] {
+            #expect(picker.listed(streams).map(\.position) == [7, 6, 9, 4, 3, 5, 8, 0, 1, 2])
+        }
+        picker.sorts = [.language, .resolution, .plays]
+        #expect(picker.listed(all).map(\.position) == [3, 8, 0, 9, 1, 7, 6, 4, 5, 2])
+        picker.sorts = [.plays, .language, .resolution]
+        #expect(picker.listed(all).map(\.position) == [4, 3, 8, 0, 9, 1, 7, 5, 6, 2])
+        // saved with the order, and before there was one.
+        #expect(try JSONDecoder().decode(StreamPicker.self, from: JSONEncoder().encode(picker)).sorts == picker.sorts)
+        let old = try JSONDecoder().decode(StreamPicker.self, from: Data(#"{"language":"en","maxResolution":1080,"record":{"A":3}}"#.utf8))
+        #expect(old.sorts == [.resolution, .plays, .language] && old.language == "en" && old.record["A"] == 3)
+        #expect(stream("Film 1080p UHD BluRay").facts.resolution == 1080)
+        #expect(stream("Film UHD").facts.resolution == 2160)
+        #expect(stream("Film DTS-HD MA").facts.resolution == nil)
+        #expect(stream("Film HD").facts.resolution == 720)
+    }
+
     @Test func streams() throws {
         func stream(_ text: String, _ position: Int = 0) -> AddonStream { AddonStream(JSONValue(text: text)!, addon: "A", position: position)! }
         let hindi = stream(#"{"name":"A 1080p","description":"Film.2024.1080p.WEB-DL.HEVC Hindi English\n💾 6.2 GB","url":"https://h/x.mkv","behaviorHints":{"proxyHeaders":{"request":{"Referer":"https://r"}},"bingeGroup":"g"}}"#, 3)
