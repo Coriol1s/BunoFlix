@@ -114,6 +114,14 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.31",
+          "date": "2026-12-31T09:35:30Z",
+          "size": 37493816,
+          "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/swift-v1.0.31/BunoFlix-Swift.ipa",
+          "localizedDescription": "Built from the latest source on GitHub.",
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "1.0.30",
           "date": "2026-12-30T18:47:07Z",
           "size": 37473520,
@@ -184,20 +192,12 @@
           "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/swift-v1.0.21/BunoFlix-Swift.ipa",
           "localizedDescription": "Built from the latest source on GitHub.",
           "minOSVersion": "18.0"
-        },
-        {
-          "version": "1.0.20",
-          "date": "2026-12-22T00:08:32Z",
-          "size": 33235138,
-          "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/swift-v1.0.20/BunoFlix-Swift.ipa",
-          "localizedDescription": "Built from the latest source on GitHub.",
-          "minOSVersion": "18.0"
         }
       ],
-      "version": "1.0.30",
-      "versionDate": "2026-12-30T18:47:07Z",
-      "size": 37473520,
-      "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/swift-v1.0.30/BunoFlix-Swift.ipa"
+      "version": "1.0.31",
+      "versionDate": "2026-12-31T09:35:30Z",
+      "size": 37493816,
+      "downloadURL": "https://github.com/Coriol1s/BunoFlix/releases/download/swift-v1.0.31/BunoFlix-Swift.ipa"
     }
   ],
   "news": []
